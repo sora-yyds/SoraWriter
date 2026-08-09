@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow } = require('electron');
@@ -19,13 +21,16 @@ async function readUi(window) {
   return window.webContents.executeJavaScript(`(() => ({
     title: document.title,
     brand: document.querySelector('.brand strong')?.textContent?.trim(),
+    documentName: document.querySelector('.brand span')?.textContent?.trim(),
     modeButtons: [...document.querySelectorAll('.mode-button')].map((button) => ({
       label: button.textContent?.trim(),
       active: button.classList.contains('mode-button-active'),
     })),
     hasSourceEditor: Boolean(document.querySelector('.source-editor')),
+    sourceText: document.querySelector('.cm-content')?.textContent ?? '',
     hasOutline: Boolean(document.querySelector('.outline-pane')),
     hasWelcomeActions: Boolean(document.querySelector('.welcome-actions')),
+    status: document.querySelector('.statusbar span')?.textContent?.trim(),
   }))()`);
 }
 
@@ -69,7 +74,52 @@ app.whenReady().then(async () => {
     throw new Error(`Split mode smoke failed: ${JSON.stringify(split)}`);
   }
 
-  console.log(JSON.stringify({ initial, live, source, split }));
+  const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-smoke-'));
+  const fixturePath = path.join(fixtureDirectory, 'smoke.md');
+  fs.writeFileSync(fixturePath, '# Smoke fixture\n\ninitial text\n', 'utf8');
+  app.emit('second-instance', {}, ['electron', fixturePath]);
+
+  const deadline = Date.now() + 5_000;
+  let opened = await readUi(window);
+  while (Date.now() < deadline && (opened.documentName !== 'smoke.md' || opened.sourceText.length === 0)) {
+    await wait(100);
+    opened = await readUi(window);
+  }
+  if (opened.documentName !== 'smoke.md' || !opened.sourceText.includes('Smoke fixture')) {
+    throw new Error(`Open flow smoke failed: ${JSON.stringify(opened)}`);
+  }
+
+  await clickMode(window, 'Source');
+  const focused = await window.webContents.executeJavaScript(`(() => {
+    const editor = document.querySelector('.cm-content');
+    editor?.focus();
+    return Boolean(editor);
+  })()`);
+  if (!focused) throw new Error('Source editor was not available for edit smoke.');
+  await window.webContents.executeJavaScript(`document.execCommand('insertText', false, '\\nsmoke edit')`);
+
+  const editDeadline = Date.now() + 3_000;
+  let edited = await readUi(window);
+  while (Date.now() < editDeadline && !edited.sourceText.includes('smoke edit')) {
+    await wait(100);
+    edited = await readUi(window);
+  }
+  if (!edited.sourceText.includes('smoke edit')) {
+    throw new Error(`Edit flow smoke failed: ${JSON.stringify(edited)}`);
+  }
+
+  await window.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`);
+  const saveDeadline = Date.now() + 5_000;
+  let savedSource = fs.readFileSync(fixturePath, 'utf8');
+  while (Date.now() < saveDeadline && !savedSource.includes('smoke edit')) {
+    await wait(100);
+    savedSource = fs.readFileSync(fixturePath, 'utf8');
+  }
+  if (!savedSource.includes('smoke edit')) {
+    throw new Error(`Save flow smoke failed: ${JSON.stringify({ edited, savedSource })}`);
+  }
+
+  console.log(JSON.stringify({ initial, live, source, split, opened, edited, savedSource }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

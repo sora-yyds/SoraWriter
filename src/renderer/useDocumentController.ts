@@ -193,7 +193,9 @@ export function useDocumentController() {
 
     sessionRef.current.markSaving();
     try {
-      await window.sora.migrateTemporaryAttachments(current.identity.documentId, filePath);
+      if (!current.identity.filePath) {
+        await window.sora.migrateTemporaryAttachments(current.identity.documentId, filePath);
+      }
       const result = await window.sora.writeFileAtomic(
         filePath,
         current.sourceText,
@@ -241,7 +243,9 @@ export function useDocumentController() {
     }
     sessionRef.current.markSaving();
     try {
-      await window.sora.migrateTemporaryAttachments(current.identity.documentId, filePath);
+      if (!current.identity.filePath) {
+        await window.sora.migrateTemporaryAttachments(current.identity.documentId, filePath);
+      }
       const result = await window.sora.writeFileAtomic(filePath, current.sourceText, current.hasUtf8Bom);
       sessionRef.current.markSaved(result.filePath, result.fingerprint, current.sourceText);
       const settings = await window.sora.touchRecentFile(result.filePath);
