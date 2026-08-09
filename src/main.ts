@@ -8,7 +8,9 @@ import {
   listRecoverySnapshots,
   saveRecoverySnapshot,
 } from './platform/recovery.js';
-import { loadSettings, touchRecentFile } from './platform/settings.js';
+import { loadSettings, touchRecentFile, updateSettings } from './platform/settings.js';
+import { exportDiagnostics, writeLog } from './platform/logger.js';
+import { checkForUpdates } from './platform/updater.js';
 
 let mainWindow: BrowserWindow | undefined;
 let pendingOpenPath: string | undefined;
@@ -120,10 +122,15 @@ if (!lockAcquired) {
       return selectedPath ? authorizeFilePath(selectedPath) : undefined;
     });
 
-    ipcMain.handle('file:save-dialog', async (_event, defaultPath: unknown) => {
+    ipcMain.handle('file:save-dialog', async (_event, defaultPath: unknown, kind: unknown) => {
+      const filters = kind === 'html'
+        ? [{ name: 'HTML', extensions: ['html', 'htm'] }]
+        : kind === 'diagnostics'
+          ? [{ name: 'Diagnostics', extensions: ['json', 'txt'] }]
+          : [{ name: 'Markdown', extensions: ['md'] }];
       const result = await dialog.showSaveDialog(mainWindow!, {
         defaultPath: typeof defaultPath === 'string' ? defaultPath : undefined,
-        filters: [{ name: 'Markdown', extensions: ['md'] }],
+        filters,
       });
       const selectedPath = result.canceled ? undefined : result.filePath;
       return selectedPath ? authorizeFilePath(selectedPath) : undefined;
@@ -154,6 +161,11 @@ if (!lockAcquired) {
     ipcMain.handle('settings:touch-recent', async (_event, filePath: unknown) => {
       if (typeof filePath !== 'string') throw new Error('A file path is required.');
       return touchRecentFile(app.getPath('userData'), assertAuthorizedFilePath(filePath));
+    });
+
+    ipcMain.handle('settings:update', async (_event, patch: unknown) => {
+      if (!patch || typeof patch !== 'object') throw new Error('A settings patch is required.');
+      return updateSettings(app.getPath('userData'), patch as Parameters<typeof updateSettings>[1]);
     });
 
     ipcMain.handle('recovery:list', () => listRecoverySnapshots(app.getPath('userData')));
@@ -193,6 +205,25 @@ if (!lockAcquired) {
       });
       const sourcePath = result.canceled ? undefined : result.filePaths[0];
       return sourcePath ? copyAttachment(sourcePath, normalizedDocumentPath) : undefined;
+    });
+
+    ipcMain.handle('diagnostics:export', () => exportDiagnostics(app.getPath('userData')));
+
+    ipcMain.handle('diagnostics:log', async (_event, level: unknown, message: unknown, context: unknown) => {
+      if (level !== 'info' && level !== 'warn' && level !== 'error') throw new Error('Invalid diagnostic level.');
+      if (typeof message !== 'string') throw new Error('A diagnostic message is required.');
+      await writeLog(app.getPath('userData'), level, message, context && typeof context === 'object' ? context as Record<string, unknown> : undefined);
+    });
+
+    ipcMain.handle('updates:check', async () => {
+      try {
+        return await checkForUpdates();
+      } catch (error) {
+        await writeLog(app.getPath('userData'), 'warn', 'Update check failed.', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      }
     });
 
     ipcMain.handle('shell:open-external', async (_event, value: unknown) => {

@@ -17,6 +17,8 @@ export interface AppSettings {
   recentFiles: RecentFile[];
 }
 
+export type SettingsPatch = Partial<Pick<AppSettings, 'theme' | 'defaultMode' | 'autoSaveEnabled'>>;
+
 const settingsFileName = 'settings.json';
 
 export function defaultSettings(): AppSettings {
@@ -76,6 +78,17 @@ export async function touchRecentFile(userDataPath: string, filePath: string): P
     ...settings.recentFiles.filter((item) => item.filePath !== filePath),
   ].slice(0, 20);
   const nextSettings = { ...settings, recentFiles };
+  await saveSettings(userDataPath, nextSettings);
+  return nextSettings;
+}
+
+export async function updateSettings(userDataPath: string, patch: SettingsPatch): Promise<AppSettings> {
+  const settings = await loadSettings(userDataPath);
+  return saveAndReturn(userDataPath, { ...settings, ...patch });
+}
+
+async function saveAndReturn(userDataPath: string, settings: AppSettings): Promise<AppSettings> {
+  const nextSettings = migrateSettings(settings);
   await saveSettings(userDataPath, nextSettings);
   return nextSettings;
 }

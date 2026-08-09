@@ -35,6 +35,23 @@ export function App() {
     void window.sora.getAppInfo().then(setAppInfo);
   }, []);
 
+  useEffect(() => {
+    const handleError = (event: ErrorEvent) => {
+      void window.sora.logDiagnostic('error', event.message);
+    };
+    const handleRejection = (event: PromiseRejectionEvent) => {
+      void window.sora.logDiagnostic('error', 'Unhandled promise rejection.', {
+        reason: String(event.reason),
+      });
+    };
+    window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleRejection);
+    return () => {
+      window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleRejection);
+    };
+  }, []);
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -47,6 +64,9 @@ export function App() {
           <button type="button" onClick={() => void controller.openDocument()}>打开</button>
           <button type="button" onClick={() => void controller.saveDocument()}>保存</button>
           <button type="button" onClick={() => void controller.insertImage()}>插入图片</button>
+          <button type="button" onClick={() => void controller.exportHtml()}>导出 HTML</button>
+          <button type="button" onClick={() => void controller.exportDiagnostics()}>诊断导出</button>
+          <button type="button" onClick={() => void controller.checkForUpdates()}>检查更新</button>
           <span className="toolbar-divider" />
           <button type="button" disabled={undoDepth === 0} onClick={controller.undo}>撤销</button>
           <button type="button" disabled={redoDepth === 0} onClick={controller.redo}>重做</button>
@@ -77,6 +97,14 @@ export function App() {
           <span>发现未完成恢复草稿（{new Date(controller.recoverySnapshots[0].updatedAt).toLocaleString()}）。</span>
           <button type="button" onClick={() => controller.restoreRecovery(controller.recoverySnapshots[0]!)}>恢复为新文档</button>
           <button type="button" onClick={() => void controller.deleteRecovery(controller.recoverySnapshots[0]!.recoveryId)}>丢弃</button>
+        </div>
+      ) : null}
+
+      {controller.updateInfo ? (
+        <div className="update-banner" role="status">
+          <span>发现 SoraWriter {controller.updateInfo.version}：{controller.updateInfo.name}</span>
+          <button type="button" onClick={() => void window.sora.openExternal(controller.updateInfo!.releaseUrl)}>打开 Release</button>
+          <button type="button" onClick={() => controller.clearOperationError()}>关闭</button>
         </div>
       ) : null}
 
@@ -139,6 +167,14 @@ export function App() {
       <footer className="statusbar">
         <span>{statusLabels[document.status]}</span>
         <span>{document.lineEnding.toUpperCase()} · UTF-8{document.hasUtf8Bom ? ' BOM' : ''}</span>
+        <label className="theme-control">
+          主题
+          <select value={controller.theme} onChange={(event) => void controller.setTheme(event.target.value as 'system' | 'light' | 'dark')}>
+            <option value="system">系统</option>
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+          </select>
+        </label>
         <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'Loading…'}</span>
       </footer>
     </div>

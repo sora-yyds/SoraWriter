@@ -141,6 +141,19 @@ button:disabled {
   flex: 1;
 }
 
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--active-line);
+}
+
+.update-banner span {
+  flex: 1;
+}
+
 .workspace {
   display: grid;
   min-height: 0;
@@ -347,6 +360,20 @@ button:disabled {
   font-size: 0.75rem;
 }
 
+.theme-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.theme-control select {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 4px;
+  background: var(--panel);
+  color: inherit;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --app-background: #15181c;
@@ -360,4 +387,32 @@ button:disabled {
     --danger: #ffb4ab;
     --danger-background: #5c1b18;
   }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --app-background: #f4f6f8;
+  --panel: #ffffff;
+  --editor-background: #ffffff;
+  --editor-foreground: #20252b;
+  --foreground: #20252b;
+  --muted: #727b86;
+  --border: rgb(80 90 100 / 16%);
+  --active-line: rgb(74 108 247 / 7%);
+  --danger: #b42318;
+  --danger-background: #fef3f2;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --app-background: #15181c;
+  --panel: #20252b;
+  --editor-background: #181c21;
+  --editor-foreground: #eef1f5;
+  --foreground: #eef1f5;
+  --muted: #aeb7c2;
+  --border: rgb(220 230 240 / 14%);
+  --active-line: rgb(110 136 255 / 12%);
+  --danger: #ffb4ab;
+  --danger-background: #5c1b18;
 }

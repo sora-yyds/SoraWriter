@@ -7,6 +7,7 @@ import {
 } from '../core/document.js';
 import type { RecoverySnapshot } from '../platform/recovery.js';
 import type { RecentFile } from '../platform/settings.js';
+import { renderMarkdown } from '../core/markdown.js';
 
 export type EditorMode = 'source' | 'split' | 'live';
 
@@ -23,6 +24,8 @@ export function useDocumentController() {
   const [snapshot, setSnapshot] = useState(() => sessionRef.current.snapshot);
   const [mode, setMode] = useState<EditorMode>('split');
   const [operationError, setOperationError] = useState<string>();
+  const [theme, setThemeState] = useState<'system' | 'light' | 'dark'>('system');
+  const [updateInfo, setUpdateInfo] = useState<{ version: string; name: string; releaseUrl: string }>();
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
   const recoveryIdsRef = useRef(new Map<string, string>());
@@ -33,6 +36,7 @@ export function useDocumentController() {
     void window.sora.getSettings().then((settings) => {
       setRecentFiles(settings.recentFiles);
       setMode(settings.defaultMode);
+      setThemeState(settings.theme);
     });
     void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
   }, []);
@@ -171,6 +175,55 @@ export function useDocumentController() {
     }
   };
 
+  const exportHtml = async (): Promise<boolean> => {
+    try {
+      const result = await renderMarkdown(sessionRef.current.snapshot.document.sourceText);
+      const currentPath = sessionRef.current.snapshot.document.identity.filePath;
+      const baseName = currentPath?.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, '') ?? 'untitled';
+      const filePath = await window.sora.saveFileDialog(`${baseName}.html`, 'html');
+      if (!filePath) return false;
+      const html = `<!doctype html>\n<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${baseName}</title><style>body{max-width:860px;margin:40px auto;padding:0 24px;font:16px/1.8 system-ui,sans-serif}pre{overflow:auto;padding:16px;background:#f4f6f8;border-radius:8px}img{max-width:100%}</style></head><body>${result.html}</body></html>`;
+      await window.sora.writeFileAtomic(filePath, html);
+      setOperationError(undefined);
+      return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
+  const exportDiagnostics = async (): Promise<boolean> => {
+    try {
+      const content = await window.sora.exportDiagnostics();
+      const filePath = await window.sora.saveFileDialog('sorawriter-diagnostics.json', 'diagnostics');
+      if (!filePath) return false;
+      await window.sora.writeFileAtomic(filePath, JSON.stringify({ exportedAt: new Date().toISOString(), logs: content }, null, 2));
+      return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
+  const checkForUpdates = async () => {
+    try {
+      const result = await window.sora.checkForUpdates();
+      setUpdateInfo(result ?? undefined);
+      if (!result) setOperationError('暂未发现稳定版本更新。');
+    } catch (error) {
+      setOperationError(errorMessage(error));
+    }
+  };
+
+  const setTheme = async (nextTheme: 'system' | 'light' | 'dark') => {
+    setThemeState(nextTheme);
+    await window.sora.updateSettings({ theme: nextTheme });
+  };
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
   const restoreRecovery = (recovery: RecoverySnapshot) => {
     if (!confirmDiscard()) return;
     sessionRef.current.recoverAsNew(recovery.sourceText);
@@ -213,6 +266,12 @@ export function useDocumentController() {
     openDocument,
     openDocumentPath,
     saveDocument,
+    exportHtml,
+    exportDiagnostics,
+    checkForUpdates,
+    updateInfo,
+    theme,
+    setTheme,
     insertImage,
     recentFiles,
     recoverySnapshots,

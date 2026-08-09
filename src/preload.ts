@@ -5,13 +5,15 @@ const bridge: SoraBridge = {
   getAppInfo: (): Promise<{ name: string; version: string }> => ipcRenderer.invoke('app:get-info'),
   openExternal: (value: string): Promise<void> => ipcRenderer.invoke('shell:open-external', value),
   openFileDialog: (): Promise<string | undefined> => ipcRenderer.invoke('file:open-dialog'),
-  saveFileDialog: (defaultPath?: string): Promise<string | undefined> =>
-    ipcRenderer.invoke('file:save-dialog', defaultPath),
+  saveFileDialog: (defaultPath?: string, kind?: Parameters<SoraBridge['saveFileDialog']>[1]): Promise<string | undefined> =>
+    ipcRenderer.invoke('file:save-dialog', defaultPath, kind),
   readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
   writeFileAtomic: (filePath: string, sourceText: string, hasUtf8Bom?: boolean) =>
     ipcRenderer.invoke('file:write-atomic', filePath, sourceText, hasUtf8Bom),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   touchRecentFile: (filePath: string) => ipcRenderer.invoke('settings:touch-recent', filePath),
+  updateSettings: (patch: Parameters<SoraBridge['updateSettings']>[0]) =>
+    ipcRenderer.invoke('settings:update', patch),
   listRecoverySnapshots: () => ipcRenderer.invoke('recovery:list'),
   saveRecoverySnapshot: (snapshot: Parameters<SoraBridge['saveRecoverySnapshot']>[0]) =>
     ipcRenderer.invoke('recovery:save', snapshot),
@@ -30,6 +32,10 @@ const bridge: SoraBridge = {
   },
   chooseAndCopyAttachment: (documentPath: string) =>
     ipcRenderer.invoke('attachment:choose-copy', documentPath),
+  exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),
+  checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  logDiagnostic: (level: Parameters<SoraBridge['logDiagnostic']>[0], message: string, context?: Record<string, unknown>) =>
+    ipcRenderer.invoke('diagnostics:log', level, message, context),
 };
 
 contextBridge.exposeInMainWorld('sora', bridge);
