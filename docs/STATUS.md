@@ -38,6 +38,10 @@
 - Android 共享 core、系统文件选择器和基础渲染技术验证
 - 后续迭代：完整 Live schema、移动端体验、AI Provider 和工作区能力
 
+## 当前阻塞
+
+- 2026-08-10：在当前 Windows 桌面用发布版便携包和开发版分别启动，并使用全新临时用户数据目录，均出现标题为 `Error` 的原生错误窗口，未进入编辑器界面。当前 Computer Use 无法读取该原生错误框正文，因此需要人工查看错误信息或在另一台干净 Windows 环境复现后再继续 RC 验收。
+
 ## Latest implementation notes
 
 - M5 追加：依赖许可证检查已接入 `npm run package` 的 prepackage 阶段，并生成 `docs/THIRD_PARTY_LICENSES.md`。
