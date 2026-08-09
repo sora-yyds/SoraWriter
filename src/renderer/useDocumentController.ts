@@ -195,7 +195,7 @@ export function useDocumentController() {
       const settings = await window.sora.touchRecentFile(result.filePath);
       setRecentFiles(settings.recentFiles);
       const recoveryId = recoveryIdsRef.current.get(current.identity.documentId);
-      if (recoveryId) {
+      if (recoveryId && sessionRef.current.snapshot.document.status === 'clean') {
         await window.sora.deleteRecoverySnapshot(recoveryId);
         recoveryIdsRef.current.delete(current.identity.documentId);
       }
@@ -237,6 +237,12 @@ export function useDocumentController() {
       sessionRef.current.markSaved(result.filePath, result.fingerprint, current.sourceText);
       const settings = await window.sora.touchRecentFile(result.filePath);
       setRecentFiles(settings.recentFiles);
+      const recoveryId = recoveryIdsRef.current.get(current.identity.documentId);
+      if (recoveryId && sessionRef.current.snapshot.document.status === 'clean') {
+        await window.sora.deleteRecoverySnapshot(recoveryId);
+        recoveryIdsRef.current.delete(current.identity.documentId);
+      }
+      setRecoverySnapshots(await window.sora.listRecoverySnapshots());
       setExternalConflict(undefined);
       setShowConflictDiff(false);
       setOperationError(undefined);
