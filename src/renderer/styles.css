@@ -464,6 +464,13 @@ button:disabled {
   color: inherit;
 }
 
+.autosave-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --app-background: #15181c;

@@ -31,6 +31,7 @@ export function useDocumentController() {
   const [mode, setModeState] = useState<EditorMode>('split');
   const [operationError, setOperationError] = useState<string>();
   const [theme, setThemeState] = useState<'system' | 'light' | 'dark'>('system');
+  const [autoSaveEnabled, setAutoSaveState] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<{ version: string; name: string; releaseUrl: string }>();
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
@@ -47,6 +48,7 @@ export function useDocumentController() {
       setRecentFiles(settings.recentFiles);
       setModeState(settings.defaultMode);
       setThemeState(settings.theme);
+      setAutoSaveState(settings.autoSaveEnabled);
       setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
     });
     void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
@@ -208,6 +210,18 @@ export function useDocumentController() {
     }
   };
 
+  const saveDocumentRef = useRef(saveDocument);
+  saveDocumentRef.current = saveDocument;
+
+  useEffect(() => {
+    const current = snapshot.document;
+    if (!autoSaveEnabled || current.status !== 'dirty' || !current.identity.filePath) return undefined;
+    const timer = window.setTimeout(() => {
+      void saveDocumentRef.current();
+    }, 1_000);
+    return () => window.clearTimeout(timer);
+  }, [autoSaveEnabled, snapshot.document.identity.filePath, snapshot.document.sourceText, snapshot.document.status]);
+
   const saveAsDocument = async (): Promise<boolean> => {
     const current = sessionRef.current.snapshot.document;
     const currentName = current.identity.filePath?.split(/[\\/]/).at(-1) ?? 'untitled.md';
@@ -255,6 +269,11 @@ export function useDocumentController() {
   const setMode = (nextMode: EditorMode) => {
     setModeState(nextMode);
     void window.sora.updateSettings({ defaultMode: nextMode });
+  };
+
+  const setAutoSaveEnabled = async (enabled: boolean) => {
+    setAutoSaveState(enabled);
+    await window.sora.updateSettings({ autoSaveEnabled: enabled });
   };
 
   const trustCurrentRawHtml = async (): Promise<boolean> => {
@@ -405,6 +424,8 @@ export function useDocumentController() {
     trustCurrentRawHtml,
     theme,
     setTheme,
+    autoSaveEnabled,
+    setAutoSaveEnabled,
     insertImage,
     recentFiles,
     recoverySnapshots,

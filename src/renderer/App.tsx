@@ -273,6 +273,14 @@ export function App() {
             <option value="dark">深色</option>
           </select>
         </label>
+        <label className="autosave-control">
+          <input
+            type="checkbox"
+            checked={controller.autoSaveEnabled}
+            onChange={(event) => void controller.setAutoSaveEnabled(event.target.checked)}
+          />
+          自动覆盖保存
+        </label>
         <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'Loading…'}</span>
       </footer>
     </div>
