@@ -1,10 +1,20 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
+import { copyAttachment } from './platform/attachments.js';
 import { normalizeFilePath, readUtf8File, writeFileAtomic } from './platform/filesystem.js';
+import {
+  deleteRecoverySnapshot,
+  listRecoverySnapshots,
+  saveRecoverySnapshot,
+} from './platform/recovery.js';
+import { loadSettings, touchRecentFile } from './platform/settings.js';
 
 let mainWindow: BrowserWindow | undefined;
+let pendingOpenPath: string | undefined;
 
 const authorizedFilePaths = new Set<string>();
+const watchedFiles = new Map<string, FSWatcher>();
 
 const authorizeFilePath = (filePath: string): string => {
   const normalizedPath = normalizeFilePath(filePath);
@@ -18,6 +28,18 @@ const assertAuthorizedFilePath = (filePath: string): string => {
     throw new Error('The renderer has not been granted access to this file.');
   }
   return normalizedPath;
+};
+
+const isMarkdownPath = (value: string): boolean =>
+  ['.md', '.markdown', '.mdown', '.mkdn'].includes(path.extname(value).toLowerCase());
+
+const firstMarkdownArgument = (argumentsList: string[]): string | undefined =>
+  argumentsList.find((value) => isMarkdownPath(value));
+
+const sendOpenFileRequest = (filePath: string): void => {
+  const normalizedPath = authorizeFilePath(path.resolve(filePath));
+  pendingOpenPath = normalizedPath;
+  mainWindow?.webContents.send('file:open-request', normalizedPath);
 };
 
 const isAllowedExternalUrl = (value: string): boolean => {
@@ -52,6 +74,12 @@ const createWindow = (): BrowserWindow => {
     void window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
   }
 
+  window.webContents.once('did-finish-load', () => {
+    if (!pendingOpenPath) return;
+    window.webContents.send('file:open-request', pendingOpenPath);
+    pendingOpenPath = undefined;
+  });
+
   return window;
 };
 
@@ -60,7 +88,18 @@ const lockAcquired = app.requestSingleInstanceLock();
 if (!lockAcquired) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  const initialOpenPath = firstMarkdownArgument(process.argv.slice(1));
+  if (initialOpenPath) pendingOpenPath = authorizeFilePath(path.resolve(initialOpenPath));
+
+  app.on('open-file', (event, filePath) => {
+    if (!isMarkdownPath(filePath)) return;
+    event.preventDefault();
+    sendOpenFileRequest(filePath);
+  });
+
+  app.on('second-instance', (_event, commandLine) => {
+    const filePath = firstMarkdownArgument(commandLine);
+    if (filePath) sendOpenFileRequest(filePath);
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -110,6 +149,52 @@ if (!lockAcquired) {
       return writeFileAtomic(assertAuthorizedFilePath(filePath), sourceText, hasUtf8Bom);
     });
 
+    ipcMain.handle('settings:get', () => loadSettings(app.getPath('userData')));
+
+    ipcMain.handle('settings:touch-recent', async (_event, filePath: unknown) => {
+      if (typeof filePath !== 'string') throw new Error('A file path is required.');
+      return touchRecentFile(app.getPath('userData'), assertAuthorizedFilePath(filePath));
+    });
+
+    ipcMain.handle('recovery:list', () => listRecoverySnapshots(app.getPath('userData')));
+
+    ipcMain.handle('recovery:save', (_event, snapshot: unknown) => {
+      if (!snapshot || typeof snapshot !== 'object') throw new Error('A recovery snapshot is required.');
+      return saveRecoverySnapshot(app.getPath('userData'), snapshot as Parameters<typeof saveRecoverySnapshot>[1]);
+    });
+
+    ipcMain.handle('recovery:delete', (_event, recoveryId: unknown) => {
+      if (typeof recoveryId !== 'string') throw new Error('A recovery id is required.');
+      return deleteRecoverySnapshot(app.getPath('userData'), recoveryId);
+    });
+
+    ipcMain.handle('file:watch', (_event, filePath: unknown) => {
+      const normalizedPath = assertAuthorizedFilePath(String(filePath));
+      if (watchedFiles.has(normalizedPath)) return;
+      const watcher = watch(normalizedPath, { persistent: false }, (eventType) => {
+        if (eventType !== 'change' && eventType !== 'rename') return;
+        mainWindow?.webContents.send('file:changed', { filePath: normalizedPath, eventType });
+      });
+      watchedFiles.set(normalizedPath, watcher);
+    });
+
+    ipcMain.handle('file:unwatch', (_event, filePath: unknown) => {
+      const normalizedPath = normalizeFilePath(String(filePath));
+      watchedFiles.get(normalizedPath)?.close();
+      watchedFiles.delete(normalizedPath);
+    });
+
+    ipcMain.handle('attachment:choose-copy', async (_event, documentPath: unknown) => {
+      if (typeof documentPath !== 'string') throw new Error('A document path is required.');
+      const normalizedDocumentPath = assertAuthorizedFilePath(documentPath);
+      const result = await dialog.showOpenDialog(mainWindow!, {
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'] }],
+      });
+      const sourcePath = result.canceled ? undefined : result.filePaths[0];
+      return sourcePath ? copyAttachment(sourcePath, normalizedDocumentPath) : undefined;
+    });
+
     ipcMain.handle('shell:open-external', async (_event, value: unknown) => {
       if (typeof value !== 'string' || !isAllowedExternalUrl(value)) {
         throw new Error('External URL protocol is not allowed.');
@@ -127,4 +212,9 @@ if (!lockAcquired) {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('will-quit', () => {
+  for (const watcher of watchedFiles.values()) watcher.close();
+  watchedFiles.clear();
 });

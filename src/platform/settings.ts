@@ -1,0 +1,81 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { writeFileAtomic } from './filesystem.js';
+
+export const SETTINGS_SCHEMA_VERSION = 1;
+
+export interface RecentFile {
+  filePath: string;
+  lastOpenedAt: number;
+}
+
+export interface AppSettings {
+  schemaVersion: number;
+  theme: 'system' | 'light' | 'dark';
+  defaultMode: 'source' | 'split' | 'live';
+  autoSaveEnabled: boolean;
+  recentFiles: RecentFile[];
+}
+
+const settingsFileName = 'settings.json';
+
+export function defaultSettings(): AppSettings {
+  return {
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
+    theme: 'system',
+    defaultMode: 'split',
+    autoSaveEnabled: false,
+    recentFiles: [],
+  };
+}
+
+function isRecentFile(value: unknown): value is RecentFile {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<RecentFile>;
+  return typeof candidate.filePath === 'string' && typeof candidate.lastOpenedAt === 'number';
+}
+
+function migrateSettings(value: unknown): AppSettings {
+  const defaults = defaultSettings();
+  if (!value || typeof value !== 'object') return defaults;
+  const input = value as Partial<AppSettings>;
+  const theme = input.theme === 'light' || input.theme === 'dark' ? input.theme : defaults.theme;
+  const defaultMode =
+    input.defaultMode === 'source' || input.defaultMode === 'live' ? input.defaultMode : defaults.defaultMode;
+  const recentFiles = Array.isArray(input.recentFiles)
+    ? input.recentFiles.filter(isRecentFile).slice(0, 20)
+    : defaults.recentFiles;
+  return {
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
+    theme,
+    defaultMode,
+    autoSaveEnabled: input.autoSaveEnabled === true,
+    recentFiles,
+  };
+}
+
+export async function loadSettings(userDataPath: string): Promise<AppSettings> {
+  const filePath = join(userDataPath, settingsFileName);
+  try {
+    const sourceText = await readFile(filePath, 'utf8');
+    return migrateSettings(JSON.parse(sourceText));
+  } catch {
+    return defaultSettings();
+  }
+}
+
+export async function saveSettings(userDataPath: string, settings: AppSettings): Promise<void> {
+  const filePath = join(userDataPath, settingsFileName);
+  await writeFileAtomic(filePath, `${JSON.stringify(migrateSettings(settings), null, 2)}\n`);
+}
+
+export async function touchRecentFile(userDataPath: string, filePath: string): Promise<AppSettings> {
+  const settings = await loadSettings(userDataPath);
+  const recentFiles = [
+    { filePath, lastOpenedAt: Date.now() },
+    ...settings.recentFiles.filter((item) => item.filePath !== filePath),
+  ].slice(0, 20);
+  const nextSettings = { ...settings, recentFiles };
+  await saveSettings(userDataPath, nextSettings);
+  return nextSettings;
+}

@@ -14,7 +14,7 @@
 - SoraWriter 2.0 重写已获确认，当前分支为 `codex/sorawriter-2.0`。
 - 旧版本已在 `legacy-v1.1.0` 标签中保留；不要把旧实现当作新架构基础。
 - 工作区中旧项目文件的删除是用户有意进行的重写起点。除非用户明确要求，不要恢复旧文件或使用旧单体 `renderer.js`。
-- 当前阶段是 M3 进行中：文档会话、原子文件服务、CodeMirror Source、Unified/remark 安全预览、KaTeX、Mermaid 和大纲已建立；附件、恢复和外部冲突仍在推进。
+- 当前阶段是 M4 进行中：Source/Split、安全预览、附件、settings/recent、恢复快照、外部监听和文件关联已建立；Tiptap 内联编辑和事务桥接正在推进。
 
 ## 不可违反的产品与工程不变量
 

@@ -45,6 +45,7 @@ export function App() {
           <button type="button" onClick={controller.newDocument}>新建</button>
           <button type="button" onClick={() => void controller.openDocument()}>打开</button>
           <button type="button" onClick={() => void controller.saveDocument()}>保存</button>
+          <button type="button" onClick={() => void controller.insertImage()}>插入图片</button>
           <span className="toolbar-divider" />
           <button type="button" disabled={undoDepth === 0} onClick={controller.undo}>撤销</button>
           <button type="button" disabled={redoDepth === 0} onClick={controller.redo}>重做</button>
@@ -70,6 +71,14 @@ export function App() {
         </div>
       ) : null}
 
+      {controller.recoverySnapshots[0] ? (
+        <div className="recovery-banner" role="status">
+          <span>发现未完成恢复草稿（{new Date(controller.recoverySnapshots[0].updatedAt).toLocaleString()}）。</span>
+          <button type="button" onClick={() => controller.restoreRecovery(controller.recoverySnapshots[0]!)}>恢复为新文档</button>
+          <button type="button" onClick={() => void controller.deleteRecovery(controller.recoverySnapshots[0]!.recoveryId)}>丢弃</button>
+        </div>
+      ) : null}
+
       <main className={`workspace workspace-${controller.mode}`}>
         <aside className="outline-pane" aria-label="文档大纲">
           <div className="outline-heading">大纲</div>
@@ -89,7 +98,24 @@ export function App() {
               ))}
             </ol>
           ) : (
-            <p className="outline-empty">输入标题后显示</p>
+            <>
+              <p className="outline-empty">输入标题后显示</p>
+              {document.status === 'new' && controller.recentFiles.length ? (
+                <div className="recent-list">
+                  <div className="outline-heading">最近文件</div>
+                  {controller.recentFiles.slice(0, 8).map((recent) => (
+                    <button
+                      type="button"
+                      key={recent.filePath}
+                      title={recent.filePath}
+                      onClick={() => void controller.openDocumentPath(recent.filePath)}
+                    >
+                      {recent.filePath.split(/[\\/]/).at(-1)}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </>
           )}
         </aside>
         {controller.mode !== 'live' ? (

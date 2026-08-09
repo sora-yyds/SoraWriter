@@ -1,0 +1,23 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { deleteRecoverySnapshot, listRecoverySnapshots, saveRecoverySnapshot } from './recovery.js';
+
+describe('recovery service', () => {
+  it('writes, lists and deletes raw Markdown snapshots', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-recovery-'));
+    try {
+      const snapshot = await saveRecoverySnapshot(directory, {
+        documentId: 'doc-1',
+        sourceText: '# Draft',
+        savedFingerprint: {},
+      });
+      expect((await listRecoverySnapshots(directory))[0]?.sourceText).toBe('# Draft');
+      await deleteRecoverySnapshot(directory, snapshot.recoveryId);
+      expect(await listRecoverySnapshots(directory)).toHaveLength(0);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});

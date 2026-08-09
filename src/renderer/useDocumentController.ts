@@ -5,6 +5,8 @@ import {
   type DocumentSnapshot,
   type SourceDocument,
 } from '../core/document.js';
+import type { RecoverySnapshot } from '../platform/recovery.js';
+import type { RecentFile } from '../platform/settings.js';
 
 export type EditorMode = 'source' | 'split' | 'live';
 
@@ -21,8 +23,63 @@ export function useDocumentController() {
   const [snapshot, setSnapshot] = useState(() => sessionRef.current.snapshot);
   const [mode, setMode] = useState<EditorMode>('split');
   const [operationError, setOperationError] = useState<string>();
+  const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
+  const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
+  const recoveryIdsRef = useRef(new Map<string, string>());
 
   useEffect(() => sessionRef.current.subscribe(setSnapshot), []);
+
+  useEffect(() => {
+    void window.sora.getSettings().then((settings) => {
+      setRecentFiles(settings.recentFiles);
+      setMode(settings.defaultMode);
+    });
+    void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
+  }, []);
+
+  useEffect(() => {
+    const { document } = snapshot;
+    if (!isUnsaved(snapshot) || !document.sourceText) return undefined;
+    const timer = window.setTimeout(() => {
+      void window.sora.saveRecoverySnapshot({
+        recoveryId: recoveryIdsRef.current.get(document.identity.documentId),
+        documentId: document.identity.documentId,
+        filePath: document.identity.filePath,
+        sourceText: document.sourceText,
+        savedFingerprint: document.version,
+      }).then((savedSnapshot) => {
+        recoveryIdsRef.current.set(document.identity.documentId, savedSnapshot.recoveryId);
+      }).catch((error) => setOperationError(errorMessage(error)));
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [snapshot.document.identity.documentId, snapshot.document.identity.filePath, snapshot.document.sourceText, snapshot.document.status, snapshot.document.version]);
+
+  useEffect(() => {
+    const filePath = snapshot.document.identity.filePath;
+    if (!filePath) return undefined;
+    let active = true;
+    const unsubscribe = window.sora.onFileChanged((event) => {
+      if (!active || event.filePath !== filePath) return;
+      void window.sora.readFile(filePath).then((result) => {
+        if (!active || result.fingerprint.contentHash === sessionRef.current.snapshot.document.version.contentHash) {
+          return;
+        }
+        const current = sessionRef.current.snapshot.document;
+        if (current.status === 'clean') {
+          sessionRef.current.reloadExternal(result.sourceText, result.fingerprint);
+        } else {
+          sessionRef.current.markExternalConflict();
+        }
+      }).catch((error) => setOperationError(errorMessage(error)));
+    });
+    void window.sora.watchFile(filePath);
+    return () => {
+      active = false;
+      unsubscribe();
+      void window.sora.unwatchFile(filePath);
+    };
+  }, [snapshot.document.identity.filePath]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -48,10 +105,8 @@ export function useDocumentController() {
     replaceCurrentDocument(createNewDocument(createDocumentId()));
   };
 
-  const openDocument = async () => {
-    const filePath = await window.sora.openFileDialog();
-    if (!filePath || !confirmDiscard()) return;
-
+  const openDocumentPath = async (filePath: string): Promise<boolean> => {
+    if (!confirmDiscard()) return false;
     try {
       const result = await window.sora.readFile(filePath);
       replaceCurrentDocument({
@@ -63,10 +118,26 @@ export function useDocumentController() {
         hasUtf8Bom: result.hasUtf8Bom,
         lineEnding: result.lineEnding,
       });
+      const settings = await window.sora.touchRecentFile(result.filePath);
+      setRecentFiles(settings.recentFiles);
+      return true;
     } catch (error) {
       setOperationError(errorMessage(error));
+      return false;
     }
   };
+
+  const openDocument = async () => {
+    const filePath = await window.sora.openFileDialog();
+    if (filePath) await openDocumentPath(filePath);
+  };
+
+  const openDocumentPathRef = useRef(openDocumentPath);
+  openDocumentPathRef.current = openDocumentPath;
+
+  useEffect(() => window.sora.onOpenFileRequest((filePath) => {
+    void openDocumentPathRef.current(filePath);
+  }), []);
 
   const saveDocument = async (): Promise<boolean> => {
     const current = sessionRef.current.snapshot.document;
@@ -82,6 +153,14 @@ export function useDocumentController() {
         current.hasUtf8Bom,
       );
       sessionRef.current.markSaved(result.filePath, result.fingerprint);
+      const settings = await window.sora.touchRecentFile(result.filePath);
+      setRecentFiles(settings.recentFiles);
+      const recoveryId = recoveryIdsRef.current.get(current.identity.documentId);
+      if (recoveryId) {
+        await window.sora.deleteRecoverySnapshot(recoveryId);
+        recoveryIdsRef.current.delete(current.identity.documentId);
+      }
+      setRecoverySnapshots(await window.sora.listRecoverySnapshots());
       setOperationError(undefined);
       return true;
     } catch (error) {
@@ -89,6 +168,38 @@ export function useDocumentController() {
       sessionRef.current.markSaveFailed(message);
       setOperationError(message);
       return false;
+    }
+  };
+
+  const restoreRecovery = (recovery: RecoverySnapshot) => {
+    if (!confirmDiscard()) return;
+    sessionRef.current.recoverAsNew(recovery.sourceText);
+    recoveryIdsRef.current.set(sessionRef.current.snapshot.document.identity.documentId, recovery.recoveryId);
+    setMode('source');
+    setOperationError(undefined);
+  };
+
+  const deleteRecovery = async (recoveryId: string) => {
+    await window.sora.deleteRecoverySnapshot(recoveryId);
+    setRecoverySnapshots(await window.sora.listRecoverySnapshots());
+  };
+
+  const insertImage = async () => {
+    const filePath = sessionRef.current.snapshot.document.identity.filePath;
+    if (!filePath) {
+      setOperationError('请先保存文档，再插入图片附件。');
+      return;
+    }
+    try {
+      const result = await window.sora.chooseAndCopyAttachment(filePath);
+      if (!result) return;
+      const altText = result.relativePath.split('/').at(-1)?.replace(/\.[^.]+$/, '') ?? 'image';
+      sessionRef.current.applyText(
+        `${sessionRef.current.snapshot.document.sourceText}\n\n![${altText}](${result.relativePath})\n`,
+        'toolbar',
+      );
+    } catch (error) {
+      setOperationError(errorMessage(error));
     }
   };
 
@@ -100,7 +211,13 @@ export function useDocumentController() {
     clearOperationError: () => setOperationError(undefined),
     newDocument,
     openDocument,
+    openDocumentPath,
     saveDocument,
+    insertImage,
+    recentFiles,
+    recoverySnapshots,
+    restoreRecovery,
+    deleteRecovery,
     applySourceText: (sourceText: string) => sessionRef.current.applyText(sourceText, 'source'),
     undo: () => sessionRef.current.undo(),
     redo: () => sessionRef.current.redo(),

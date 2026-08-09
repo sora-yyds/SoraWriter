@@ -17,6 +17,10 @@
 - 建立 CodeMirror 6 Source 编辑器、Source/Split/Live 壳和基础新建/打开/保存流程。
 - 建立 Unified/remark Markdown 管线、GFM、Front Matter、KaTeX、代码高亮和安全 HTML 清洗。
 - 建立 Mermaid 严格渲染、原始 HTML 默认诊断和标题稳定 ID 大纲。
+- 建立版本化 settings/recent JSON、恢复快照目录和用户主动恢复/丢弃流程。
+- 建立文件外部修改监听、干净文档自动重载和脏文档冲突状态。
+- 建立安全图片选择复制到文档旁 `assets/` 的附件服务。
+- 建立文件关联、命令行 Markdown 路径和单实例打开请求。
 - 建立 Vitest core、文件服务测试。
 - 已通过：
   - `npm run typecheck`
@@ -29,11 +33,10 @@
 
 - 恢复快照和冲突检测
 - 图片附件和 `assets/` 迁移
-- 最近文件、单实例文件传入和外部修改监听
 - Tiptap 内联编辑器
 - HTML 导出、主题设置
 - 诊断日志、更新检查和完整 CI
 
 ## 下一步
 
-进入路线图 M3：实现快照恢复、最近文件、附件原子迁移和外部修改冲突；随后进入 M4 的 Tiptap 内联编辑。
+进入路线图 M4：实现 Tiptap 常用语法 schema、复杂块占位、Markdown bridge 和 Source/Live/Split 共用 source transaction。

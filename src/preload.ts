@@ -10,6 +10,26 @@ const bridge: SoraBridge = {
   readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
   writeFileAtomic: (filePath: string, sourceText: string, hasUtf8Bom?: boolean) =>
     ipcRenderer.invoke('file:write-atomic', filePath, sourceText, hasUtf8Bom),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  touchRecentFile: (filePath: string) => ipcRenderer.invoke('settings:touch-recent', filePath),
+  listRecoverySnapshots: () => ipcRenderer.invoke('recovery:list'),
+  saveRecoverySnapshot: (snapshot: Parameters<SoraBridge['saveRecoverySnapshot']>[0]) =>
+    ipcRenderer.invoke('recovery:save', snapshot),
+  deleteRecoverySnapshot: (recoveryId: string) => ipcRenderer.invoke('recovery:delete', recoveryId),
+  watchFile: (filePath: string) => ipcRenderer.invoke('file:watch', filePath),
+  unwatchFile: (filePath: string) => ipcRenderer.invoke('file:unwatch', filePath),
+  onFileChanged: (listener: Parameters<SoraBridge['onFileChanged']>[0]) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: Parameters<SoraBridge['onFileChanged']>[0] extends (event: infer Event) => void ? Event : never) => listener(payload);
+    ipcRenderer.on('file:changed', handler);
+    return () => ipcRenderer.removeListener('file:changed', handler);
+  },
+  onOpenFileRequest: (listener: Parameters<SoraBridge['onOpenFileRequest']>[0]) => {
+    const handler = (_event: Electron.IpcRendererEvent, filePath: string) => listener(filePath);
+    ipcRenderer.on('file:open-request', handler);
+    return () => ipcRenderer.removeListener('file:open-request', handler);
+  },
+  chooseAndCopyAttachment: (documentPath: string) =>
+    ipcRenderer.invoke('attachment:choose-copy', documentPath),
 };
 
 contextBridge.exposeInMainWorld('sora', bridge);
