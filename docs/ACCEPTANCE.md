@@ -54,7 +54,7 @@
 
 ## 当前实现状态（2026-08-10）
 
-已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、附件复制、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。发布前仍需在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 的人工冒烟，并补齐最终安装器/便携包产物校验。
+已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、未保存附件临时迁移、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。Live 占位卡片可定位并切回源码，列表/引用编辑保留源标记。发布前仍需在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 的人工冒烟，并补齐最终安装器/便携包产物校验。
 
 ## 明确不作为 2.0 验收项
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { Mark, Node, mergeAttributes } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -59,6 +59,7 @@ const MarkdownBlock = Node.create({
   addAttributes: () => ({
     kind: { default: 'paragraph' },
     level: { default: 0 },
+    marker: { default: '' },
     startOffset: { default: 0 },
     endOffset: { default: 0 },
     sourceText: { default: '' },
@@ -92,8 +93,15 @@ const MarkdownPlaceholder = Node.create({
   parseHTML: () => [{ tag: 'div[data-md-placeholder]' }],
   renderHTML: ({ node, HTMLAttributes }) => [
     'div',
-    mergeAttributes(HTMLAttributes, { 'data-md-placeholder': node.attrs.placeholderType }),
-    `复杂内容：${node.attrs.placeholderType}（请切换 Source 编辑）`,
+    mergeAttributes(HTMLAttributes, {
+      'data-md-placeholder': node.attrs.placeholderType,
+      'data-md-start-offset': String(node.attrs.startOffset),
+      'data-md-end-offset': String(node.attrs.endOffset),
+    }),
+    ['strong', {}, `复杂内容：${node.attrs.placeholderType}`],
+    ['p', {}, '状态：仅显示占位，源码仍保持不变。'],
+    ['p', {}, String(node.attrs.sourceText ?? '').slice(0, 160)],
+    ['button', { type: 'button', 'data-md-edit-source': 'true' }, '编辑源码'],
   ],
 });
 
@@ -184,9 +192,10 @@ function createInlineContent(sourceText: string) {
 export interface InlineEditorProps {
   sourceText: string;
   onSourceTextChange(sourceText: string): void;
+  onEditSource?(startOffset: number, endOffset: number): void;
 }
 
-export function InlineEditor({ sourceText, onSourceTextChange }: InlineEditorProps) {
+export function InlineEditor({ sourceText, onSourceTextChange, onEditSource }: InlineEditorProps) {
   const sourceTextRef = useRef(sourceText);
   const suppressUpdatesRef = useRef(false);
   sourceTextRef.current = sourceText;
@@ -243,5 +252,20 @@ export function InlineEditor({ sourceText, onSourceTextChange }: InlineEditorPro
     suppressUpdatesRef.current = false;
   }, [editor, sourceText]);
 
-  return <EditorContent editor={editor} />;
+  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-md-edit-source]');
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const placeholder = target.closest<HTMLElement>('[data-md-placeholder]');
+    const startOffset = Number(placeholder?.dataset.mdStartOffset);
+    const endOffset = Number(placeholder?.dataset.mdEndOffset);
+    if (Number.isFinite(startOffset) && Number.isFinite(endOffset)) onEditSource?.(startOffset, endOffset);
+  };
+
+  return (
+    <div className="inline-editor-shell" onClick={handleClick}>
+      <EditorContent editor={editor} />
+    </div>
+  );
 }

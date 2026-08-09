@@ -57,4 +57,13 @@ describe('document core', () => {
     expect(session.snapshot.savedSourceText).toBe('before save');
     expect(session.snapshot.document.sourceText).toBe('after save started');
   });
+
+  it('can restore a draft with its stable temporary identity', () => {
+    const session = new DocumentSession(createNewDocument('test-document'));
+
+    session.recoverAsNew('draft', 'recovery-document');
+
+    expect(session.snapshot.document.identity).toEqual({ documentId: 'recovery-document' });
+    expect(session.snapshot.document.status).toBe('dirty');
+  });
 });

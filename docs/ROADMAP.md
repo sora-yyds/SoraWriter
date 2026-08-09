@@ -76,7 +76,7 @@
 
 ## Current execution note
 
-M5 收尾实现已覆盖许可证治理、1 MB/10 万行性能策略、可取消/延迟预览、Live 常用 inline mark、关闭保存握手和 Windows CI。下一阶段聚焦发布候选人工验收、安装器产物校验与 Android 共享 core 技术验证。
+M5 收尾实现已覆盖许可证治理、1 MB/10 万行性能策略、可取消/延迟预览、Live 常用 inline mark、列表/引用源标记保留、复杂块源码回退、未保存附件临时迁移、关闭保存握手和 Windows CI。下一阶段聚焦发布候选人工验收、安装器产物校验与 Android 共享 core 技术验证。
 
 ## 延后路线
 

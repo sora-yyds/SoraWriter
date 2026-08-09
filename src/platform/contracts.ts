@@ -54,8 +54,10 @@ export interface SoraBridge {
   onOpenFileRequest(listener: (filePath: string) => void): () => void;
   onCloseRequest(listener: () => void): () => void;
   respondToClose(allow: boolean): Promise<void>;
-  chooseAndCopyAttachment(documentPath: string): Promise<AttachmentCopyResult | undefined>;
+  chooseAndCopyAttachment(documentPath?: string, documentId?: string): Promise<AttachmentCopyResult | undefined>;
+  migrateTemporaryAttachments(documentId: string, documentPath: string): Promise<void>;
   readDocumentAttachment(documentPath: string, relativePath: string): Promise<AttachmentReadResult>;
+  readTemporaryAttachment(documentId: string, relativePath: string): Promise<AttachmentReadResult>;
   exportDiagnostics(): Promise<string>;
   checkForUpdates(): Promise<UpdateInfo | undefined>;
   logDiagnostic(level: DiagnosticLogLevel, message: string, context?: Record<string, unknown>): Promise<void>;

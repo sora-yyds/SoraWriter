@@ -2,7 +2,13 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { copyAttachment, readDocumentAttachment } from './attachments.js';
+import {
+  copyAttachment,
+  copyTemporaryAttachment,
+  migrateTemporaryAttachments,
+  readDocumentAttachment,
+  readTemporaryAttachment,
+} from './attachments.js';
 
 describe('attachment service', () => {
   it('copies an attachment to a document-local assets directory', async () => {
@@ -30,6 +36,29 @@ describe('attachment service', () => {
       const result = await readDocumentAttachment(documentPath, 'assets/pixel.png');
       expect(result.dataUrl).toBe(`data:image/png;base64,${Buffer.from('image-bytes').toString('base64')}`);
       await expect(readDocumentAttachment(documentPath, '../notes.md')).rejects.toThrow('outside');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps unsaved attachments in private temporary storage and migrates them on first save', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-attachments-temp-'));
+    try {
+      const sourcePath = join(directory, 'diagram.png');
+      const documentPath = join(directory, 'notes.md');
+      await writeFile(sourcePath, 'image-bytes');
+
+      const copied = await copyTemporaryAttachment(sourcePath, directory, 'doc-1');
+      expect(copied.temporary).toBe(true);
+      expect(await readTemporaryAttachment(directory, 'doc-1', copied.relativePath)).toEqual({
+        dataUrl: `data:image/png;base64,${Buffer.from('image-bytes').toString('base64')}`,
+      });
+
+      await migrateTemporaryAttachments(directory, 'doc-1', documentPath);
+      expect(await readDocumentAttachment(documentPath, copied.relativePath)).toEqual({
+        dataUrl: `data:image/png;base64,${Buffer.from('image-bytes').toString('base64')}`,
+      });
+      await expect(readTemporaryAttachment(directory, 'doc-1', copied.relativePath)).rejects.toThrow();
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

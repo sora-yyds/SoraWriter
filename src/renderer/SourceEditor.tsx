@@ -5,9 +5,10 @@ import { basicSetup, EditorView } from 'codemirror';
 export interface SourceEditorProps {
   value: string;
   onChange(value: string): void;
+  selection?: { from: number; to: number };
 }
 
-export function SourceEditor({ value, onChange }: SourceEditorProps) {
+export function SourceEditor({ value, onChange, selection }: SourceEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -74,6 +75,18 @@ export function SourceEditor({ value, onChange }: SourceEditorProps) {
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
     syncingRef.current = false;
   }, [value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !selection) return;
+    const from = Math.max(0, Math.min(selection.from, view.state.doc.length));
+    const to = Math.max(from, Math.min(selection.to, view.state.doc.length));
+    view.dispatch({
+      selection: { anchor: from, head: to },
+      effects: EditorView.scrollIntoView(from, { y: 'center' }),
+    });
+    view.focus();
+  }, [selection]);
 
   return <div className="source-editor" ref={containerRef} />;
 }

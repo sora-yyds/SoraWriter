@@ -2,7 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { watch, type FSWatcher } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { copyAttachment, readDocumentAttachment } from './platform/attachments.js';
+import {
+  copyAttachment,
+  copyTemporaryAttachment,
+  migrateTemporaryAttachments,
+  readDocumentAttachment,
+  readTemporaryAttachment,
+} from './platform/attachments.js';
 import { normalizeFilePath, readUtf8File, writeFileAtomic } from './platform/filesystem.js';
 import {
   deleteRecoverySnapshot,
@@ -242,15 +248,29 @@ if (!lockAcquired) {
       watchedFiles.delete(normalizedPath);
     });
 
-    ipcMain.handle('attachment:choose-copy', async (_event, documentPath: unknown) => {
-      if (typeof documentPath !== 'string') throw new Error('A document path is required.');
-      const normalizedDocumentPath = assertAuthorizedFilePath(documentPath);
+    ipcMain.handle('attachment:choose-copy', async (_event, documentPath: unknown, documentId: unknown) => {
+      const normalizedDocumentPath = typeof documentPath === 'string'
+        ? assertAuthorizedFilePath(documentPath)
+        : undefined;
+      if (!normalizedDocumentPath && typeof documentId !== 'string') {
+        throw new Error('A saved document path or temporary document id is required.');
+      }
       const result = await dialog.showOpenDialog(mainWindow!, {
         properties: ['openFile'],
         filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'] }],
       });
       const sourcePath = result.canceled ? undefined : result.filePaths[0];
-      return sourcePath ? copyAttachment(sourcePath, normalizedDocumentPath) : undefined;
+      if (!sourcePath) return undefined;
+      return normalizedDocumentPath
+        ? copyAttachment(sourcePath, normalizedDocumentPath)
+        : copyTemporaryAttachment(sourcePath, app.getPath('userData'), documentId as string);
+    });
+
+    ipcMain.handle('attachment:migrate', async (_event, documentId: unknown, documentPath: unknown) => {
+      if (typeof documentId !== 'string' || typeof documentPath !== 'string') {
+        throw new Error('A temporary document id and saved document path are required.');
+      }
+      await migrateTemporaryAttachments(app.getPath('userData'), documentId, assertAuthorizedFilePath(documentPath));
     });
 
     ipcMain.handle('attachment:read', async (_event, documentPath: unknown, relativePath: unknown) => {
@@ -258,6 +278,13 @@ if (!lockAcquired) {
         throw new Error('A document path and relative attachment path are required.');
       }
       return readDocumentAttachment(assertAuthorizedFilePath(documentPath), relativePath);
+    });
+
+    ipcMain.handle('attachment:read-temp', async (_event, documentId: unknown, relativePath: unknown) => {
+      if (typeof documentId !== 'string' || typeof relativePath !== 'string') {
+        throw new Error('A temporary document id and relative attachment path are required.');
+      }
+      return readTemporaryAttachment(app.getPath('userData'), documentId, relativePath);
     });
 
     ipcMain.handle('diagnostics:export', () => exportDiagnostics(app.getPath('userData')));

@@ -34,5 +34,8 @@ describe('inline source model', () => {
     expect(blocks[0]).toMatchObject({ kind: 'list-item', marker: '- ', content: '**one**' });
     expect(blocks[1]).toMatchObject({ kind: 'blockquote', marker: '> ', content: 'quote' });
     expect(blocks[2]?.kind).toBe('placeholder');
+
+    expect(applyInlineBlockEdit('- **one**\n> quote', blocks[0]!, 'two')).toBe('- two\n> quote');
+    expect(applyInlineBlockEdit('- **one**\n> quote', blocks[1]!, 'updated')).toBe('- **one**\n> updated');
   });
 });

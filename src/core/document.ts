@@ -208,13 +208,13 @@ export class DocumentSession {
     this.emit();
   }
 
-  public recoverAsNew(sourceText: string): void {
+  public recoverAsNew(sourceText: string, documentId = createTransactionId()): void {
     this.undoStack.length = 0;
     this.redoStack.length = 0;
     this.savedSourceText = '';
     this.current = {
       ...this.current,
-      identity: { documentId: createTransactionId() },
+      identity: { documentId },
       sourceText,
       status: 'dirty',
       version: {},

@@ -343,6 +343,17 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.inline-editor-content [data-md-placeholder] p {
+  margin: 8px 0;
+  color: var(--muted);
+}
+
+.inline-editor-content [data-md-placeholder] button {
+  margin-top: 8px;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .welcome-page {
   width: min(640px, 100%);
   margin: 0 auto;

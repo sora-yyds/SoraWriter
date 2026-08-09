@@ -235,14 +235,22 @@ export function App() {
         </aside>
         {controller.mode !== 'live' ? (
           <section className="editor-pane" aria-label="Markdown 源码编辑器">
-            <SourceEditor value={document.sourceText} onChange={controller.applySourceText} />
+            <SourceEditor
+              value={document.sourceText}
+              onChange={controller.applySourceText}
+              selection={controller.sourceSelection}
+            />
           </section>
         ) : null}
 
         {controller.mode !== 'source' ? (
           <section className="preview-pane" aria-label={controller.mode === 'live' ? '内联编辑器' : '预览'}>
             {controller.mode === 'live' ? (
-              <InlineEditor sourceText={document.sourceText} onSourceTextChange={controller.applySourceText} />
+              <InlineEditor
+                sourceText={document.sourceText}
+                onSourceTextChange={controller.applySourceText}
+                onEditSource={controller.editSourceRange}
+              />
             ) : welcomePage ? (
               welcomePage
             ) : (
@@ -250,6 +258,7 @@ export function App() {
                 result={previewResult}
                 pending={previewPending}
                 documentPath={document.identity.filePath}
+                documentId={document.identity.documentId}
                 allowRawHtml={controller.allowRawHtml}
                 onTrustRawHtml={() => void controller.trustCurrentRawHtml()}
                 onRevokeRawHtml={() => void controller.revokeCurrentRawHtml()}

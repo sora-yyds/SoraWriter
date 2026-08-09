@@ -217,6 +217,11 @@ export function serializeInlineSegments(segments: InlineSegment[]): string {
 }
 
 export function applyInlineBlockEdit(sourceText: string, block: InlineBlock, content: string): string {
-  const replacement = serializeInlineBlock({ kind: block.kind, content, level: block.level });
+  const replacement = serializeInlineBlock({
+    kind: block.kind,
+    content,
+    level: block.level,
+    marker: block.marker,
+  });
   return `${sourceText.slice(0, block.startOffset)}${replacement}${sourceText.slice(block.endOffset)}`;
 }

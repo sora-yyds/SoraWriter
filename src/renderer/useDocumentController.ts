@@ -41,6 +41,7 @@ export function useDocumentController() {
   const [trustedRawHtmlKeys, setTrustedRawHtmlKeys] = useState<string[]>([]);
   const [externalConflict, setExternalConflict] = useState<{ sourceText?: string; fingerprint?: VersionFingerprint; deleted: boolean }>();
   const [showConflictDiff, setShowConflictDiff] = useState(false);
+  const [sourceSelection, setSourceSelection] = useState<{ from: number; to: number }>();
   const recoveryIdsRef = useRef(new Map<string, string>());
   const allowUnloadRef = useRef(false);
 
@@ -192,6 +193,7 @@ export function useDocumentController() {
 
     sessionRef.current.markSaving();
     try {
+      await window.sora.migrateTemporaryAttachments(current.identity.documentId, filePath);
       const result = await window.sora.writeFileAtomic(
         filePath,
         current.sourceText,
@@ -239,6 +241,7 @@ export function useDocumentController() {
     }
     sessionRef.current.markSaving();
     try {
+      await window.sora.migrateTemporaryAttachments(current.identity.documentId, filePath);
       const result = await window.sora.writeFileAtomic(filePath, current.sourceText, current.hasUtf8Bom);
       sessionRef.current.markSaved(result.filePath, result.fingerprint, current.sourceText);
       const settings = await window.sora.touchRecentFile(result.filePath);
@@ -281,6 +284,11 @@ export function useDocumentController() {
   const setMode = (nextMode: EditorMode) => {
     setModeState(nextMode);
     void window.sora.updateSettings({ defaultMode: nextMode });
+  };
+
+  const editSourceRange = (from: number, to: number) => {
+    setSourceSelection({ from, to });
+    setMode('source');
   };
 
   const setAutoSaveEnabled = async (enabled: boolean) => {
@@ -403,7 +411,10 @@ export function useDocumentController() {
 
   const restoreRecovery = (recovery: RecoverySnapshot) => {
     if (!confirmDiscard()) return;
-    sessionRef.current.recoverAsNew(recovery.sourceText);
+    const recoveredDocumentId = /^[a-zA-Z0-9_-]{1,100}$/.test(recovery.documentId)
+      ? recovery.documentId
+      : undefined;
+    sessionRef.current.recoverAsNew(recovery.sourceText, recoveredDocumentId);
     recoveryIdsRef.current.set(sessionRef.current.snapshot.document.identity.documentId, recovery.recoveryId);
     setMode('source');
     setOperationError(undefined);
@@ -415,13 +426,9 @@ export function useDocumentController() {
   };
 
   const insertImage = async () => {
-    const filePath = sessionRef.current.snapshot.document.identity.filePath;
-    if (!filePath) {
-      setOperationError('请先保存文档，再插入图片附件。');
-      return;
-    }
+    const current = sessionRef.current.snapshot.document;
     try {
-      const result = await window.sora.chooseAndCopyAttachment(filePath);
+      const result = await window.sora.chooseAndCopyAttachment(current.identity.filePath, current.identity.documentId);
       if (!result) return;
       const altText = result.relativePath.split('/').at(-1)?.replace(/\.[^.]+$/, '') ?? 'image';
       sessionRef.current.applyText(
@@ -437,6 +444,8 @@ export function useDocumentController() {
     snapshot,
     mode,
     setMode,
+    sourceSelection,
+    editSourceRange,
     operationError,
     clearOperationError: () => setOperationError(undefined),
     newDocument,

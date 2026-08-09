@@ -6,6 +6,7 @@ export interface MarkdownPreviewProps {
   result?: MarkdownRenderResult;
   pending: boolean;
   documentPath?: string;
+  documentId?: string;
   allowRawHtml?: boolean;
   onTrustRawHtml?(): void;
   onRevokeRawHtml?(): void;
@@ -15,11 +16,11 @@ export interface MarkdownPreviewProps {
   onRefresh?(): void;
 }
 
-export function MarkdownPreview({ result, pending, documentPath, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
+export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!result || !containerRef.current || !documentPath) return undefined;
+    if (!result || !containerRef.current || (!documentPath && !documentId)) return undefined;
     let active = true;
     const resolveImages = async () => {
       const images = Array.from(containerRef.current?.querySelectorAll<HTMLImageElement>('img[src]') ?? []);
@@ -27,7 +28,9 @@ export function MarkdownPreview({ result, pending, documentPath, allowRawHtml, o
         const source = image.getAttribute('src');
         if (!source || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(source)) return;
         try {
-          const resolved = await window.sora.readDocumentAttachment(documentPath, source);
+          const resolved = documentPath
+            ? await window.sora.readDocumentAttachment(documentPath, source)
+            : await window.sora.readTemporaryAttachment(documentId!, source);
           if (active) image.src = resolved.dataUrl;
         } catch {
           // Keep the original relative path visible when an attachment cannot be read.
@@ -38,7 +41,7 @@ export function MarkdownPreview({ result, pending, documentPath, allowRawHtml, o
     return () => {
       active = false;
     };
-  }, [documentPath, result]);
+  }, [documentId, documentPath, result]);
 
   useEffect(() => {
     if (!result || !containerRef.current) return undefined;

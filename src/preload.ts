@@ -42,10 +42,14 @@ const bridge: SoraBridge = {
     return () => ipcRenderer.removeListener('app:close-request', handler);
   },
   respondToClose: (allow: boolean) => ipcRenderer.invoke('app:close-response', allow),
-  chooseAndCopyAttachment: (documentPath: string) =>
-    ipcRenderer.invoke('attachment:choose-copy', documentPath),
+  chooseAndCopyAttachment: (documentPath?: string, documentId?: string) =>
+    ipcRenderer.invoke('attachment:choose-copy', documentPath, documentId),
+  migrateTemporaryAttachments: (documentId: string, documentPath: string) =>
+    ipcRenderer.invoke('attachment:migrate', documentId, documentPath),
   readDocumentAttachment: (documentPath: string, relativePath: string) =>
     ipcRenderer.invoke('attachment:read', documentPath, relativePath),
+  readTemporaryAttachment: (documentId: string, relativePath: string) =>
+    ipcRenderer.invoke('attachment:read-temp', documentId, relativePath),
   exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   logDiagnostic: (level: Parameters<SoraBridge['logDiagnostic']>[0], message: string, context?: Record<string, unknown>) =>
