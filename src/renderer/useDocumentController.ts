@@ -20,6 +20,11 @@ const isUnsaved = (snapshot: DocumentSnapshot): boolean =>
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : '发生了未知错误。';
 
+const rawHtmlTrustKey = (document: SourceDocument): string | undefined =>
+  document.identity.filePath && document.version.contentHash
+    ? `${document.identity.filePath}#${document.version.contentHash}`
+    : undefined;
+
 export function useDocumentController() {
   const sessionRef = useRef(new DocumentSession(createNewDocument(createDocumentId())));
   const [snapshot, setSnapshot] = useState(() => sessionRef.current.snapshot);
@@ -29,6 +34,7 @@ export function useDocumentController() {
   const [updateInfo, setUpdateInfo] = useState<{ version: string; name: string; releaseUrl: string }>();
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
+  const [trustedRawHtmlKeys, setTrustedRawHtmlKeys] = useState<string[]>([]);
   const [externalConflict, setExternalConflict] = useState<{ sourceText?: string; fingerprint?: VersionFingerprint; deleted: boolean }>();
   const [showConflictDiff, setShowConflictDiff] = useState(false);
   const recoveryIdsRef = useRef(new Map<string, string>());
@@ -41,6 +47,7 @@ export function useDocumentController() {
       setRecentFiles(settings.recentFiles);
       setModeState(settings.defaultMode);
       setThemeState(settings.theme);
+      setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
     });
     void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
   }, []);
@@ -250,6 +257,23 @@ export function useDocumentController() {
     void window.sora.updateSettings({ defaultMode: nextMode });
   };
 
+  const trustCurrentRawHtml = async (): Promise<boolean> => {
+    const key = rawHtmlTrustKey(sessionRef.current.snapshot.document);
+    if (!key || sessionRef.current.snapshot.document.status !== 'clean') {
+      setOperationError('只有已保存且未修改的文档版本可以启用原始 HTML。');
+      return false;
+    }
+    try {
+      const settings = await window.sora.trustRawHtmlDocument(key);
+      setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
+      setOperationError(undefined);
+      return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
   const handleCloseRequest = async () => {
     const current = sessionRef.current.snapshot;
     let allowClose = true;
@@ -271,7 +295,11 @@ export function useDocumentController() {
 
   const exportHtml = async (): Promise<boolean> => {
     try {
-      const result = await renderMarkdown(sessionRef.current.snapshot.document.sourceText);
+      const result = await renderMarkdown(sessionRef.current.snapshot.document.sourceText, {
+        allowRawHtml: snapshot.document.status === 'clean'
+          && !!rawHtmlTrustKey(snapshot.document)
+          && trustedRawHtmlKeys.includes(rawHtmlTrustKey(snapshot.document)!),
+      });
       const currentPath = sessionRef.current.snapshot.document.identity.filePath;
       const baseName = currentPath?.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, '') ?? 'untitled';
       const filePath = await window.sora.saveFileDialog(`${baseName}.html`, 'html');
@@ -371,6 +399,10 @@ export function useDocumentController() {
     checkForUpdates,
     updateInfo,
     clearUpdateInfo: () => setUpdateInfo(undefined),
+    allowRawHtml: snapshot.document.status === 'clean'
+      && !!rawHtmlTrustKey(snapshot.document)
+      && trustedRawHtmlKeys.includes(rawHtmlTrustKey(snapshot.document)!),
+    trustCurrentRawHtml,
     theme,
     setTheme,
     insertImage,

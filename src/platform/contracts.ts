@@ -43,6 +43,7 @@ export interface SoraBridge {
   getSettings(): Promise<AppSettings>;
   touchRecentFile(filePath: string): Promise<AppSettings>;
   updateSettings(patch: SettingsPatch): Promise<AppSettings>;
+  trustRawHtmlDocument(key: string): Promise<AppSettings>;
   listRecoverySnapshots(): Promise<RecoverySnapshot[]>;
   saveRecoverySnapshot(snapshot: RecoverySnapshotInput): Promise<RecoverySnapshot>;
   deleteRecoverySnapshot(recoveryId: string): Promise<void>;

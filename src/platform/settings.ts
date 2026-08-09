@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from './filesystem.js';
 
-export const SETTINGS_SCHEMA_VERSION = 1;
+export const SETTINGS_SCHEMA_VERSION = 2;
 
 export interface RecentFile {
   filePath: string;
@@ -15,9 +15,10 @@ export interface AppSettings {
   defaultMode: 'source' | 'split' | 'live';
   autoSaveEnabled: boolean;
   recentFiles: RecentFile[];
+  trustedRawHtmlKeys: string[];
 }
 
-export type SettingsPatch = Partial<Pick<AppSettings, 'theme' | 'defaultMode' | 'autoSaveEnabled'>>;
+export type SettingsPatch = Partial<Pick<AppSettings, 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys'>>;
 
 export function isSettingsPatch(value: unknown): value is SettingsPatch {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -39,6 +40,7 @@ export function defaultSettings(): AppSettings {
     defaultMode: 'split',
     autoSaveEnabled: false,
     recentFiles: [],
+    trustedRawHtmlKeys: [],
   };
 }
 
@@ -58,13 +60,23 @@ function migrateSettings(value: unknown): AppSettings {
   const recentFiles = Array.isArray(input.recentFiles)
     ? input.recentFiles.filter(isRecentFile).slice(0, 20)
     : defaults.recentFiles;
+  const trustedRawHtmlKeys = Array.isArray(input.trustedRawHtmlKeys)
+    ? input.trustedRawHtmlKeys.filter((value): value is string => typeof value === 'string').slice(0, 100)
+    : defaults.trustedRawHtmlKeys;
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     theme,
     defaultMode,
     autoSaveEnabled: input.autoSaveEnabled === true,
     recentFiles,
+    trustedRawHtmlKeys,
   };
+}
+
+export async function trustRawHtmlDocument(userDataPath: string, key: string): Promise<AppSettings> {
+  const settings = await loadSettings(userDataPath);
+  const trustedRawHtmlKeys = [key, ...settings.trustedRawHtmlKeys.filter((value) => value !== key)].slice(0, 100);
+  return saveAndReturn(userDataPath, { ...settings, trustedRawHtmlKeys });
 }
 
 export async function loadSettings(userDataPath: string): Promise<AppSettings> {

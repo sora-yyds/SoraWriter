@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { renderMarkdown, type MarkdownRenderResult } from '../core/markdown.js';
 import { getDocumentPerformanceProfile } from '../core/performance.js';
 
-export function useMarkdownPreview(sourceText: string) {
+export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?: boolean } = {}) {
   const [result, setResult] = useState<MarkdownRenderResult>();
   const [pending, setPending] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -32,7 +32,7 @@ export function useMarkdownPreview(sourceText: string) {
     setPending(true);
     const abortController = new AbortController();
     const timer = window.setTimeout(() => {
-      void renderMarkdown(sourceText, { signal: abortController.signal }).then((nextResult) => {
+      void renderMarkdown(sourceText, { allowRawHtml: options.allowRawHtml, signal: abortController.signal }).then((nextResult) => {
         if (cancelled) return;
         setResult(nextResult);
         setPending(false);
@@ -48,7 +48,7 @@ export function useMarkdownPreview(sourceText: string) {
       abortController.abort();
       window.clearTimeout(timer);
     };
-  }, [profile.previewStrategy, refreshToken, sourceText]);
+  }, [options.allowRawHtml, profile.previewStrategy, refreshToken, sourceText]);
 
   return {
     result,

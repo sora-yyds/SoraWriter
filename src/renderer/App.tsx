@@ -36,7 +36,7 @@ export function App() {
     deferred: previewDeferred,
     needsRefresh: previewNeedsRefresh,
     refresh: refreshPreview,
-  } = useMarkdownPreview(document.sourceText);
+  } = useMarkdownPreview(document.sourceText, { allowRawHtml: controller.allowRawHtml });
 
   const welcomePage = document.status === 'new' && document.sourceText.length === 0 ? (
     <div className="welcome-page">
@@ -250,6 +250,8 @@ export function App() {
                 result={previewResult}
                 pending={previewPending}
                 documentPath={document.identity.filePath}
+                allowRawHtml={controller.allowRawHtml}
+                onTrustRawHtml={() => void controller.trustCurrentRawHtml()}
                 error={previewError}
                 deferred={previewDeferred}
                 needsRefresh={previewNeedsRefresh}

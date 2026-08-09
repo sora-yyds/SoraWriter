@@ -6,13 +6,15 @@ export interface MarkdownPreviewProps {
   result?: MarkdownRenderResult;
   pending: boolean;
   documentPath?: string;
+  allowRawHtml?: boolean;
+  onTrustRawHtml?(): void;
   error?: string;
   deferred?: boolean;
   needsRefresh?: boolean;
   onRefresh?(): void;
 }
 
-export function MarkdownPreview({ result, pending, documentPath, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
+export function MarkdownPreview({ result, pending, documentPath, allowRawHtml, onTrustRawHtml, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -84,6 +86,9 @@ export function MarkdownPreview({ result, pending, documentPath, error, deferred
       {result?.diagnostics.map((diagnostic) => (
         <p className="preview-notice" key={`${diagnostic.kind}-${diagnostic.startOffset}`}>
           {diagnostic.message}
+          {diagnostic.kind === 'raw-html-blocked' && !allowRawHtml ? (
+            <button type="button" onClick={onTrustRawHtml}>信任此文档版本的原始 HTML</button>
+          ) : null}
         </p>
       ))}
       {result ? (
