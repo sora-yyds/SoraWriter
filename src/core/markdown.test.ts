@@ -18,6 +18,7 @@ describe('Markdown pipeline', () => {
     expect(result.html).not.toContain('onerror');
     expect(result.html).not.toContain('<script>');
     expect(result.diagnostics.some((diagnostic) => diagnostic.kind === 'raw-html-blocked')).toBe(true);
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.kind === 'raw-html-blocked')).toHaveLength(1);
   });
 
   it('sanitizes raw HTML when it is explicitly enabled', async () => {

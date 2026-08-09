@@ -73,8 +73,11 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean) {
     });
   });
 
+  let rawHtmlWarningShown = false;
   if (!allowRawHtml) {
     visit(tree, 'html', (node: Html) => {
+      if (rawHtmlWarningShown) return;
+      rawHtmlWarningShown = true;
       diagnostics.push({
         kind: 'raw-html-blocked',
         message: '原始 HTML 已按默认安全策略过滤。',
@@ -85,6 +88,8 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean) {
 
   if (allowRawHtml) {
     visit(tree, 'html', (node: Html) => {
+      if (rawHtmlWarningShown) return;
+      rawHtmlWarningShown = true;
       diagnostics.push({
         kind: 'raw-html-enabled',
         message: 'Raw HTML is enabled for this document and remains subject to the restricted sanitizer.',
