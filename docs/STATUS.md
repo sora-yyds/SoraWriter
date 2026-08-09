@@ -15,6 +15,8 @@
 - 建立 UTF-8/BOM/换行识别、内容哈希和原子文件服务。
 - 建立受授权的打开/保存对话框和窄 IPC 文件接口。
 - 建立 CodeMirror 6 Source 编辑器、Source/Split/Live 壳和基础新建/打开/保存流程。
+- 建立 Unified/remark Markdown 管线、GFM、Front Matter、KaTeX、代码高亮和安全 HTML 清洗。
+- 建立 Mermaid 严格渲染、原始 HTML 默认诊断和标题稳定 ID 大纲。
 - 建立 Vitest core、文件服务测试。
 - 已通过：
   - `npm run typecheck`
@@ -26,11 +28,12 @@
 ## 当前未完成
 
 - 恢复快照和冲突检测
-- Unified/remark 解析器和 HTML 清洗
+- 图片附件和 `assets/` 迁移
+- 最近文件、单实例文件传入和外部修改监听
 - Tiptap 内联编辑器
-- 大纲、图片附件、HTML 导出、主题设置
+- HTML 导出、主题设置
 - 诊断日志、更新检查和完整 CI
 
 ## 下一步
 
-进入路线图 M1：先实现纯 TypeScript 文档核心、文档状态机、source transaction、撤销/重做接口，再接入 CodeMirror 和最小文件服务。
+进入路线图 M3：实现快照恢复、最近文件、附件原子迁移和外部修改冲突；随后进入 M4 的 Tiptap 内联编辑。

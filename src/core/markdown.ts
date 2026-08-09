@@ -1,0 +1,116 @@
+import { toString } from 'mdast-util-to-string';
+import rehypeHighlight from 'rehype-highlight';
+import rehypeKatex from 'rehype-katex';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
+import rehypeStringify from 'rehype-stringify';
+import remarkFrontmatter from 'remark-frontmatter';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
+import type { Code, Heading, Html, Root } from 'mdast';
+
+export interface OutlineItem {
+  id: string;
+  depth: Heading['depth'];
+  text: string;
+  startOffset: number;
+  endOffset: number;
+}
+
+export interface MermaidBlock {
+  id: string;
+  source: string;
+  startOffset: number;
+  endOffset: number;
+}
+
+export interface MarkdownDiagnostic {
+  kind: 'raw-html-blocked';
+  message: string;
+  startOffset: number;
+}
+
+export interface MarkdownRenderResult {
+  html: string;
+  outline: OutlineItem[];
+  mermaidBlocks: MermaidBlock[];
+  diagnostics: MarkdownDiagnostic[];
+}
+
+export interface MarkdownRenderOptions {
+  allowRawHtml?: boolean;
+}
+
+const offsetOf = (value: number | undefined): number => value ?? 0;
+
+function collectDerivedData(tree: Root, allowRawHtml: boolean) {
+  const outline: OutlineItem[] = [];
+  const mermaidBlocks: MermaidBlock[] = [];
+  const diagnostics: MarkdownDiagnostic[] = [];
+
+  visit(tree, 'heading', (node: Heading, index) => {
+    const startOffset = offsetOf(node.position?.start.offset);
+    const endOffset = offsetOf(node.position?.end.offset);
+    const id = `heading-${startOffset}-${endOffset}-${node.depth}-${index ?? 0}`;
+    node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id } };
+    outline.push({ id, depth: node.depth, text: toString(node), startOffset, endOffset });
+  });
+
+  visit(tree, 'code', (node: Code, index) => {
+    if (node.lang?.toLowerCase() !== 'mermaid') return;
+    const startOffset = offsetOf(node.position?.start.offset);
+    const endOffset = offsetOf(node.position?.end.offset);
+    mermaidBlocks.push({
+      id: `mermaid-${startOffset}-${endOffset}-${index ?? 0}`,
+      source: node.value,
+      startOffset,
+      endOffset,
+    });
+  });
+
+  if (!allowRawHtml) {
+    visit(tree, 'html', (node: Html) => {
+      diagnostics.push({
+        kind: 'raw-html-blocked',
+        message: '原始 HTML 已按默认安全策略过滤。',
+        startOffset: offsetOf(node.position?.start.offset),
+      });
+    });
+  }
+
+  return { outline, mermaidBlocks, diagnostics };
+}
+
+export async function renderMarkdown(
+  sourceText: string,
+  options: MarkdownRenderOptions = {},
+): Promise<MarkdownRenderResult> {
+  const allowRawHtml = options.allowRawHtml ?? false;
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkFrontmatter, ['yaml'])
+    .use(remarkMath)
+    .use(remarkRehype, { allowDangerousHtml: allowRawHtml });
+
+  if (allowRawHtml) processor.use(rehypeRaw);
+
+  processor
+    .use(rehypeSanitize)
+    .use(rehypeKatex)
+    .use(rehypeHighlight, { detect: false })
+    .use(rehypeStringify);
+
+  const tree = processor.parse(sourceText) as Root;
+  const derived = collectDerivedData(tree, allowRawHtml);
+  const transformed = await processor.run(tree);
+
+  return {
+    html: String(processor.stringify(transformed)),
+    ...derived,
+  };
+}

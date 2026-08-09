@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SourceEditor } from './SourceEditor.js';
+import { MarkdownPreview } from './MarkdownPreview.js';
+import { useMarkdownPreview } from './useMarkdownPreview.js';
 import { type EditorMode, useDocumentController } from './useDocumentController.js';
 
 const modeLabels: Record<EditorMode, string> = {
@@ -26,6 +28,7 @@ export function App() {
   const [appInfo, setAppInfo] = useState<{ name: string; version: string }>();
   const controller = useDocumentController();
   const { document, undoDepth, redoDepth } = controller.snapshot;
+  const { result: previewResult, pending: previewPending } = useMarkdownPreview(document.sourceText);
 
   useEffect(() => {
     void window.sora.getAppInfo().then(setAppInfo);
@@ -68,6 +71,27 @@ export function App() {
       ) : null}
 
       <main className={`workspace workspace-${controller.mode}`}>
+        <aside className="outline-pane" aria-label="文档大纲">
+          <div className="outline-heading">大纲</div>
+          {previewResult?.outline.length ? (
+            <ol>
+              {previewResult.outline.map((item) => (
+                <li key={item.id} style={{ paddingLeft: `${Math.max(0, item.depth - 1) * 10}px` }}>
+                  <button
+                    type="button"
+                    onClick={() => globalThis.document
+                      .querySelector(`#user-content-${item.id}`)
+                      ?.scrollIntoView({ behavior: 'smooth' })}
+                  >
+                    {item.text || '未命名标题'}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="outline-empty">输入标题后显示</p>
+          )}
+        </aside>
         {controller.mode !== 'live' ? (
           <section className="editor-pane" aria-label="Markdown 源码编辑器">
             <SourceEditor value={document.sourceText} onChange={controller.applySourceText} />
@@ -83,10 +107,7 @@ export function App() {
                 <p>当前文本仍由统一文档核心保存，不会在切换模式时丢失。</p>
               </div>
             ) : (
-              <div className="preview-content">
-                <p className="preview-notice">M2 接入安全 Markdown 渲染前，此处显示原始文本。</p>
-                <pre>{document.sourceText || '开始输入 Markdown…'}</pre>
-              </div>
+              <MarkdownPreview result={previewResult} pending={previewPending} />
             )}
           </section>
         ) : null}

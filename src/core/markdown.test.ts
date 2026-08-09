@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { renderMarkdown } from './markdown.js';
+
+describe('Markdown pipeline', () => {
+  it('renders GFM and creates unique outline ids for duplicate headings', async () => {
+    const result = await renderMarkdown('# Same\n\n# Same\n\n| A | B |\n| - | - |\n| 1 | 2 |');
+
+    expect(result.html).toContain('<table>');
+    expect(result.outline).toHaveLength(2);
+    expect(result.outline[0]?.text).toBe('Same');
+    expect(result.outline[0]?.id).not.toBe(result.outline[1]?.id);
+    expect(result.html).toContain(`id="user-content-${result.outline[0]?.id}"`);
+  });
+
+  it('blocks raw HTML by default and reports a diagnostic', async () => {
+    const result = await renderMarkdown('<img src="x" onerror="alert(1)"><script>alert(2)</script>');
+
+    expect(result.html).not.toContain('onerror');
+    expect(result.html).not.toContain('<script>');
+    expect(result.diagnostics.some((diagnostic) => diagnostic.kind === 'raw-html-blocked')).toBe(true);
+  });
+
+  it('sanitizes raw HTML when it is explicitly enabled', async () => {
+    const result = await renderMarkdown('<strong>safe</strong><script>alert(1)</script>', {
+      allowRawHtml: true,
+    });
+
+    expect(result.html).toContain('<strong>safe</strong>');
+    expect(result.html).not.toContain('<script>');
+  });
+
+  it('renders KaTeX and records Mermaid blocks without executing them', async () => {
+    const result = await renderMarkdown('$x^2$\n\n```mermaid\ngraph TD; A-->B\n```');
+
+    expect(result.html).toContain('katex');
+    expect(result.mermaidBlocks).toHaveLength(1);
+    expect(result.mermaidBlocks[0]?.source).toContain('graph TD');
+    expect(result.html).toContain('language-mermaid');
+  });
+});
