@@ -32,6 +32,14 @@ async function readUi(window) {
     hasWelcomeActions: Boolean(document.querySelector('.welcome-actions')),
     hasRawHtmlTrustButton: [...document.querySelectorAll('button')].some((button) => button.textContent?.includes('信任此文档版本')),
     hasRawHtmlSandbox: Boolean(document.querySelector('iframe.raw-html-sandbox[sandbox]')),
+    hasConflictBanner: Boolean(document.querySelector('.conflict-banner')),
+    hasConflictDiff: Boolean(document.querySelector('.conflict-diff')),
+    csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
+    requireType: typeof require,
+    processType: typeof process,
+    localeValue: document.querySelector('.locale-control select')?.value,
+    welcomeTitle: document.querySelector('.welcome-page h1')?.textContent?.trim(),
+    firstToolbarButton: document.querySelector('.toolbar button')?.textContent?.trim(),
     status: document.querySelector('.statusbar span')?.textContent?.trim(),
   }))()`);
 }
@@ -59,6 +67,48 @@ app.whenReady().then(async () => {
   }
   if (initial.modeButtons.length !== 3 || !initial.hasOutline || !initial.hasWelcomeActions) {
     throw new Error(`Initial UI smoke failed: ${JSON.stringify(initial)}`);
+  }
+  if (initial.requireType !== 'undefined' || initial.processType !== 'undefined' || !initial.csp.includes("default-src 'self'")) {
+    throw new Error(`Renderer security smoke failed: ${JSON.stringify(initial)}`);
+  }
+
+  const englishChange = await window.webContents.executeJavaScript(`(() => {
+    const select = document.querySelector('.locale-control select');
+    if (!select) throw new Error('Locale selector not found.');
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    if (!setter) throw new Error('Locale selector value setter not found.');
+    setter.call(select, 'en-US');
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return { value: select.value };
+  })()`);
+  const localeDeadline = Date.now() + 3_000;
+  let english = await readUi(window);
+  while (Date.now() < localeDeadline && english.localeValue !== 'en-US') {
+    await wait(100);
+    english = await readUi(window);
+  }
+  if (english.localeValue !== 'en-US' || english.welcomeTitle !== 'Welcome to your writing space' || english.firstToolbarButton !== 'New') {
+    throw new Error(`English fallback smoke failed: ${JSON.stringify({ english, englishChange })}`);
+  }
+  const chineseChange = await window.webContents.executeJavaScript(`(() => {
+    const select = document.querySelector('.locale-control select');
+    if (!select) throw new Error('Locale selector not found when restoring Chinese.');
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    if (!setter) throw new Error('Locale selector value setter not found when restoring Chinese.');
+    setter.call(select, 'zh-CN');
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return { value: select.value };
+  })()`);
+  const chineseDeadline = Date.now() + 3_000;
+  let chinese = await readUi(window);
+  while (Date.now() < chineseDeadline && chinese.localeValue !== 'zh-CN') {
+    await wait(100);
+    chinese = await readUi(window);
+  }
+  if (chinese.localeValue !== 'zh-CN' || chinese.welcomeTitle !== '欢迎开始写作') {
+    throw new Error(`Chinese locale smoke failed: ${JSON.stringify({ chinese, chineseChange })}`);
   }
 
   await clickMode(window, 'Live');
@@ -124,6 +174,56 @@ app.whenReady().then(async () => {
     throw new Error(`Save flow smoke failed: ${JSON.stringify({ edited, savedSource })}`);
   }
 
+  await clickMode(window, 'Source');
+  await window.webContents.executeJavaScript(`document.execCommand('insertText', false, '\\nlocal dirty')`);
+  const conflictEditDeadline = Date.now() + 3_000;
+  let conflictEdited = await readUi(window);
+  while (Date.now() < conflictEditDeadline && !conflictEdited.sourceText.includes('local dirty')) {
+    await wait(100);
+    conflictEdited = await readUi(window);
+  }
+  if (!conflictEdited.sourceText.includes('local dirty')) {
+    throw new Error(`Conflict setup edit smoke failed: ${JSON.stringify(conflictEdited)}`);
+  }
+  fs.writeFileSync(fixturePath, '# External version\n\nchanged outside SoraWriter\n', 'utf8');
+  const conflictDeadline = Date.now() + 5_000;
+  let conflict = await readUi(window);
+  while (Date.now() < conflictDeadline && !conflict.hasConflictBanner) {
+    await wait(100);
+    conflict = await readUi(window);
+  }
+  if (!conflict.hasConflictBanner || conflict.status !== '外部冲突') {
+    throw new Error(`External conflict smoke failed: ${JSON.stringify(conflict)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent?.includes('查看只读差异'));
+    if (!button) throw new Error('Conflict diff button not found.');
+    button.click();
+  })()`);
+  const diffDeadline = Date.now() + 3_000;
+  let conflictDiff = await readUi(window);
+  while (Date.now() < diffDeadline && !conflictDiff.hasConflictDiff) {
+    await wait(100);
+    conflictDiff = await readUi(window);
+  }
+  if (!conflictDiff.hasConflictDiff) {
+    throw new Error(`Conflict diff smoke failed: ${JSON.stringify(conflictDiff)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent?.includes('重新加载外部版本'));
+    if (!button) throw new Error('External reload button not found.');
+    button.click();
+  })()`);
+  const reloadDeadline = Date.now() + 3_000;
+  let reloaded = await readUi(window);
+  while (Date.now() < reloadDeadline && (reloaded.hasConflictBanner || reloaded.status !== '已保存')) {
+    await wait(100);
+    reloaded = await readUi(window);
+  }
+  if (reloaded.hasConflictBanner || reloaded.status !== '已保存' || !reloaded.sourceText.includes('External version')) {
+    throw new Error(`External reload smoke failed: ${JSON.stringify(reloaded)}`);
+  }
+
   const rawFixturePath = path.join(fixtureDirectory, 'raw.md');
   fs.writeFileSync(rawFixturePath, '<div><strong>safe raw block</strong></div><script>window.__blocked = true</script>\n', 'utf8');
   app.emit('second-instance', {}, ['electron', rawFixturePath]);
@@ -161,7 +261,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
   }
 
-  console.log(JSON.stringify({ initial, live, source, split, opened, edited, savedSource, rawOpened, rawTrust, rawSandbox }));
+  console.log(JSON.stringify({ initial, live, source, split, opened, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

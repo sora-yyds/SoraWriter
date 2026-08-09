@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, loadSettings, saveSettings, touchRecentFile, trustRawHtmlDocument } from './settings.js';
+import { defaultSettings, loadSettings, saveSettings, touchRecentFile, trustRawHtmlDocument, updateSettings } from './settings.js';
 
 describe('settings service', () => {
   it('creates versioned defaults and persists recent files', async () => {
@@ -11,7 +11,8 @@ describe('settings service', () => {
       expect(await loadSettings(directory)).toEqual(defaultSettings());
       const settings = await touchRecentFile(directory, 'C:/notes/readme.md');
       expect(settings.recentFiles[0]?.filePath).toBe('C:/notes/readme.md');
-      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(3);
+      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(4);
+      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).locale).toBe('zh-CN');
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -32,6 +33,17 @@ describe('settings service', () => {
     try {
       const settings = await trustRawHtmlDocument(directory, 'C:/notes.md#hash');
       expect(settings.trustedRawHtmlKeys).toEqual(['C:/notes.md#hash']);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('persists the selected UI locale without changing document settings', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-settings-locale-'));
+    try {
+      const settings = await updateSettings(directory, { locale: 'en-US' });
+      expect(settings.locale).toBe('en-US');
+      expect((await loadSettings(directory)).locale).toBe('en-US');
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

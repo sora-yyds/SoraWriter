@@ -171,7 +171,7 @@ export class DocumentSession {
     this.savedSourceText = savedSourceText;
     this.current = {
       ...this.current,
-      identity: { ...this.current.identity, filePath },
+      identity: { documentId: filePath, filePath },
       status: this.current.sourceText === savedSourceText ? 'clean' : 'dirty',
       version: { ...version },
       errorMessage: undefined,

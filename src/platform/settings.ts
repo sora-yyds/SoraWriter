@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from './filesystem.js';
 
-export const SETTINGS_SCHEMA_VERSION = 3;
+export const SETTINGS_SCHEMA_VERSION = 4;
 
 export interface RecentFile {
   filePath: string;
@@ -11,6 +11,7 @@ export interface RecentFile {
 
 export interface AppSettings {
   schemaVersion: number;
+  locale: 'zh-CN' | 'en-US';
   theme: 'system' | 'light' | 'dark';
   defaultMode: 'source' | 'split' | 'live';
   autoSaveEnabled: boolean;
@@ -21,12 +22,13 @@ export interface AppSettings {
   snapshotRetentionDays: number;
 }
 
-export type SettingsPatch = Partial<Pick<AppSettings, 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays'>>;
+export type SettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays'>>;
 
 export function isSettingsPatch(value: unknown): value is SettingsPatch {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const patch = value as Record<string, unknown>;
   return Object.keys(patch).every((key) => {
+    if (key === 'locale') return patch[key] === 'zh-CN' || patch[key] === 'en-US';
     if (key === 'theme') return patch[key] === 'system' || patch[key] === 'light' || patch[key] === 'dark';
     if (key === 'defaultMode') return patch[key] === 'source' || patch[key] === 'split' || patch[key] === 'live';
     if (key === 'autoSaveEnabled') return typeof patch[key] === 'boolean';
@@ -42,6 +44,7 @@ const settingsFileName = 'settings.json';
 export function defaultSettings(): AppSettings {
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
+    locale: 'zh-CN',
     theme: 'system',
     defaultMode: 'split',
     autoSaveEnabled: false,
@@ -63,6 +66,7 @@ function migrateSettings(value: unknown): AppSettings {
   const defaults = defaultSettings();
   if (!value || typeof value !== 'object') return defaults;
   const input = value as Partial<AppSettings>;
+  const locale = input.locale === 'en-US' ? input.locale : defaults.locale;
   const theme = input.theme === 'light' || input.theme === 'dark' ? input.theme : defaults.theme;
   const defaultMode =
     input.defaultMode === 'source' || input.defaultMode === 'live' ? input.defaultMode : defaults.defaultMode;
@@ -83,6 +87,7 @@ function migrateSettings(value: unknown): AppSettings {
     : defaults.snapshotRetentionDays;
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
+    locale,
     theme,
     defaultMode,
     autoSaveEnabled: input.autoSaveEnabled === true,

@@ -73,7 +73,7 @@ dirty + 外部修改 → external-conflict
 
 ```text
 userData/
-├── settings.json          # 带 schemaVersion 的设置和最近文件
+├── settings.json          # 带 schemaVersion 的设置、语言和最近文件
 ├── recovery/              # 原始 Markdown + 恢复元数据
 ├── logs/                  # 轮转结构化日志
 ├── cache/                 # 可删除的渲染/图表缓存
@@ -81,6 +81,10 @@ userData/
 ```
 
 用户文档和 `assets/` 永远位于用户选择的位置，不写入应用安装目录或只读资源目录。
+
+## 本地化
+
+Renderer 使用纯 TypeScript 的消息目录，默认 `zh-CN`，提供 `en-US` 备用语言。语言选择写入带 schema 版本的 `settings.json`；新增语言只需贡献消息目录，不改变文档格式或 core。
 
 ## 保存与冲突
 

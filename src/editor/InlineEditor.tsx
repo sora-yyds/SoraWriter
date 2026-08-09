@@ -10,6 +10,7 @@ import {
   type InlineBlock,
   type InlineMarkName,
 } from './inline-model.js';
+import { createTranslator, type Locale } from '../renderer/i18n.js';
 
 const MarkdownBold = Mark.create({
   name: 'markdownBold',
@@ -97,6 +98,9 @@ const MarkdownPlaceholder = Node.create({
   isolating: true,
   addAttributes: () => ({
     placeholderType: { default: '复杂 Markdown 块' },
+    placeholderHeading: { default: '复杂内容：复杂 Markdown 块' },
+    placeholderState: { default: '状态：仅显示占位，源码仍保持不变。' },
+    editSourceLabel: { default: '编辑源码' },
     sourceText: { default: '' },
     startOffset: { default: 0 },
     endOffset: { default: 0 },
@@ -109,10 +113,10 @@ const MarkdownPlaceholder = Node.create({
       'data-md-start-offset': String(node.attrs.startOffset),
       'data-md-end-offset': String(node.attrs.endOffset),
     }),
-    ['strong', {}, `复杂内容：${node.attrs.placeholderType}`],
-    ['p', {}, '状态：仅显示占位，源码仍保持不变。'],
+    ['strong', {}, String(node.attrs.placeholderHeading ?? node.attrs.placeholderType)],
+    ['p', {}, String(node.attrs.placeholderState ?? '')],
     ['p', {}, String(node.attrs.sourceText ?? '').slice(0, 160)],
-    ['button', { type: 'button', 'data-md-edit-source': 'true' }, '编辑源码'],
+    ['button', { type: 'button', 'data-md-edit-source': 'true' }, String(node.attrs.editSourceLabel ?? '编辑源码')],
   ],
 });
 
@@ -167,7 +171,8 @@ function serializeNodeContent(node: ProseMirrorNode): string {
   return serializeInlineSegments(segments);
 }
 
-function createInlineContent(sourceText: string) {
+function createInlineContent(sourceText: string, locale: Locale) {
+  const t = createTranslator(locale);
   const blocks = parseInlineBlocks(sourceText);
   if (blocks.length === 0) {
     return { type: 'doc', content: [{ type: 'markdownBlock', attrs: { sourceText: '' } }] };
@@ -180,6 +185,17 @@ function createInlineContent(sourceText: string) {
           type: 'markdownPlaceholder',
           attrs: {
             placeholderType: block.placeholderType,
+            placeholderHeading: t('placeholder.content', {
+              type: block.placeholderType === '代码块/图表'
+                ? t('placeholder.codeChart')
+                : block.placeholderType === '数学公式'
+                  ? t('placeholder.math')
+                  : block.placeholderType === 'Front Matter'
+                    ? t('placeholder.frontMatter')
+                    : t('placeholder.complex'),
+            }),
+            placeholderState: t('placeholder.state'),
+            editSourceLabel: t('placeholder.editSource'),
             sourceText: block.sourceText,
             startOffset: block.startOffset,
             endOffset: block.endOffset,
@@ -206,16 +222,17 @@ export interface InlineEditorProps {
   sourceText: string;
   onSourceTextChange(sourceText: string): void;
   onEditSource?(startOffset: number, endOffset: number): void;
+  locale: Locale;
 }
 
-export function InlineEditor({ sourceText, onSourceTextChange, onEditSource }: InlineEditorProps) {
+export function InlineEditor({ sourceText, onSourceTextChange, onEditSource, locale }: InlineEditorProps) {
   const sourceTextRef = useRef(sourceText);
   const suppressUpdatesRef = useRef(false);
   sourceTextRef.current = sourceText;
 
   const editor = useEditor({
     extensions,
-    content: createInlineContent(sourceText),
+    content: createInlineContent(sourceText, locale),
     editorProps: {
       attributes: {
         class: 'inline-editor-content',
@@ -257,13 +274,13 @@ export function InlineEditor({ sourceText, onSourceTextChange, onEditSource }: I
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    const expected = JSON.stringify(createInlineContent(sourceText));
+    const expected = JSON.stringify(createInlineContent(sourceText, locale));
     const current = JSON.stringify(editor.getJSON());
     if (expected === current) return;
     suppressUpdatesRef.current = true;
-    editor.commands.setContent(createInlineContent(sourceText), false);
+    editor.commands.setContent(createInlineContent(sourceText, locale), false);
     suppressUpdatesRef.current = false;
-  }, [editor, sourceText]);
+  }, [editor, locale, sourceText]);
 
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-md-edit-source]');

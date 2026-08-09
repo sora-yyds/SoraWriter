@@ -40,6 +40,7 @@ describe('document core', () => {
     session.markSaved('C:/notes/hello.md', { contentHash: 'hash-1', modifiedTimeMs: 1 });
 
     expect(session.snapshot.document.status).toBe('clean');
+    expect(session.snapshot.document.identity.documentId).toBe('C:/notes/hello.md');
     expect(session.snapshot.document.identity.filePath).toBe('C:/notes/hello.md');
 
     session.applyText('Hello again', 'source');

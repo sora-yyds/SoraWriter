@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import type { MarkdownRenderResult } from '../core/markdown.js';
+import type { Locale, Translator } from './i18n.js';
 
 export interface MarkdownPreviewProps {
   result?: MarkdownRenderResult;
@@ -14,13 +15,16 @@ export interface MarkdownPreviewProps {
   deferred?: boolean;
   needsRefresh?: boolean;
   onRefresh?(): void;
+  t: Translator;
+  locale: Locale;
 }
 
-const sandboxDocument = (html: string): string => `<!doctype html>
-<html lang="zh-CN">
+const sandboxDocument = (html: string, title: string, locale: Locale): string => `<!doctype html>
+<html lang="${locale}">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${title}</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
     <style>body{margin:0;padding:28px 42px 50vh;color:#20252b;font:16px/1.8 Georgia,"Times New Roman",serif}pre{overflow:auto;padding:14px;background:#f4f6f8;border-radius:10px}img{max-width:100%}a{color:#4a6cf7}</style>
   </head>
@@ -69,7 +73,7 @@ async function enhancePreview(
   }
 }
 
-export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
+export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh, t, locale }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [sandboxSrcDoc, setSandboxSrcDoc] = useState<string>();
 
@@ -91,31 +95,31 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
     const container = document.createElement('div');
     container.innerHTML = result.html;
     void enhancePreview(container, documentPath, documentId, () => active).then(() => {
-      if (active) setSandboxSrcDoc(sandboxDocument(container.innerHTML));
+      if (active) setSandboxSrcDoc(sandboxDocument(container.innerHTML, t('preview.sandboxTitle'), locale));
     });
     return () => {
       active = false;
     };
-  }, [allowRawHtml, documentId, documentPath, result]);
+  }, [allowRawHtml, documentId, documentPath, locale, result]);
 
   return (
     <div className="preview-content">
       {deferred ? (
         <p className="preview-notice">
-          当前文档较大，预览已降级为延迟更新，以确保输入流畅。
-          {needsRefresh ? <button type="button" onClick={onRefresh}>手动刷新</button> : null}
+          {t('preview.deferred')}
+          {needsRefresh ? <button type="button" onClick={onRefresh}>{t('preview.refresh')}</button> : null}
         </p>
       ) : null}
-      {error ? <p className="preview-notice preview-error">预览更新失败：{error}</p> : null}
-      {pending ? <p className="preview-notice">正在更新预览…</p> : null}
+      {error ? <p className="preview-notice preview-error">{t('preview.error', { error })}</p> : null}
+      {pending ? <p className="preview-notice">{t('preview.pending')}</p> : null}
       {result?.diagnostics.map((diagnostic) => (
         <p className="preview-notice" key={`${diagnostic.kind}-${diagnostic.startOffset}`}>
-          {diagnostic.message}
+          {diagnostic.kind === 'raw-html-blocked' ? t('preview.rawBlocked') : t('preview.rawEnabled')}
           {diagnostic.kind === 'raw-html-blocked' && !allowRawHtml ? (
-            <button type="button" onClick={onTrustRawHtml}>信任此文档版本的原始 HTML</button>
+            <button type="button" onClick={onTrustRawHtml}>{t('preview.trustRaw')}</button>
           ) : null}
           {diagnostic.kind === 'raw-html-enabled' && allowRawHtml ? (
-            <button type="button" onClick={onRevokeRawHtml}>关闭此版本信任</button>
+            <button type="button" onClick={onRevokeRawHtml}>{t('preview.revokeRaw')}</button>
           ) : null}
         </p>
       ))}
@@ -124,17 +128,17 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
           sandboxSrcDoc ? (
             <iframe
               className="raw-html-sandbox"
-              title="受限原始 HTML 预览"
+              title={t('preview.sandboxTitle')}
               sandbox=""
               referrerPolicy="no-referrer"
               srcDoc={sandboxSrcDoc}
             />
-          ) : <p className="preview-notice">正在准备受限原始 HTML 预览…</p>
+          ) : <p className="preview-notice">{t('preview.sandboxPreparing')}</p>
         ) : (
           <div ref={containerRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: result.html }} />
         )
       ) : (
-        <p className="preview-notice">开始输入 Markdown…</p>
+        <p className="preview-notice">{t('preview.start')}</p>
       )}
     </div>
   );

@@ -5,30 +5,29 @@ import { MarkdownPreview } from './MarkdownPreview.js';
 import { useMarkdownPreview } from './useMarkdownPreview.js';
 import { type EditorMode, useDocumentController } from './useDocumentController.js';
 
-const modeLabels: Record<EditorMode, string> = {
-  source: 'Source',
-  split: 'Split',
-  live: 'Live',
-};
-
-const statusLabels = {
-  new: '新文档',
-  dirty: '未保存',
-  saving: '保存中',
-  clean: '已保存',
-  'save-failed': '保存失败',
-  'external-conflict': '外部冲突',
-  'recovery-available': '可恢复',
-  'read-only': '只读',
-} as const;
-
-const displayName = (filePath?: string): string =>
-  filePath?.split(/[\\/]/).at(-1) ?? '未命名.md';
+const displayName = (filePath: string | undefined, fallback: string): string =>
+  filePath?.split(/[\\/]/).at(-1) ?? fallback;
 
 export function App() {
   const [appInfo, setAppInfo] = useState<{ name: string; version: string }>();
   const controller = useDocumentController();
   const { document, undoDepth, redoDepth } = controller.snapshot;
+  const t = controller.t;
+  const modeLabels: Record<EditorMode, string> = {
+    source: t('mode.source'),
+    split: t('mode.split'),
+    live: t('mode.live'),
+  };
+  const statusLabels = {
+    new: t('status.new'),
+    dirty: t('status.dirty'),
+    saving: t('status.saving'),
+    clean: t('status.clean'),
+    'save-failed': t('status.saveFailed'),
+    'external-conflict': t('status.externalConflict'),
+    'recovery-available': t('status.recoveryAvailable'),
+    'read-only': t('status.readOnly'),
+  } as const;
   const {
     result: previewResult,
     pending: previewPending,
@@ -40,16 +39,16 @@ export function App() {
 
   const welcomePage = document.status === 'new' && document.sourceText.length === 0 ? (
     <div className="welcome-page">
-      <p className="eyebrow">SoraWriter 2.0</p>
-      <h1>欢迎开始写作</h1>
-      <p>源码是唯一持久化真相。你可以直接输入 Markdown，或打开最近文件继续工作。</p>
+      <p className="eyebrow">{t('welcome.eyebrow')}</p>
+      <h1>{t('welcome.title')}</h1>
+      <p>{t('welcome.description')}</p>
       <div className="welcome-actions">
-        <button type="button" onClick={() => void controller.openDocument()}>打开 Markdown</button>
-        <button type="button" onClick={controller.newDocument}>新建文档</button>
+        <button type="button" onClick={() => void controller.openDocument()}>{t('welcome.open')}</button>
+        <button type="button" onClick={controller.newDocument}>{t('welcome.new')}</button>
       </div>
       {controller.recentFiles.length ? (
         <div className="welcome-recent">
-          <h2>最近文件</h2>
+          <h2>{t('welcome.recent')}</h2>
           {controller.recentFiles.slice(0, 8).map((recent) => (
             <button key={recent.filePath} type="button" onClick={() => void controller.openDocumentPath(recent.filePath)}>
               {recent.filePath.split(/[\\/]/).at(-1)}
@@ -113,21 +112,21 @@ export function App() {
       <header className="topbar">
         <div className="brand">
           <strong>SoraWriter</strong>
-          <span>{displayName(document.identity.filePath)}</span>
+          <span>{displayName(document.identity.filePath, t('document.untitled'))}</span>
         </div>
-        <nav className="toolbar" aria-label="文件和编辑操作">
-          <button type="button" onClick={controller.newDocument}>新建</button>
-          <button type="button" onClick={() => void controller.openDocument()}>打开</button>
-          <button type="button" onClick={() => void controller.saveDocument()}>保存</button>
-          <button type="button" onClick={() => void controller.insertImage()}>插入图片</button>
-          <button type="button" onClick={() => void controller.exportHtml()}>导出 HTML</button>
-          <button type="button" onClick={() => void controller.exportDiagnostics()}>诊断导出</button>
-          <button type="button" onClick={() => void controller.checkForUpdates()}>检查更新</button>
+        <nav className="toolbar" aria-label={t('toolbar.aria')}>
+          <button type="button" onClick={controller.newDocument}>{t('toolbar.new')}</button>
+          <button type="button" onClick={() => void controller.openDocument()}>{t('toolbar.open')}</button>
+          <button type="button" onClick={() => void controller.saveDocument()}>{t('toolbar.save')}</button>
+          <button type="button" onClick={() => void controller.insertImage()}>{t('toolbar.insertImage')}</button>
+          <button type="button" onClick={() => void controller.exportHtml()}>{t('toolbar.exportHtml')}</button>
+          <button type="button" onClick={() => void controller.exportDiagnostics()}>{t('toolbar.exportDiagnostics')}</button>
+          <button type="button" onClick={() => void controller.checkForUpdates()}>{t('toolbar.checkUpdates')}</button>
           <span className="toolbar-divider" />
-          <button type="button" disabled={undoDepth === 0} onClick={controller.undo}>撤销</button>
-          <button type="button" disabled={redoDepth === 0} onClick={controller.redo}>重做</button>
+          <button type="button" disabled={undoDepth === 0} onClick={controller.undo}>{t('toolbar.undo')}</button>
+          <button type="button" disabled={redoDepth === 0} onClick={controller.redo}>{t('toolbar.redo')}</button>
         </nav>
-        <div className="mode-switch" role="group" aria-label="编辑模式">
+        <div className="mode-switch" role="group" aria-label={t('mode.aria')}>
           {(Object.keys(modeLabels) as EditorMode[]).map((mode) => (
             <button
               key={mode}
@@ -144,15 +143,15 @@ export function App() {
       {controller.operationError ? (
         <div className="error-banner" role="alert">
           <span>{controller.operationError}</span>
-          <button type="button" onClick={controller.clearOperationError}>关闭</button>
+          <button type="button" onClick={controller.clearOperationError}>{t('update.close')}</button>
         </div>
       ) : null}
 
       {controller.recoverySnapshots[0] ? (
         <div className="recovery-banner" role="status">
-          <span>发现未完成恢复草稿（{new Date(controller.recoverySnapshots[0].updatedAt).toLocaleString()}）。</span>
-          <button type="button" onClick={() => controller.restoreRecovery(controller.recoverySnapshots[0]!)}>恢复为新文档</button>
-          <button type="button" onClick={() => void controller.deleteRecovery(controller.recoverySnapshots[0]!.recoveryId)}>丢弃</button>
+          <span>{t('recovery.found', { time: new Date(controller.recoverySnapshots[0].updatedAt).toLocaleString(controller.locale) })}</span>
+          <button type="button" onClick={() => controller.restoreRecovery(controller.recoverySnapshots[0]!)}>{t('recovery.restore')}</button>
+          <button type="button" onClick={() => void controller.deleteRecovery(controller.recoverySnapshots[0]!.recoveryId)}>{t('recovery.discard')}</button>
         </div>
       ) : null}
 
@@ -160,43 +159,43 @@ export function App() {
         <div className="conflict-banner" role="alert">
           <span>
             {controller.externalConflict?.deleted
-              ? '原文件已被删除或移动，当前版本仍保留在内存中。'
-              : '原文件已被外部修改，当前版本未覆盖原文件。'}
+              ? t('conflict.deleted')
+              : t('conflict.modified')}
           </span>
-          <button type="button" disabled={controller.externalConflict?.deleted} onClick={() => void controller.reloadExternal()}>重新加载外部版本</button>
-          <button type="button" onClick={() => void controller.saveAsDocument()}>另存为当前版本</button>
+          <button type="button" disabled={controller.externalConflict?.deleted} onClick={() => void controller.reloadExternal()}>{t('conflict.reload')}</button>
+          <button type="button" onClick={() => void controller.saveAsDocument()}>{t('conflict.saveAs')}</button>
           {!controller.externalConflict?.deleted ? (
             <button type="button" onClick={() => controller.setShowConflictDiff(!controller.showConflictDiff)}>
-              {controller.showConflictDiff ? '关闭差异' : '查看只读差异'}
+              {controller.showConflictDiff ? t('conflict.hideDiff') : t('conflict.showDiff')}
             </button>
           ) : null}
         </div>
       ) : null}
 
       {controller.showConflictDiff ? (
-        <section className="conflict-diff" aria-label="只读差异视图">
+        <section className="conflict-diff" aria-label={t('conflict.showDiff')}>
           <div>
-            <h2>当前版本（未保存）</h2>
+            <h2>{t('conflict.current')}</h2>
             <pre>{document.sourceText}</pre>
           </div>
           <div>
-            <h2>外部版本（只读）</h2>
-            <pre>{controller.externalConflict?.sourceText ?? '外部文件不可用。'}</pre>
+            <h2>{t('conflict.external')}</h2>
+            <pre>{controller.externalConflict?.sourceText ?? t('conflict.unavailable')}</pre>
           </div>
         </section>
       ) : null}
 
       {controller.updateInfo ? (
         <div className="update-banner" role="status">
-          <span>发现 SoraWriter {controller.updateInfo.version}：{controller.updateInfo.name}</span>
-          <button type="button" onClick={() => void window.sora.openExternal(controller.updateInfo!.releaseUrl)}>打开 Release</button>
-          <button type="button" onClick={controller.clearUpdateInfo}>关闭</button>
+          <span>{t('update.found', { version: controller.updateInfo.version, name: controller.updateInfo.name })}</span>
+          <button type="button" onClick={() => void window.sora.openExternal(controller.updateInfo!.releaseUrl)}>{t('update.open')}</button>
+          <button type="button" onClick={controller.clearUpdateInfo}>{t('update.close')}</button>
         </div>
       ) : null}
 
       <main className={`workspace workspace-${controller.mode}`}>
-        <aside className="outline-pane" aria-label="文档大纲">
-          <div className="outline-heading">大纲</div>
+        <aside className="outline-pane" aria-label={t('outline.aria')}>
+          <div className="outline-heading">{t('outline.title')}</div>
           {previewResult?.outline.length ? (
             <ol>
               {previewResult.outline.map((item) => (
@@ -207,17 +206,17 @@ export function App() {
                       .querySelector(`#user-content-${item.id}`)
                       ?.scrollIntoView({ behavior: 'smooth' })}
                   >
-                    {item.text || '未命名标题'}
+                    {item.text || t('outline.untitled')}
                   </button>
                 </li>
               ))}
             </ol>
           ) : (
             <>
-              <p className="outline-empty">输入标题后显示</p>
+              <p className="outline-empty">{t('outline.empty')}</p>
               {document.status === 'new' && controller.recentFiles.length ? (
                 <div className="recent-list">
-                  <div className="outline-heading">最近文件</div>
+                  <div className="outline-heading">{t('outline.recent')}</div>
                   {controller.recentFiles.slice(0, 8).map((recent) => (
                     <button
                       type="button"
@@ -234,7 +233,7 @@ export function App() {
           )}
         </aside>
         {controller.mode !== 'live' ? (
-          <section className="editor-pane" aria-label="Markdown 源码编辑器">
+          <section className="editor-pane" aria-label={t('source.aria')}>
             <SourceEditor
               value={document.sourceText}
               onChange={controller.applySourceText}
@@ -244,12 +243,13 @@ export function App() {
         ) : null}
 
         {controller.mode !== 'source' ? (
-          <section className="preview-pane" aria-label={controller.mode === 'live' ? '内联编辑器' : '预览'}>
+          <section className="preview-pane" aria-label={controller.mode === 'live' ? t('inline.aria') : t('preview.aria')}>
             {controller.mode === 'live' ? (
               <InlineEditor
                 sourceText={document.sourceText}
                 onSourceTextChange={controller.applySourceText}
                 onEditSource={controller.editSourceRange}
+                locale={controller.locale}
               />
             ) : welcomePage ? (
               welcomePage
@@ -262,6 +262,8 @@ export function App() {
                 allowRawHtml={controller.allowRawHtml}
                 onTrustRawHtml={() => void controller.trustCurrentRawHtml()}
                 onRevokeRawHtml={() => void controller.revokeCurrentRawHtml()}
+                t={t}
+                locale={controller.locale}
                 error={previewError}
                 deferred={previewDeferred}
                 needsRefresh={previewNeedsRefresh}
@@ -276,11 +278,18 @@ export function App() {
         <span>{statusLabels[document.status]}</span>
         <span>{document.lineEnding.toUpperCase()} · UTF-8{document.hasUtf8Bom ? ' BOM' : ''}</span>
         <label className="theme-control">
-          主题
+          {t('theme.label')}
           <select value={controller.theme} onChange={(event) => void controller.setTheme(event.target.value as 'system' | 'light' | 'dark')}>
-            <option value="system">系统</option>
-            <option value="light">浅色</option>
-            <option value="dark">深色</option>
+            <option value="system">{t('theme.system')}</option>
+            <option value="light">{t('theme.light')}</option>
+            <option value="dark">{t('theme.dark')}</option>
+          </select>
+        </label>
+        <label className="locale-control">
+          {t('locale.label')}
+          <select value={controller.locale} onChange={(event) => void controller.setLocale(event.target.value as 'zh-CN' | 'en-US')}>
+            <option value="zh-CN">{t('locale.zh')}</option>
+            <option value="en-US">{t('locale.en')}</option>
           </select>
         </label>
         <label className="autosave-control">
@@ -289,38 +298,38 @@ export function App() {
             checked={controller.autoSaveEnabled}
             onChange={(event) => void controller.setAutoSaveEnabled(event.target.checked)}
           />
-          自动覆盖保存
+          {t('autosave.label')}
         </label>
         <label className="snapshot-control">
-          快照
+          {t('snapshot.label')}
           <select
             value={controller.snapshotDebounceMs}
             onChange={(event) => void controller.updateSnapshotPolicy({ snapshotDebounceMs: Number(event.target.value) })}
           >
-            <option value={1000}>1 秒</option>
-            <option value={1500}>1.5 秒</option>
-            <option value={3000}>3 秒</option>
+            <option value={1000}>{t('snapshot.oneSecond')}</option>
+            <option value={1500}>{t('snapshot.oneAndHalfSeconds')}</option>
+            <option value={3000}>{t('snapshot.threeSeconds')}</option>
           </select>
           <select
             value={controller.snapshotMaxPerDocument}
             onChange={(event) => void controller.updateSnapshotPolicy({ snapshotMaxPerDocument: Number(event.target.value) })}
-            aria-label="每个文档保留快照数"
+            aria-label={t('snapshot.countAria')}
           >
-            <option value={5}>5 份</option>
-            <option value={10}>10 份</option>
-            <option value={20}>20 份</option>
+            <option value={5}>{t('snapshot.five')}</option>
+            <option value={10}>{t('snapshot.ten')}</option>
+            <option value={20}>{t('snapshot.twenty')}</option>
           </select>
           <select
             value={controller.snapshotRetentionDays}
             onChange={(event) => void controller.updateSnapshotPolicy({ snapshotRetentionDays: Number(event.target.value) })}
-            aria-label="快照保留天数"
+            aria-label={t('snapshot.daysAria')}
           >
-            <option value={1}>1 天</option>
-            <option value={7}>7 天</option>
-            <option value={30}>30 天</option>
+            <option value={1}>{t('snapshot.oneDay')}</option>
+            <option value={7}>{t('snapshot.sevenDays')}</option>
+            <option value={30}>{t('snapshot.thirtyDays')}</option>
           </select>
         </label>
-        <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'Loading…'}</span>
+        <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : t('app.loading')}</span>
       </footer>
     </div>
   );

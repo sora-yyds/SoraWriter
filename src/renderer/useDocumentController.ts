@@ -9,6 +9,7 @@ import {
 import type { RecoverySnapshot } from '../platform/recovery.js';
 import type { RecentFile } from '../platform/settings.js';
 import { renderMarkdown } from '../core/markdown.js';
+import { createTranslator, type Locale } from './i18n.js';
 
 export type EditorMode = 'source' | 'split' | 'live';
 
@@ -16,9 +17,6 @@ const createDocumentId = (): string => globalThis.crypto.randomUUID();
 
 const isUnsaved = (snapshot: DocumentSnapshot): boolean =>
   ['dirty', 'saving', 'save-failed', 'external-conflict'].includes(snapshot.document.status);
-
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : '发生了未知错误。';
 
 const rawHtmlTrustKey = (document: SourceDocument): string | undefined =>
   document.identity.filePath && document.version.contentHash
@@ -29,6 +27,7 @@ export function useDocumentController() {
   const sessionRef = useRef(new DocumentSession(createNewDocument(createDocumentId())));
   const [snapshot, setSnapshot] = useState(() => sessionRef.current.snapshot);
   const [mode, setModeState] = useState<EditorMode>('split');
+  const [locale, setLocaleState] = useState<Locale>('zh-CN');
   const [operationError, setOperationError] = useState<string>();
   const [theme, setThemeState] = useState<'system' | 'light' | 'dark'>('system');
   const [autoSaveEnabled, setAutoSaveState] = useState(false);
@@ -44,12 +43,15 @@ export function useDocumentController() {
   const [sourceSelection, setSourceSelection] = useState<{ from: number; to: number }>();
   const recoveryIdsRef = useRef(new Map<string, string>());
   const allowUnloadRef = useRef(false);
+  const t = createTranslator(locale);
+  const errorMessage = (error: unknown): string => error instanceof Error ? error.message : t('error.unknown');
 
   useEffect(() => sessionRef.current.subscribe(setSnapshot), []);
 
   useEffect(() => {
     void window.sora.getSettings().then((settings) => {
       setRecentFiles(settings.recentFiles);
+      setLocaleState(settings.locale);
       setModeState(settings.defaultMode);
       setThemeState(settings.theme);
       setAutoSaveState(settings.autoSaveEnabled);
@@ -101,7 +103,7 @@ export function useDocumentController() {
       }).catch((error) => {
         sessionRef.current.markExternalConflict();
         setExternalConflict({ deleted: true });
-        setOperationError(`外部文件无法读取：${errorMessage(error)}`);
+        setOperationError(t('error.externalRead', { error: errorMessage(error) }));
       });
     });
     void window.sora.watchFile(filePath);
@@ -131,7 +133,7 @@ export function useDocumentController() {
   };
 
   const confirmDiscard = (): boolean =>
-    !isUnsaved(snapshot) || window.confirm('当前文档有未保存修改，确定要放弃这些修改吗？');
+    !isUnsaved(snapshot) || window.confirm(t('confirm.discard'));
 
   const newDocument = () => {
     if (!confirmDiscard()) return;
@@ -168,7 +170,7 @@ export function useDocumentController() {
   const openDroppedFile = async (file: File): Promise<boolean> => {
     const filePath = await window.sora.getDroppedFilePath(file);
     if (!filePath) {
-      setOperationError('拖拽内容不是受支持的 Markdown 文件。');
+      setOperationError(t('error.dragUnsupported'));
       return false;
     }
     return openDocumentPath(filePath);
@@ -184,7 +186,7 @@ export function useDocumentController() {
   const saveDocument = async (): Promise<boolean> => {
     const current = sessionRef.current.snapshot.document;
     if (current.status === 'external-conflict') {
-      setOperationError('文件已被外部修改，请先重新加载或使用“另存为”保护当前版本。');
+      setOperationError(t('error.externalConflictSave'));
       return false;
     }
     const filePath =
@@ -238,7 +240,7 @@ export function useDocumentController() {
     const filePath = await window.sora.saveFileDialog(`copy-${currentName}`);
     if (!filePath) return false;
     if (current.identity.filePath && filePath.toLowerCase() === current.identity.filePath.toLowerCase()) {
-      setOperationError('冲突状态下“另存为”不能覆盖原文件，请选择新的路径。');
+      setOperationError(t('error.samePathSaveAs'));
       return false;
     }
     sessionRef.current.markSaving();
@@ -290,6 +292,11 @@ export function useDocumentController() {
     void window.sora.updateSettings({ defaultMode: nextMode });
   };
 
+  const setLocale = async (nextLocale: Locale) => {
+    setLocaleState(nextLocale);
+    await window.sora.updateSettings({ locale: nextLocale });
+  };
+
   const editSourceRange = (from: number, to: number) => {
     setSourceSelection({ from, to });
     setMode('source');
@@ -314,7 +321,7 @@ export function useDocumentController() {
   const trustCurrentRawHtml = async (): Promise<boolean> => {
     const key = rawHtmlTrustKey(sessionRef.current.snapshot.document);
     if (!key || sessionRef.current.snapshot.document.status !== 'clean') {
-      setOperationError('只有已保存且未修改的文档版本可以启用原始 HTML。');
+      setOperationError(t('error.rawHtmlTrust'));
       return false;
     }
     try {
@@ -345,11 +352,11 @@ export function useDocumentController() {
     const current = sessionRef.current.snapshot;
     let allowClose = true;
     if (isUnsaved(current)) {
-      const saveChanges = window.confirm('当前文档有未保存修改。点击“确定”保存后关闭，点击“取消”选择是否放弃。');
+      const saveChanges = window.confirm(t('confirm.closeSave'));
       if (saveChanges) {
         allowClose = await saveDocument();
       } else {
-        allowClose = window.confirm('确定放弃未保存修改并关闭窗口吗？');
+        allowClose = window.confirm(t('confirm.closeDiscard'));
       }
     }
     if (allowClose) allowUnloadRef.current = true;
@@ -398,7 +405,7 @@ export function useDocumentController() {
     try {
       const result = await window.sora.checkForUpdates();
       setUpdateInfo(result ?? undefined);
-      if (!result) setOperationError('暂未发现稳定版本更新。');
+      if (!result) setOperationError(t('error.noStableUpdate'));
     } catch (error) {
       setOperationError(errorMessage(error));
     }
@@ -448,6 +455,9 @@ export function useDocumentController() {
     snapshot,
     mode,
     setMode,
+    locale,
+    setLocale,
+    t,
     sourceSelection,
     editSourceRange,
     operationError,

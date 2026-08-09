@@ -494,6 +494,20 @@ button:disabled {
   gap: 4px;
 }
 
+.locale-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.locale-control select {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 4px;
+  background: var(--panel);
+  color: inherit;
+}
+
 .theme-control select {
   border: 1px solid var(--border);
   border-radius: 6px;

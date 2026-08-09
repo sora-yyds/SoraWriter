@@ -31,6 +31,15 @@ describe('Markdown pipeline', () => {
     expect(result.diagnostics.some((diagnostic) => diagnostic.kind === 'raw-html-enabled')).toBe(true);
   });
 
+  it('keeps safe links and removes unsafe URL protocols', async () => {
+    const result = await renderMarkdown('[safe](https://example.com) [mail](mailto:test@example.com) [bad](javascript:alert(1)) [data](data:text/html,blocked)');
+
+    expect(result.html).toContain('href="https://example.com"');
+    expect(result.html).toContain('href="mailto:test@example.com"');
+    expect(result.html).not.toContain('javascript:');
+    expect(result.html).not.toContain('data:text/html');
+  });
+
   it('renders KaTeX and records Mermaid blocks without executing them', async () => {
     const result = await renderMarkdown('$x^2$\n\n```mermaid\ngraph TD; A-->B\n```');
 

@@ -133,6 +133,30 @@ const createWindow = (): BrowserWindow => {
 
   window.once('ready-to-show', () => window.show());
 
+  const handleExternalNavigation = (event: Electron.Event, targetUrl: string): void => {
+    if (targetUrl === window.webContents.getURL()) return;
+    event.preventDefault();
+    if (isAllowedExternalUrl(targetUrl)) {
+      void shell.openExternal(targetUrl).catch((error: unknown) => {
+        reportMainProcessError('External link could not be opened.', error);
+      });
+    }
+  };
+
+  window.webContents.on('will-navigate', (event, targetUrl) => handleExternalNavigation(event, targetUrl));
+  window.webContents.on('will-redirect', (event, targetUrl) => handleExternalNavigation(event, targetUrl));
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedExternalUrl(url)) {
+      void shell.openExternal(url).catch((error: unknown) => {
+        reportMainProcessError('External window link could not be opened.', error);
+      });
+    }
+    return { action: 'deny' };
+  });
+  window.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
+  });
+
   window.webContents.on('did-fail-load', (_event, errorCode, errorDescriptionValue, validatedURL) => {
     reportMainProcessError('Renderer failed to load.', {
       errorCode,
