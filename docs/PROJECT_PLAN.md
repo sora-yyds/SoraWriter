@@ -1,5 +1,7 @@
 # SoraWriter 2.0 项目规划
 
+> Current execution status: M5 close-out is implemented. The remaining gates are clean Windows release-candidate smoke, installer artifact verification, and Android shared-core validation. See `docs/STATUS.md` and `docs/RELEASE_CHECKLIST.md`.
+
 状态：已确认，2026-08-10
 阶段：M5 进行中，Source/Live/Split 与可靠性能力已建立，性能与发布收尾继续推进
 
