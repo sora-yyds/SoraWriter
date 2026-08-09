@@ -1,26 +1,102 @@
 import { useEffect, useState } from 'react';
+import { SourceEditor } from './SourceEditor.js';
+import { type EditorMode, useDocumentController } from './useDocumentController.js';
+
+const modeLabels: Record<EditorMode, string> = {
+  source: 'Source',
+  split: 'Split',
+  live: 'Live',
+};
+
+const statusLabels = {
+  new: '新文档',
+  dirty: '未保存',
+  saving: '保存中',
+  clean: '已保存',
+  'save-failed': '保存失败',
+  'external-conflict': '外部冲突',
+  'recovery-available': '可恢复',
+  'read-only': '只读',
+} as const;
+
+const displayName = (filePath?: string): string =>
+  filePath?.split(/[\\/]/).at(-1) ?? '未命名.md';
 
 export function App() {
   const [appInfo, setAppInfo] = useState<{ name: string; version: string }>();
+  const controller = useDocumentController();
+  const { document, undoDepth, redoDepth } = controller.snapshot;
 
   useEffect(() => {
     void window.sora.getAppInfo().then(setAppInfo);
   }, []);
 
   return (
-    <main className="app-shell">
-      <section className="welcome-card" aria-labelledby="app-title">
-        <p className="eyebrow">2.0 rewrite</p>
-        <h1 id="app-title">SoraWriter</h1>
-        <p className="subtitle">现代、开源、离线优先的 Markdown 写作体验。</p>
-        <div className="mode-switch" role="group" aria-label="编辑模式">
-          <button type="button" className="mode-button">Source</button>
-          <button type="button" className="mode-button mode-button-active">Split</button>
-          <button type="button" className="mode-button">Live</button>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <strong>SoraWriter</strong>
+          <span>{displayName(document.identity.filePath)}</span>
         </div>
-        <p className="status">工程骨架已就绪，下一步实现文档核心。</p>
-        <small>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'Loading…'}</small>
-      </section>
-    </main>
+        <nav className="toolbar" aria-label="文件和编辑操作">
+          <button type="button" onClick={controller.newDocument}>新建</button>
+          <button type="button" onClick={() => void controller.openDocument()}>打开</button>
+          <button type="button" onClick={() => void controller.saveDocument()}>保存</button>
+          <span className="toolbar-divider" />
+          <button type="button" disabled={undoDepth === 0} onClick={controller.undo}>撤销</button>
+          <button type="button" disabled={redoDepth === 0} onClick={controller.redo}>重做</button>
+        </nav>
+        <div className="mode-switch" role="group" aria-label="编辑模式">
+          {(Object.keys(modeLabels) as EditorMode[]).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className={`mode-button ${controller.mode === mode ? 'mode-button-active' : ''}`}
+              onClick={() => controller.setMode(mode)}
+            >
+              {modeLabels[mode]}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {controller.operationError ? (
+        <div className="error-banner" role="alert">
+          <span>{controller.operationError}</span>
+          <button type="button" onClick={controller.clearOperationError}>关闭</button>
+        </div>
+      ) : null}
+
+      <main className={`workspace workspace-${controller.mode}`}>
+        {controller.mode !== 'live' ? (
+          <section className="editor-pane" aria-label="Markdown 源码编辑器">
+            <SourceEditor value={document.sourceText} onChange={controller.applySourceText} />
+          </section>
+        ) : null}
+
+        {controller.mode !== 'source' ? (
+          <section className="preview-pane" aria-label={controller.mode === 'live' ? '内联编辑器' : '预览'}>
+            {controller.mode === 'live' ? (
+              <div className="placeholder-card">
+                <p className="eyebrow">Live mode</p>
+                <h1>内联编辑器将在 M4 接入</h1>
+                <p>当前文本仍由统一文档核心保存，不会在切换模式时丢失。</p>
+              </div>
+            ) : (
+              <div className="preview-content">
+                <p className="preview-notice">M2 接入安全 Markdown 渲染前，此处显示原始文本。</p>
+                <pre>{document.sourceText || '开始输入 Markdown…'}</pre>
+              </div>
+            )}
+          </section>
+        ) : null}
+      </main>
+
+      <footer className="statusbar">
+        <span>{statusLabels[document.status]}</span>
+        <span>{document.lineEnding.toUpperCase()} · UTF-8{document.hasUtf8Bom ? ' BOM' : ''}</span>
+        <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'Loading…'}</span>
+      </footer>
+    </div>
   );
 }

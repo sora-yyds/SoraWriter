@@ -14,7 +14,7 @@
 - SoraWriter 2.0 重写已获确认，当前分支为 `codex/sorawriter-2.0`。
 - 旧版本已在 `legacy-v1.1.0` 标签中保留；不要把旧实现当作新架构基础。
 - 工作区中旧项目文件的删除是用户有意进行的重写起点。除非用户明确要求，不要恢复旧文件或使用旧单体 `renderer.js`。
-- 当前阶段是 M0 工程骨架：安全 Electron 壳、React 页面、纯 TypeScript core、Forge/Vite、CI 命令和一条 core 测试已建立；编辑器功能尚未开始。
+- 当前阶段是 M1 进行中：文档会话、source transaction、原子文件服务、受授权 IPC 和 CodeMirror Source 编辑已建立；解析渲染和恢复冲突功能仍在推进。
 
 ## 不可违反的产品与工程不变量
 

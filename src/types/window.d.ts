@@ -1,10 +1,9 @@
 export {};
 
+import type { SoraBridge } from '../platform/contracts.js';
+
 declare global {
   interface Window {
-    sora: {
-      getAppInfo(): Promise<{ name: string; version: string }>;
-      openExternal(value: string): Promise<void>;
-    };
+    sora: SoraBridge;
   }
 }

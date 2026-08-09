@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createNewDocument } from './document.js';
+import { createNewDocument, DocumentSession } from './document.js';
 
 describe('document core', () => {
   it('creates a new unsaved Markdown document with explicit state', () => {
@@ -9,7 +9,40 @@ describe('document core', () => {
       status: 'new',
       version: {},
       encoding: 'utf-8',
+      hasUtf8Bom: false,
       lineEnding: 'lf',
     });
+  });
+
+  it('keeps undo and redo in the source transaction history', () => {
+    const session = new DocumentSession(createNewDocument('test-document'));
+
+    session.applyText('# Hello', 'source');
+    session.applyText('# Hello\n\nWorld', 'source');
+    expect(session.snapshot.document.sourceText).toBe('# Hello\n\nWorld');
+    expect(session.snapshot.document.status).toBe('dirty');
+
+    session.undo();
+    expect(session.snapshot.document.sourceText).toBe('# Hello');
+    session.undo();
+    expect(session.snapshot.document.sourceText).toBe('');
+    expect(session.snapshot.document.status).toBe('new');
+
+    session.redo();
+    expect(session.snapshot.document.sourceText).toBe('# Hello');
+    session.redo();
+    expect(session.snapshot.document.sourceText).toBe('# Hello\n\nWorld');
+  });
+
+  it('marks a saved version clean and detects later edits', () => {
+    const session = new DocumentSession(createNewDocument('test-document'));
+    session.applyText('Hello', 'source');
+    session.markSaved('C:/notes/hello.md', { contentHash: 'hash-1', modifiedTimeMs: 1 });
+
+    expect(session.snapshot.document.status).toBe('clean');
+    expect(session.snapshot.document.identity.filePath).toBe('C:/notes/hello.md');
+
+    session.applyText('Hello again', 'source');
+    expect(session.snapshot.document.status).toBe('dirty');
   });
 });
