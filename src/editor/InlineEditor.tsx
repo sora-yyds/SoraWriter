@@ -17,6 +17,17 @@ const MarkdownBold = Mark.create({
   renderHTML: () => ['strong', 0],
 });
 
+const MarkdownDocument = Node.create({
+  name: 'doc',
+  topNode: true,
+  content: 'block+',
+});
+
+const MarkdownText = Node.create({
+  name: 'text',
+  group: 'inline',
+});
+
 const MarkdownItalic = Mark.create({
   name: 'markdownItalic',
   parseHTML: () => [{ tag: 'em' }, { tag: 'i' }],
@@ -106,6 +117,8 @@ const MarkdownPlaceholder = Node.create({
 });
 
 const extensions = [
+  MarkdownDocument,
+  MarkdownText,
   MarkdownBold,
   MarkdownItalic,
   MarkdownStrike,

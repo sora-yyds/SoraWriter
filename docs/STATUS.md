@@ -2,6 +2,8 @@
 
 更新时间：2026-08-10
 
+阶段：M6 发布候选收尾，Source/Live/Split 与可靠性能力已建立，Windows 产物已生成
+
 ## 已完成
 
 - 通过 `legacy-v1.1.0` 标签保留旧项目历史。
@@ -30,17 +32,19 @@
   - `npm run lint`
   - `npm test`
   - `npm run package`
-  - `npm start` 启动烟测（验证后已结束 Electron 进程）
+  - `npm run check:licenses`
+  - `npm run smoke:electron`（真实 Electron 主进程，Source/Live/Split、欢迎页和大纲）
+  - `npm run make`（Squirrel 安装器和 ZIP 便携包）
 
 ## 当前未完成
 
-- Windows Release Candidate 的干净环境人工冒烟和安装器/便携包产物校验
+- Windows Release Candidate 的安装器安装/卸载、文件关联、中文输入法和无障碍人工冒烟
 - Android 共享 core、系统文件选择器和基础渲染技术验证
 - 后续迭代：完整 Live schema、移动端体验、AI Provider 和工作区能力
 
-## 当前阻塞
+## 最近解除的阻塞
 
-- 2026-08-10：在当前 Windows 桌面用发布版便携包和开发版分别启动，并使用全新临时用户数据目录，均出现标题为 `Error` 的原生错误窗口，未进入编辑器界面。当前 Computer Use 无法读取该原生错误框正文，因此需要人工查看错误信息或在另一台干净 Windows 环境复现后再继续 RC 验收。
+- 2026-08-10：发布版和开发版启动错误已定位为 Vite 主进程 CommonJS 产物被 `package.json` 的 `type: module` 按 ESM 加载，导致 `require is not defined`。移除根包的 `type: module` 后，发布版在全新用户数据目录下已正常创建主窗口、GPU、Utility 和 Renderer 进程；`npm run smoke:electron` 已复核三模式切换和关键壳层元素。
 
 ## Latest implementation notes
 
@@ -55,6 +59,9 @@
 - Android 阶段：共享 core 的离线验证记录已建立，移动端外壳仍按第二阶段路线推进，见 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md)。
 - M5 收尾补强：未保存文档插入图片时写入应用私有临时附件目录，首次保存前以校验后原子迁移到文档旁 `assets/`；恢复草稿沿用临时文档身份，避免附件引用失效。
 - M5 收尾补强：Live 占位卡片显示类型、状态与摘要，提供“编辑源码”入口并按稳定源范围切回 Source；列表/引用编辑保留原始 Markdown 标记。
+- 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。
+- 发布候选验证：2026-08-10 已通过类型检查、Lint、33 项 Vitest、许可证检查、`npm run package` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`。
+- UI 冒烟：新增 `scripts/electron-smoke.cjs`，在真实 Electron 窗口中验证品牌、欢迎页、大纲以及 Source → Live → Source → Split 模式切换。
 - 安全追加：原始 HTML 默认关闭；用户只能对已保存且未修改的文档版本显式信任，信任键由路径和内容哈希组成，编辑后自动失效。
 - 可靠性追加：自动覆盖保存默认关闭；用户开启后仅对已有路径文档执行 1 秒防抖原子写入，外部冲突仍禁止覆盖原文件。
 - 可靠性追加：恢复快照支持 0.5–10 秒防抖、每文档 1–50 份和 1–90 天保留策略，界面提供常用周期/份数选择。
@@ -63,4 +70,4 @@
 
 ## 下一步
 
-进入发布候选：在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)，确认安装器信任提示、文件关联和关键 UI 冒烟，然后开始 Android 共享 core 技术验证。
+进入发布候选：请在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 中的安装器、文件关联、中文输入法和无障碍人工项目；完成后开始 Android 共享 core 技术验证。

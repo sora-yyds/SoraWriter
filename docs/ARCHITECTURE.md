@@ -38,6 +38,8 @@
 
 Electron 主进程和 preload 的薄适配层：
 
+Forge Vite 生成的 main/preload bundle 按 CommonJS 运行；根 `package.json` 不声明 `type: module`，Renderer 仍由 Vite 产出浏览器 ESM bundle。
+
 - 打开/保存对话框
 - 已授权文件读取
 - 原子写入和附件复制/移动

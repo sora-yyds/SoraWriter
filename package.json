@@ -4,12 +4,12 @@
   "version": "2.0.0-dev.0",
   "description": "An open-source, local-first Markdown editor.",
   "main": ".vite/build/main.js",
-  "type": "module",
   "scripts": {
     "start": "electron-forge start",
     "package": "electron-forge package",
     "prepackage": "npm run check:licenses",
     "make": "electron-forge make",
+    "smoke:electron": "electron scripts/electron-smoke.cjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

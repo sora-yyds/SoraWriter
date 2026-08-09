@@ -19,6 +19,7 @@
 | ADR-013 | 默认零遥测，本机日志可脱敏导出 | 兼顾隐私和问题反馈 | 已确认 |
 | ADR-014 | 设置和最近文件使用带 schema 的 JSON | 单文件阶段不引入 SQLite 复杂度 | 已确认 |
 | ADR-015 | 旧版本保留 `legacy-v1.1.0`，2.0 另起重写 | 保留历史参考，不让旧架构约束新实现 | 已确认 |
+| ADR-016 | Electron Forge 的 main/preload 产物按 CommonJS 加载，根 `package.json` 不声明 `type: module` | Forge Vite 默认生成 CommonJS 主进程；声明 ESM 会在 Windows 启动时触发 `require is not defined` | 已确认 |
 
 ## 尚未决定但不阻塞 2.0
 

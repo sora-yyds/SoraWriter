@@ -10,11 +10,19 @@
 - `npm test`
 - `npm run check:licenses`
 - `npm run package`
+- `npm run smoke:electron`
 - `npm run make`（生成 Squirrel 安装器和 ZIP 便携包）
+
+### 2026-08-10 本地验证记录
+
+- 自动检查、真实 Electron UI 冒烟和 Windows Forge 打包均通过。
+- 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
+- 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲和 Source → Live → Source → Split；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
 
 ## Windows 冒烟
 
-> 当前桌面环境记录：发布版便携包和开发版在全新临时用户数据目录下均弹出标题为 `Error` 的原生错误窗口，未进入工作区。请先记录错误正文并确认是否为环境特有问题，再继续下列冒烟项。
+> 2026-08-10 启动阻塞已修复：根包的 `type: module` 曾把 Forge Vite 的 CommonJS 主进程按 ESM 加载，现已移除；发布版在全新用户数据目录下可正常创建主窗口。自动化 UI 冒烟已通过，以下安装器和系统交互项目仍需人工执行。
 
 - 从系统文件选择器打开、编辑、保存 `.md` 和 `.markdown`。
 - 通过 Source / Live / Split 切换并确认文档身份不改变。

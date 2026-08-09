@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
-import { watch, type FSWatcher } from 'node:fs';
+import { appendFileSync, mkdirSync, watch, type FSWatcher } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -62,6 +62,52 @@ const isAllowedExternalUrl = (value: string): boolean => {
   }
 };
 
+const errorDescription = (value: unknown): string => {
+  if (value instanceof Error) return value.stack ?? value.message;
+  if (typeof value === 'object' && value !== null) {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+};
+
+const reportMainProcessError = (message: string, value: unknown): void => {
+  const description = errorDescription(value);
+  console.error(`[SoraWriter] ${message}`, description);
+  if (!app.isReady()) {
+    try {
+      const fallbackDirectory = path.join(process.env.TEMP ?? process.cwd(), 'SoraWriter');
+      mkdirSync(fallbackDirectory, { recursive: true });
+      const safeDescription = description
+        .replace(/(api[-_]?key|authorization|token|secret|password|cookie)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
+        .replace(/([A-Z]:\\|\\\\)[^\s"']+/g, '[PATH]');
+      appendFileSync(path.join(fallbackDirectory, 'startup.log'), `${new Date().toISOString()} ${message}\n${safeDescription}\n`, 'utf8');
+    } catch {
+      // Diagnostic persistence must never interfere with startup failure handling.
+    }
+  }
+  const persist = () => {
+    try {
+      void writeLog(app.getPath('userData'), 'error', message, { error: description }).catch(() => undefined);
+    } catch {
+      // The app path can be unavailable before Electron's ready event.
+    }
+  };
+  if (app.isReady()) persist();
+  else void app.whenReady().then(persist).catch(() => undefined);
+};
+
+process.on('uncaughtException', (error) => {
+  reportMainProcessError('Main process uncaught exception.', error);
+});
+
+process.on('unhandledRejection', (reason) => {
+  reportMainProcessError('Main process unhandled rejection.', reason);
+});
+
 const createWindow = (): BrowserWindow => {
   const window = new BrowserWindow({
     width: 1280,
@@ -86,6 +132,28 @@ const createWindow = (): BrowserWindow => {
   });
 
   window.once('ready-to-show', () => window.show());
+
+  window.webContents.on('did-fail-load', (_event, errorCode, errorDescriptionValue, validatedURL) => {
+    reportMainProcessError('Renderer failed to load.', {
+      errorCode,
+      errorDescription: errorDescriptionValue,
+      validatedURL,
+    });
+  });
+
+  window.webContents.on('render-process-gone', (_event, details) => {
+    reportMainProcessError('Renderer process exited unexpectedly.', details);
+  });
+
+  window.webContents.on('preload-error', (_event, preloadPath, error) => {
+    reportMainProcessError(`Preload failed: ${preloadPath}`, error);
+  });
+
+  window.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    if (level >= 2) {
+      reportMainProcessError('Renderer console error.', { level, message, line, sourceId });
+    }
+  });
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     void window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
