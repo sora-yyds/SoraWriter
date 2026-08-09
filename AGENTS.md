@@ -7,13 +7,14 @@
 3. [`docs/ROADMAP.md`](docs/ROADMAP.md)：8–12 周实施顺序和延期项目。
 4. [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)：测试场景和 2.0 发布门槛。
 5. [`docs/DECISIONS.md`](docs/DECISIONS.md)：重要决策及其理由。
+6. [`docs/STATUS.md`](docs/STATUS.md)：已完成内容、验证结果和下一步。
 
 ## 当前状态
 
 - SoraWriter 2.0 重写已获确认，当前分支为 `codex/sorawriter-2.0`。
 - 旧版本已在 `legacy-v1.1.0` 标签中保留；不要把旧实现当作新架构基础。
 - 工作区中旧项目文件的删除是用户有意进行的重写起点。除非用户明确要求，不要恢复旧文件或使用旧单体 `renderer.js`。
-- 当前阶段是从文档和工程骨架开始，尚未进入功能实现。
+- 当前阶段是 M0 工程骨架：安全 Electron 壳、React 页面、纯 TypeScript core、Forge/Vite、CI 命令和一条 core 测试已建立；编辑器功能尚未开始。
 
 ## 不可违反的产品与工程不变量
 

@@ -11,6 +11,8 @@ SoraWriter 是一个面向普通 Markdown 写作者的免费开源编辑器。2.
 - 自动快照、崩溃恢复、外部修改冲突保护
 - 默认安全清洗 HTML，不上传文档内容
 
+当前实现状态见 [STATUS.md](docs/STATUS.md)。
+
 规划文档：
 
 - [项目规划](docs/PROJECT_PLAN.md)

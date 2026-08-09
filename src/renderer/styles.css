@@ -1,0 +1,100 @@
+:root {
+  color-scheme: light dark;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  background: #f4f6f8;
+  color: #20252b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 900px;
+  min-height: 600px;
+}
+
+button {
+  font: inherit;
+}
+
+.app-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 48px;
+}
+
+.welcome-card {
+  width: min(620px, 100%);
+  padding: 56px;
+  border: 1px solid rgb(120 130 140 / 20%);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 24px 80px rgb(20 30 40 / 12%);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: #4a6cf7;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: 3rem;
+  letter-spacing: -0.04em;
+}
+
+.subtitle {
+  margin: 16px 0 32px;
+  color: #5d6670;
+  font-size: 1.1rem;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 8px;
+}
+
+.mode-button {
+  border: 1px solid rgb(80 90 100 / 20%);
+  border-radius: 999px;
+  padding: 10px 18px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mode-button-active,
+.mode-button:hover,
+.mode-button:focus-visible {
+  border-color: #4a6cf7;
+  background: #4a6cf7;
+  color: white;
+}
+
+.status {
+  margin: 32px 0 8px;
+  color: #5d6670;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    background: #15181c;
+    color: #f2f4f7;
+  }
+
+  .welcome-card {
+    background: rgb(32 37 43 / 90%);
+  }
+
+  .subtitle,
+  .status {
+    color: #aeb7c2;
+  }
+}

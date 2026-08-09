@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Electron Forge / Vite output
+**/.vite/
+out/
+dist/
+
+# Local caches and runtime data
+.cache/
+coverage/
+logs/
+recovery/
+temp/
+
+# Local environment and editor files
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Debug output
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
