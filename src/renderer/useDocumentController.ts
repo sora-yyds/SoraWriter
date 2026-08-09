@@ -316,6 +316,19 @@ export function useDocumentController() {
     }
   };
 
+  const revokeCurrentRawHtml = async (): Promise<boolean> => {
+    const key = rawHtmlTrustKey(sessionRef.current.snapshot.document);
+    if (!key) return false;
+    try {
+      const settings = await window.sora.revokeRawHtmlDocument(key);
+      setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
+      return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
   const handleCloseRequest = async () => {
     const current = sessionRef.current.snapshot;
     let allowClose = true;
@@ -445,6 +458,7 @@ export function useDocumentController() {
       && !!rawHtmlTrustKey(snapshot.document)
       && trustedRawHtmlKeys.includes(rawHtmlTrustKey(snapshot.document)!),
     trustCurrentRawHtml,
+    revokeCurrentRawHtml,
     theme,
     setTheme,
     autoSaveEnabled,

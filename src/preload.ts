@@ -19,6 +19,7 @@ const bridge: SoraBridge = {
   updateSettings: (patch: Parameters<SoraBridge['updateSettings']>[0]) =>
     ipcRenderer.invoke('settings:update', patch),
   trustRawHtmlDocument: (key: string) => ipcRenderer.invoke('settings:trust-raw-html', key),
+  revokeRawHtmlDocument: (key: string) => ipcRenderer.invoke('settings:revoke-raw-html', key),
   listRecoverySnapshots: () => ipcRenderer.invoke('recovery:list'),
   saveRecoverySnapshot: (snapshot: Parameters<SoraBridge['saveRecoverySnapshot']>[0]) =>
     ipcRenderer.invoke('recovery:save', snapshot),

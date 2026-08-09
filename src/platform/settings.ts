@@ -100,6 +100,14 @@ export async function trustRawHtmlDocument(userDataPath: string, key: string): P
   return saveAndReturn(userDataPath, { ...settings, trustedRawHtmlKeys });
 }
 
+export async function revokeRawHtmlDocument(userDataPath: string, key: string): Promise<AppSettings> {
+  const settings = await loadSettings(userDataPath);
+  return saveAndReturn(userDataPath, {
+    ...settings,
+    trustedRawHtmlKeys: settings.trustedRawHtmlKeys.filter((value) => value !== key),
+  });
+}
+
 export async function loadSettings(userDataPath: string): Promise<AppSettings> {
   const filePath = join(userDataPath, settingsFileName);
   try {

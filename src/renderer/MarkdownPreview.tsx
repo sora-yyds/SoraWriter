@@ -8,13 +8,14 @@ export interface MarkdownPreviewProps {
   documentPath?: string;
   allowRawHtml?: boolean;
   onTrustRawHtml?(): void;
+  onRevokeRawHtml?(): void;
   error?: string;
   deferred?: boolean;
   needsRefresh?: boolean;
   onRefresh?(): void;
 }
 
-export function MarkdownPreview({ result, pending, documentPath, allowRawHtml, onTrustRawHtml, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
+export function MarkdownPreview({ result, pending, documentPath, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,6 +89,9 @@ export function MarkdownPreview({ result, pending, documentPath, allowRawHtml, o
           {diagnostic.message}
           {diagnostic.kind === 'raw-html-blocked' && !allowRawHtml ? (
             <button type="button" onClick={onTrustRawHtml}>信任此文档版本的原始 HTML</button>
+          ) : null}
+          {diagnostic.kind === 'raw-html-enabled' && allowRawHtml ? (
+            <button type="button" onClick={onRevokeRawHtml}>关闭此版本信任</button>
           ) : null}
         </p>
       ))}

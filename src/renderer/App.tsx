@@ -252,6 +252,7 @@ export function App() {
                 documentPath={document.identity.filePath}
                 allowRawHtml={controller.allowRawHtml}
                 onTrustRawHtml={() => void controller.trustCurrentRawHtml()}
+                onRevokeRawHtml={() => void controller.revokeCurrentRawHtml()}
                 error={previewError}
                 deferred={previewDeferred}
                 needsRefresh={previewNeedsRefresh}
