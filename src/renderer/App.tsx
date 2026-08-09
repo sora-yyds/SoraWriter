@@ -281,6 +281,35 @@ export function App() {
           />
           自动覆盖保存
         </label>
+        <label className="snapshot-control">
+          快照
+          <select
+            value={controller.snapshotDebounceMs}
+            onChange={(event) => void controller.updateSnapshotPolicy({ snapshotDebounceMs: Number(event.target.value) })}
+          >
+            <option value={1000}>1 秒</option>
+            <option value={1500}>1.5 秒</option>
+            <option value={3000}>3 秒</option>
+          </select>
+          <select
+            value={controller.snapshotMaxPerDocument}
+            onChange={(event) => void controller.updateSnapshotPolicy({ snapshotMaxPerDocument: Number(event.target.value) })}
+            aria-label="每个文档保留快照数"
+          >
+            <option value={5}>5 份</option>
+            <option value={10}>10 份</option>
+            <option value={20}>20 份</option>
+          </select>
+          <select
+            value={controller.snapshotRetentionDays}
+            onChange={(event) => void controller.updateSnapshotPolicy({ snapshotRetentionDays: Number(event.target.value) })}
+            aria-label="快照保留天数"
+          >
+            <option value={1}>1 天</option>
+            <option value={7}>7 天</option>
+            <option value={30}>30 天</option>
+          </select>
+        </label>
         <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : 'Loading…'}</span>
       </footer>
     </div>

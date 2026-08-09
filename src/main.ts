@@ -207,9 +207,13 @@ if (!lockAcquired) {
 
     ipcMain.handle('recovery:list', () => listRecoverySnapshots(app.getPath('userData')));
 
-    ipcMain.handle('recovery:save', (_event, snapshot: unknown) => {
+    ipcMain.handle('recovery:save', async (_event, snapshot: unknown) => {
       if (!snapshot || typeof snapshot !== 'object') throw new Error('A recovery snapshot is required.');
-      return saveRecoverySnapshot(app.getPath('userData'), snapshot as Parameters<typeof saveRecoverySnapshot>[1]);
+      const settings = await loadSettings(app.getPath('userData'));
+      return saveRecoverySnapshot(app.getPath('userData'), snapshot as Parameters<typeof saveRecoverySnapshot>[1], {
+        maxPerDocument: settings.snapshotMaxPerDocument,
+        maxAgeMs: settings.snapshotRetentionDays * 24 * 60 * 60 * 1_000,
+      });
     });
 
     ipcMain.handle('recovery:delete', (_event, recoveryId: unknown) => {

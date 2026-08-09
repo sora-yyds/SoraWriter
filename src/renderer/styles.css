@@ -471,6 +471,21 @@ button:disabled {
   color: var(--muted);
 }
 
+.snapshot-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.snapshot-control select {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 4px;
+  background: var(--panel);
+  color: inherit;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --app-background: #15181c;

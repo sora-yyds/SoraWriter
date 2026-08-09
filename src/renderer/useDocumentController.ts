@@ -32,6 +32,9 @@ export function useDocumentController() {
   const [operationError, setOperationError] = useState<string>();
   const [theme, setThemeState] = useState<'system' | 'light' | 'dark'>('system');
   const [autoSaveEnabled, setAutoSaveState] = useState(false);
+  const [snapshotDebounceMs, setSnapshotDebounceMs] = useState(1_500);
+  const [snapshotMaxPerDocument, setSnapshotMaxPerDocument] = useState(10);
+  const [snapshotRetentionDays, setSnapshotRetentionDays] = useState(7);
   const [updateInfo, setUpdateInfo] = useState<{ version: string; name: string; releaseUrl: string }>();
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
@@ -49,6 +52,9 @@ export function useDocumentController() {
       setModeState(settings.defaultMode);
       setThemeState(settings.theme);
       setAutoSaveState(settings.autoSaveEnabled);
+      setSnapshotDebounceMs(settings.snapshotDebounceMs);
+      setSnapshotMaxPerDocument(settings.snapshotMaxPerDocument);
+      setSnapshotRetentionDays(settings.snapshotRetentionDays);
       setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
     });
     void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
@@ -67,10 +73,10 @@ export function useDocumentController() {
       }).then((savedSnapshot) => {
         recoveryIdsRef.current.set(document.identity.documentId, savedSnapshot.recoveryId);
       }).catch((error) => setOperationError(errorMessage(error)));
-    }, 1500);
+    }, snapshotDebounceMs);
 
     return () => window.clearTimeout(timer);
-  }, [snapshot.document.identity.documentId, snapshot.document.identity.filePath, snapshot.document.sourceText, snapshot.document.status, snapshot.document.version]);
+  }, [snapshot.document.identity.documentId, snapshot.document.identity.filePath, snapshot.document.sourceText, snapshot.document.status, snapshot.document.version, snapshotDebounceMs]);
 
   useEffect(() => {
     const filePath = snapshot.document.identity.filePath;
@@ -282,6 +288,17 @@ export function useDocumentController() {
     await window.sora.updateSettings({ autoSaveEnabled: enabled });
   };
 
+  const updateSnapshotPolicy = async (patch: Partial<{
+    snapshotDebounceMs: number;
+    snapshotMaxPerDocument: number;
+    snapshotRetentionDays: number;
+  }>) => {
+    if (patch.snapshotDebounceMs !== undefined) setSnapshotDebounceMs(patch.snapshotDebounceMs);
+    if (patch.snapshotMaxPerDocument !== undefined) setSnapshotMaxPerDocument(patch.snapshotMaxPerDocument);
+    if (patch.snapshotRetentionDays !== undefined) setSnapshotRetentionDays(patch.snapshotRetentionDays);
+    await window.sora.updateSettings(patch);
+  };
+
   const trustCurrentRawHtml = async (): Promise<boolean> => {
     const key = rawHtmlTrustKey(sessionRef.current.snapshot.document);
     if (!key || sessionRef.current.snapshot.document.status !== 'clean') {
@@ -432,6 +449,10 @@ export function useDocumentController() {
     setTheme,
     autoSaveEnabled,
     setAutoSaveEnabled,
+    snapshotDebounceMs,
+    snapshotMaxPerDocument,
+    snapshotRetentionDays,
+    updateSnapshotPolicy,
     insertImage,
     recentFiles,
     recoverySnapshots,

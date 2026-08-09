@@ -20,4 +20,20 @@ describe('recovery service', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('keeps at most ten recent snapshots per document', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-recovery-retention-'));
+    try {
+      for (let index = 0; index < 12; index += 1) {
+        await saveRecoverySnapshot(directory, {
+          documentId: 'doc-1',
+          sourceText: `# Draft ${index}`,
+          savedFingerprint: {},
+        });
+      }
+      expect(await listRecoverySnapshots(directory)).toHaveLength(10);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

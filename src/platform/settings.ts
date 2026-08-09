@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from './filesystem.js';
 
-export const SETTINGS_SCHEMA_VERSION = 2;
+export const SETTINGS_SCHEMA_VERSION = 3;
 
 export interface RecentFile {
   filePath: string;
@@ -16,9 +16,12 @@ export interface AppSettings {
   autoSaveEnabled: boolean;
   recentFiles: RecentFile[];
   trustedRawHtmlKeys: string[];
+  snapshotDebounceMs: number;
+  snapshotMaxPerDocument: number;
+  snapshotRetentionDays: number;
 }
 
-export type SettingsPatch = Partial<Pick<AppSettings, 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys'>>;
+export type SettingsPatch = Partial<Pick<AppSettings, 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays'>>;
 
 export function isSettingsPatch(value: unknown): value is SettingsPatch {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -27,6 +30,9 @@ export function isSettingsPatch(value: unknown): value is SettingsPatch {
     if (key === 'theme') return patch[key] === 'system' || patch[key] === 'light' || patch[key] === 'dark';
     if (key === 'defaultMode') return patch[key] === 'source' || patch[key] === 'split' || patch[key] === 'live';
     if (key === 'autoSaveEnabled') return typeof patch[key] === 'boolean';
+    if (key === 'snapshotDebounceMs') return typeof patch[key] === 'number' && patch[key] >= 500 && patch[key] <= 10_000;
+    if (key === 'snapshotMaxPerDocument') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 50;
+    if (key === 'snapshotRetentionDays') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 90;
     return false;
   });
 }
@@ -41,6 +47,9 @@ export function defaultSettings(): AppSettings {
     autoSaveEnabled: false,
     recentFiles: [],
     trustedRawHtmlKeys: [],
+    snapshotDebounceMs: 1_500,
+    snapshotMaxPerDocument: 10,
+    snapshotRetentionDays: 7,
   };
 }
 
@@ -63,6 +72,15 @@ function migrateSettings(value: unknown): AppSettings {
   const trustedRawHtmlKeys = Array.isArray(input.trustedRawHtmlKeys)
     ? input.trustedRawHtmlKeys.filter((value): value is string => typeof value === 'string').slice(0, 100)
     : defaults.trustedRawHtmlKeys;
+  const snapshotDebounceMs = typeof input.snapshotDebounceMs === 'number' && input.snapshotDebounceMs >= 500 && input.snapshotDebounceMs <= 10_000
+    ? Math.round(input.snapshotDebounceMs)
+    : defaults.snapshotDebounceMs;
+  const snapshotMaxPerDocument = typeof input.snapshotMaxPerDocument === 'number' && input.snapshotMaxPerDocument >= 1 && input.snapshotMaxPerDocument <= 50
+    ? Math.round(input.snapshotMaxPerDocument)
+    : defaults.snapshotMaxPerDocument;
+  const snapshotRetentionDays = typeof input.snapshotRetentionDays === 'number' && input.snapshotRetentionDays >= 1 && input.snapshotRetentionDays <= 90
+    ? Math.round(input.snapshotRetentionDays)
+    : defaults.snapshotRetentionDays;
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     theme,
@@ -70,6 +88,9 @@ function migrateSettings(value: unknown): AppSettings {
     autoSaveEnabled: input.autoSaveEnabled === true,
     recentFiles,
     trustedRawHtmlKeys,
+    snapshotDebounceMs,
+    snapshotMaxPerDocument,
+    snapshotRetentionDays,
   };
 }
 

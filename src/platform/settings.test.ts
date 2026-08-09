@@ -11,7 +11,7 @@ describe('settings service', () => {
       expect(await loadSettings(directory)).toEqual(defaultSettings());
       const settings = await touchRecentFile(directory, 'C:/notes/readme.md');
       expect(settings.recentFiles[0]?.filePath).toBe('C:/notes/readme.md');
-      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(2);
+      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(3);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
