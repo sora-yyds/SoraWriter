@@ -249,6 +249,7 @@ export function App() {
               <MarkdownPreview
                 result={previewResult}
                 pending={previewPending}
+                documentPath={document.identity.filePath}
                 error={previewError}
                 deferred={previewDeferred}
                 needsRefresh={previewNeedsRefresh}

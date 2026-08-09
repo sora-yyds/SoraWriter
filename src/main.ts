@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { watch, type FSWatcher } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { copyAttachment } from './platform/attachments.js';
+import { copyAttachment, readDocumentAttachment } from './platform/attachments.js';
 import { normalizeFilePath, readUtf8File, writeFileAtomic } from './platform/filesystem.js';
 import {
   deleteRecoverySnapshot,
@@ -237,6 +237,13 @@ if (!lockAcquired) {
       });
       const sourcePath = result.canceled ? undefined : result.filePaths[0];
       return sourcePath ? copyAttachment(sourcePath, normalizedDocumentPath) : undefined;
+    });
+
+    ipcMain.handle('attachment:read', async (_event, documentPath: unknown, relativePath: unknown) => {
+      if (typeof documentPath !== 'string' || typeof relativePath !== 'string') {
+        throw new Error('A document path and relative attachment path are required.');
+      }
+      return readDocumentAttachment(assertAuthorizedFilePath(documentPath), relativePath);
     });
 
     ipcMain.handle('diagnostics:export', () => exportDiagnostics(app.getPath('userData')));

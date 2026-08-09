@@ -1,5 +1,5 @@
 import type { SourceDocument, VersionFingerprint } from '../core/document.js';
-import type { AttachmentCopyResult } from './attachments.js';
+import type { AttachmentCopyResult, AttachmentReadResult } from './attachments.js';
 import type { RecoverySnapshot, RecoverySnapshotInput } from './recovery.js';
 import type { AppSettings, SettingsPatch } from './settings.js';
 import type { UpdateInfo } from './updater.js';
@@ -53,6 +53,7 @@ export interface SoraBridge {
   onCloseRequest(listener: () => void): () => void;
   respondToClose(allow: boolean): Promise<void>;
   chooseAndCopyAttachment(documentPath: string): Promise<AttachmentCopyResult | undefined>;
+  readDocumentAttachment(documentPath: string, relativePath: string): Promise<AttachmentReadResult>;
   exportDiagnostics(): Promise<string>;
   checkForUpdates(): Promise<UpdateInfo | undefined>;
   logDiagnostic(level: DiagnosticLogLevel, message: string, context?: Record<string, unknown>): Promise<void>;

@@ -5,14 +5,37 @@ import type { MarkdownRenderResult } from '../core/markdown.js';
 export interface MarkdownPreviewProps {
   result?: MarkdownRenderResult;
   pending: boolean;
+  documentPath?: string;
   error?: string;
   deferred?: boolean;
   needsRefresh?: boolean;
   onRefresh?(): void;
 }
 
-export function MarkdownPreview({ result, pending, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
+export function MarkdownPreview({ result, pending, documentPath, error, deferred, needsRefresh, onRefresh }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!result || !containerRef.current || !documentPath) return undefined;
+    let active = true;
+    const resolveImages = async () => {
+      const images = Array.from(containerRef.current?.querySelectorAll<HTMLImageElement>('img[src]') ?? []);
+      await Promise.all(images.map(async (image) => {
+        const source = image.getAttribute('src');
+        if (!source || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(source)) return;
+        try {
+          const resolved = await window.sora.readDocumentAttachment(documentPath, source);
+          if (active) image.src = resolved.dataUrl;
+        } catch {
+          // Keep the original relative path visible when an attachment cannot be read.
+        }
+      }));
+    };
+    void resolveImages();
+    return () => {
+      active = false;
+    };
+  }, [documentPath, result]);
 
   useEffect(() => {
     if (!result || !containerRef.current) return undefined;

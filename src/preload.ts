@@ -42,6 +42,8 @@ const bridge: SoraBridge = {
   respondToClose: (allow: boolean) => ipcRenderer.invoke('app:close-response', allow),
   chooseAndCopyAttachment: (documentPath: string) =>
     ipcRenderer.invoke('attachment:choose-copy', documentPath),
+  readDocumentAttachment: (documentPath: string, relativePath: string) =>
+    ipcRenderer.invoke('attachment:read', documentPath, relativePath),
   exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   logDiagnostic: (level: Parameters<SoraBridge['logDiagnostic']>[0], message: string, context?: Record<string, unknown>) =>

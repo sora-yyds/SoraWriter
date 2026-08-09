@@ -1,5 +1,5 @@
-import { copyFile, mkdir, rename, stat, unlink } from 'node:fs/promises';
-import { basename, dirname, extname, join, parse } from 'node:path';
+import { copyFile, mkdir, readFile, rename, stat, unlink } from 'node:fs/promises';
+import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { normalizeFilePath } from './filesystem.js';
 
@@ -7,6 +7,19 @@ export interface AttachmentCopyResult {
   absolutePath: string;
   relativePath: string;
 }
+
+export interface AttachmentReadResult {
+  dataUrl: string;
+}
+
+const mimeTypes: Record<string, string> = {
+  '.gif': 'image/gif',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+};
 
 const safeName = (value: string): string => {
   const parsed = parse(basename(value));
@@ -48,4 +61,24 @@ export async function copyAttachment(sourceInputPath: string, documentInputPath:
   } finally {
     await unlink(temporaryPath).catch(() => undefined);
   }
+}
+
+export async function readDocumentAttachment(
+  documentInputPath: string,
+  relativeInputPath: string,
+): Promise<AttachmentReadResult> {
+  const documentPath = normalizeFilePath(documentInputPath);
+  if (isAbsolute(relativeInputPath)) throw new Error('Attachment path must be relative.');
+  const assetsDirectory = resolve(dirname(documentPath), 'assets');
+  const targetPath = resolve(dirname(documentPath), relativeInputPath.replaceAll('/', '\\'));
+  const targetRelativePath = relative(assetsDirectory, targetPath);
+  if (!targetRelativePath || targetRelativePath.startsWith('..') || isAbsolute(targetRelativePath)) {
+    throw new Error('Attachment path is outside the document assets directory.');
+  }
+  const extension = extname(targetPath).toLowerCase();
+  const mimeType = mimeTypes[extension];
+  if (!mimeType) throw new Error('Attachment type is not allowed.');
+  const bytes = await readFile(targetPath);
+  if (bytes.byteLength > 10 * 1024 * 1024) throw new Error('Attachment is too large to preview.');
+  return { dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}` };
 }
