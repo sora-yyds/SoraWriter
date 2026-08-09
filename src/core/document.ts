@@ -167,12 +167,12 @@ export class DocumentSession {
     this.emit();
   }
 
-  public markSaved(filePath: string, version: VersionFingerprint): void {
-    this.savedSourceText = this.current.sourceText;
+  public markSaved(filePath: string, version: VersionFingerprint, savedSourceText = this.current.sourceText): void {
+    this.savedSourceText = savedSourceText;
     this.current = {
       ...this.current,
       identity: { ...this.current.identity, filePath },
-      status: 'clean',
+      status: this.current.sourceText === savedSourceText ? 'clean' : 'dirty',
       version: { ...version },
       errorMessage: undefined,
     };

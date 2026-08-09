@@ -45,4 +45,16 @@ describe('document core', () => {
     session.applyText('Hello again', 'source');
     expect(session.snapshot.document.status).toBe('dirty');
   });
+
+  it('keeps edits made during an asynchronous save dirty', () => {
+    const session = new DocumentSession(createNewDocument('test-document'));
+    session.applyText('before save', 'source');
+    session.markSaving();
+    session.applyText('after save started', 'source');
+    session.markSaved('C:/notes.md', { contentHash: 'before' }, 'before save');
+
+    expect(session.snapshot.document.status).toBe('dirty');
+    expect(session.snapshot.savedSourceText).toBe('before save');
+    expect(session.snapshot.document.sourceText).toBe('after save started');
+  });
 });

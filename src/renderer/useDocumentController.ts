@@ -182,7 +182,7 @@ export function useDocumentController() {
         current.sourceText,
         current.hasUtf8Bom,
       );
-      sessionRef.current.markSaved(result.filePath, result.fingerprint);
+      sessionRef.current.markSaved(result.filePath, result.fingerprint, current.sourceText);
       const settings = await window.sora.touchRecentFile(result.filePath);
       setRecentFiles(settings.recentFiles);
       const recoveryId = recoveryIdsRef.current.get(current.identity.documentId);
@@ -213,7 +213,7 @@ export function useDocumentController() {
     sessionRef.current.markSaving();
     try {
       const result = await window.sora.writeFileAtomic(filePath, current.sourceText, current.hasUtf8Bom);
-      sessionRef.current.markSaved(result.filePath, result.fingerprint);
+      sessionRef.current.markSaved(result.filePath, result.fingerprint, current.sourceText);
       const settings = await window.sora.touchRecentFile(result.filePath);
       setRecentFiles(settings.recentFiles);
       setExternalConflict(undefined);
@@ -222,7 +222,8 @@ export function useDocumentController() {
       return true;
     } catch (error) {
       const message = errorMessage(error);
-      sessionRef.current.markSaveFailed(message);
+      if (current.status === 'external-conflict') sessionRef.current.markExternalConflict();
+      else sessionRef.current.markSaveFailed(message);
       setOperationError(message);
       return false;
     }
