@@ -38,9 +38,47 @@ export function App() {
     refresh: refreshPreview,
   } = useMarkdownPreview(document.sourceText);
 
+  const welcomePage = document.status === 'new' && document.sourceText.length === 0 ? (
+    <div className="welcome-page">
+      <p className="eyebrow">SoraWriter 2.0</p>
+      <h1>欢迎开始写作</h1>
+      <p>源码是唯一持久化真相。你可以直接输入 Markdown，或打开最近文件继续工作。</p>
+      <div className="welcome-actions">
+        <button type="button" onClick={() => void controller.openDocument()}>打开 Markdown</button>
+        <button type="button" onClick={controller.newDocument}>新建文档</button>
+      </div>
+      {controller.recentFiles.length ? (
+        <div className="welcome-recent">
+          <h2>最近文件</h2>
+          {controller.recentFiles.slice(0, 8).map((recent) => (
+            <button key={recent.filePath} type="button" onClick={() => void controller.openDocumentPath(recent.filePath)}>
+              {recent.filePath.split(/[\\/]/).at(-1)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  ) : null;
+
   useEffect(() => {
     void window.sora.getAppInfo().then(setAppInfo);
   }, []);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (!['s', 'n', 'o'].includes(key)) return;
+      event.preventDefault();
+      if (key === 's' && event.shiftKey) void controller.saveAsDocument();
+      else if (key === 's') void controller.saveDocument();
+      else if (key === 'n') controller.newDocument();
+      else void controller.openDocument();
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [controller]);
 
   useEffect(() => {
     const handleError = (event: ErrorEvent) => {
@@ -205,6 +243,8 @@ export function App() {
           <section className="preview-pane" aria-label={controller.mode === 'live' ? '内联编辑器' : '预览'}>
             {controller.mode === 'live' ? (
               <InlineEditor sourceText={document.sourceText} onSourceTextChange={controller.applySourceText} />
+            ) : welcomePage ? (
+              welcomePage
             ) : (
               <MarkdownPreview
                 result={previewResult}

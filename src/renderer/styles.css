@@ -324,6 +324,46 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.welcome-page {
+  width: min(640px, 100%);
+  margin: 0 auto;
+  padding: 15vh 42px 20vh;
+}
+
+.welcome-page h1 {
+  margin: 0 0 12px;
+  font-size: 2rem;
+}
+
+.welcome-page > p:not(.eyebrow) {
+  max-width: 520px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.welcome-actions,
+.welcome-recent {
+  display: grid;
+  justify-content: start;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.welcome-recent h2 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+
+.welcome-recent button {
+  overflow: hidden;
+  max-width: 460px;
+  border-color: transparent;
+  color: var(--muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .preview-notice {
   padding: 10px 12px;
   border-radius: 8px;

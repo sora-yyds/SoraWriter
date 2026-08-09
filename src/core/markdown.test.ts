@@ -38,4 +38,12 @@ describe('Markdown pipeline', () => {
     expect(result.mermaidBlocks[0]?.source).toContain('graph TD');
     expect(result.html).toContain('language-mermaid');
   });
+
+  it('honors cancellation before doing preview work', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(renderMarkdown('# cancelled', { signal: controller.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+  });
 });
