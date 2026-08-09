@@ -28,6 +28,8 @@ async function readUi(window) {
     })),
     hasSourceEditor: Boolean(document.querySelector('.source-editor')),
     sourceText: document.querySelector('.cm-content')?.textContent ?? '',
+    hasSearchPanel: Boolean(document.querySelector('.cm-search')),
+    hasReplaceField: Boolean(document.querySelector('.cm-search input[name="replace"]')),
     hasOutline: Boolean(document.querySelector('.outline-pane')),
     hasWelcomeActions: Boolean(document.querySelector('.welcome-actions')),
     hasRawHtmlTrustButton: [...document.querySelectorAll('button')].some((button) => button.textContent?.includes('信任此文档版本')),
@@ -151,6 +153,38 @@ app.whenReady().then(async () => {
     return Boolean(editor);
   })()`);
   if (!focused) throw new Error('Source editor was not available for edit smoke.');
+
+  await window.webContents.executeJavaScript(`(() => {
+    const editor = document.querySelector('.cm-content');
+    editor?.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }));
+  })()`);
+  const searchDeadline = Date.now() + 3_000;
+  let searchUi = await readUi(window);
+  while (Date.now() < searchDeadline && (!searchUi.hasSearchPanel || !searchUi.hasReplaceField)) {
+    await wait(100);
+    searchUi = await readUi(window);
+  }
+  if (!searchUi.hasSearchPanel || !searchUi.hasReplaceField) {
+    throw new Error(`Find/replace smoke failed to open the CodeMirror search panel: ${JSON.stringify(searchUi)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    const search = document.querySelector('.cm-search input[name="search"]');
+    const replace = document.querySelector('.cm-search input[name="replace"]');
+    const replaceAll = document.querySelector('.cm-search button[name="replaceAll"]');
+    if (!setValue || !search || !replace || !replaceAll) throw new Error('CodeMirror replace controls not found.');
+    setValue.call(search, 'initial text');
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 't', bubbles: true }));
+    setValue.call(replace, 'replaced text');
+    replace.dispatchEvent(new KeyboardEvent('keyup', { key: 't', bubbles: true }));
+    replaceAll.click();
+    document.querySelector('.cm-search input[name="search"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  })()`);
+  await wait(150);
+  const replaced = await readUi(window);
+  if (!replaced.sourceText.includes('replaced text') || replaced.sourceText.includes('initial text')) {
+    throw new Error(`Find/replace smoke failed: ${JSON.stringify(replaced)}`);
+  }
   await window.webContents.executeJavaScript(`document.execCommand('insertText', false, '\\nsmoke edit')`);
 
   const editDeadline = Date.now() + 3_000;
@@ -261,7 +295,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
   }
 
-  console.log(JSON.stringify({ initial, live, source, split, opened, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
+  console.log(JSON.stringify({ initial, live, source, split, opened, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

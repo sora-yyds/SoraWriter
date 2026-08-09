@@ -9,6 +9,8 @@ Android 不作为 Windows 2.0 同期完整编辑器交付。本阶段只验证�
 - Unified/remark CommonMark、GFM、Front Matter、KaTeX、Mermaid 记录和安全清洗在离线测试中运行。
 - `getDocumentPerformanceProfile` 对 1 MB / 10 万行基线给出 deferred 预览策略。
 
+自动化证据（2026-08-10）：`npm run validate:android-core` 通过，包含 4 个 core 实现模块的禁用平台依赖扫描和 14 项 core 离线测试；其中涵盖文档状态/撤销、恢复边界、CommonMark/GFM、KaTeX、Mermaid 记录、HTML 清洗和性能降级策略。
+
 验证命令：
 
 ```text

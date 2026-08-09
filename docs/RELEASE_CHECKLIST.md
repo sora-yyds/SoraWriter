@@ -18,7 +18,7 @@
 - 自动检查、真实 Electron UI 冒烟和 Windows Forge 打包均通过。
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
-- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、Source → Live → Source → Split、中文/英文切换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
 - 安装器 SHA-256：`74920CEF7453F39EE981F1B2D59B357FF0E1C86FCEFE6056C1443B1DDFC96E73`
 - 便携包 SHA-256：`43BEF6EE36CA16154B52A1C69E7621FADDD84220B8910AEB3AE62568EBBB4C46`
 

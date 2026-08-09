@@ -14,7 +14,7 @@
 - SoraWriter 2.0 重写已获确认，当前分支为 `codex/sorawriter-2.0`。
 - 旧版本已在 `legacy-v1.1.0` 标签中保留；不要把旧实现当作新架构基础。
 - 工作区中旧项目文件的删除是用户有意进行的重写起点。除非用户明确要求，不要恢复旧文件或使用旧单体 `renderer.js`。
-- 当前阶段是 M6 发布候选收尾：Source/Live/Split、安全预览、附件、恢复冲突、HTML 导出、主题、脱敏诊断、版本检查、许可证治理、性能降级、关闭握手、Live inline mark、中文优先/English 备用消息目录、Electron UI smoke、Windows 安装器/便携包和 `validate:android-core` 已建立；自动检查已通过，剩余工作是干净 Windows 安装器与系统交互人工验收，以及 Android 外壳技术验证。
+- 当前阶段是 M6 发布候选收尾：Source/Live/Split、安全预览、附件、恢复冲突、HTML 导出、主题、脱敏诊断、版本检查、许可证治理、性能降级、关闭握手、Live inline mark、中文优先/English 备用消息目录、CodeMirror 查找/替换 Electron UI smoke、Windows 安装器/便携包和 `validate:android-core` 已建立；自动检查与共享 core Android 验证已通过，剩余工作是干净 Windows 安装器与系统交互人工验收，以及 Android 外壳技术验证。
 - 最新实施摘要见 [`docs/STATUS.md`](docs/STATUS.md) 和 [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md)。
 
 ## 不可违反的产品与工程不变量
