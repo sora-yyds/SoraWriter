@@ -65,8 +65,15 @@ const MarkdownBlock = Node.create({
   }),
   parseHTML: () => [{ tag: 'p[data-md-block]' }],
   renderHTML: ({ node, HTMLAttributes }) => {
-    const tag = node.attrs.kind === 'heading' ? `h${node.attrs.level}` : 'p';
-    return [tag, mergeAttributes(HTMLAttributes, { 'data-md-block': node.attrs.kind }), 0];
+    const tag = node.attrs.kind === 'heading'
+      ? `h${node.attrs.level}`
+      : node.attrs.kind === 'blockquote'
+        ? 'blockquote'
+        : 'p';
+    return [tag, mergeAttributes(HTMLAttributes, {
+      'data-md-block': node.attrs.kind,
+      ...(node.attrs.marker ? { 'data-md-marker': node.attrs.marker } : {}),
+    }), 0];
   },
 });
 
@@ -163,6 +170,7 @@ function createInlineContent(sourceText: string) {
         attrs: {
           kind: block.kind,
           level: block.level ?? 0,
+          marker: block.marker ?? '',
           startOffset: block.startOffset,
           endOffset: block.endOffset,
           sourceText: block.sourceText,
@@ -200,7 +208,9 @@ export function InlineEditor({ sourceText, onSourceTextChange }: InlineEditorPro
         const original = String(node.attrs.sourceText ?? '');
         const expectedContent = node.attrs.kind === 'heading'
           ? original.replace(/^#{1,6}\s+/, '')
-          : original;
+          : node.attrs.kind === 'list-item' || node.attrs.kind === 'blockquote'
+            ? original.slice(String(node.attrs.marker ?? '').length)
+            : original;
         const content = serializeNodeContent(node);
         if (content === expectedContent) return;
         changedBlocks.push({
@@ -211,6 +221,7 @@ export function InlineEditor({ sourceText, onSourceTextChange }: InlineEditorPro
             sourceText: original,
             content: original,
             level: node.attrs.level,
+            marker: node.attrs.marker,
           },
           content,
         });

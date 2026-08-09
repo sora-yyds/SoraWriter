@@ -1,4 +1,4 @@
-export type InlineBlockKind = 'heading' | 'paragraph' | 'placeholder';
+export type InlineBlockKind = 'heading' | 'paragraph' | 'list-item' | 'blockquote' | 'placeholder';
 
 export interface InlineBlock {
   kind: InlineBlockKind;
@@ -7,6 +7,7 @@ export interface InlineBlock {
   sourceText: string;
   content: string;
   level?: number;
+  marker?: string;
   placeholderType?: string;
 }
 
@@ -101,7 +102,33 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
       continue;
     }
 
-    if (/^\s*(?:>|[-+*]\s|\d+[.)]\s|\|)/.test(line.text)) {
+    const listItem = /^(\s*(?:[-+*]|\d+[.)])\s+)(.*)$/.exec(line.text);
+    if (listItem) {
+      blocks.push({
+        kind: 'list-item',
+        startOffset: line.startOffset,
+        endOffset: line.endOffset,
+        sourceText: line.text,
+        content: listItem[2] ?? '',
+        marker: listItem[1] ?? '- ',
+      });
+      continue;
+    }
+
+    const blockquote = /^(\s*>\s?)(.*)$/.exec(line.text);
+    if (blockquote) {
+      blocks.push({
+        kind: 'blockquote',
+        startOffset: line.startOffset,
+        endOffset: line.endOffset,
+        sourceText: line.text,
+        content: blockquote[2] ?? '',
+        marker: blockquote[1] ?? '> ',
+      });
+      continue;
+    }
+
+    if (/^\s*(?:\|)/.test(line.text)) {
       blocks.push(placeholderBlock([line], '复杂 Markdown 块'));
       continue;
     }
@@ -118,8 +145,9 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
   return blocks;
 }
 
-export function serializeInlineBlock(block: Pick<InlineBlock, 'kind' | 'content' | 'level'>): string {
+export function serializeInlineBlock(block: Pick<InlineBlock, 'kind' | 'content' | 'level' | 'marker'>): string {
   if (block.kind === 'heading') return `${'#'.repeat(block.level ?? 1)} ${block.content}`;
+  if (block.kind === 'list-item' || block.kind === 'blockquote') return `${block.marker ?? ''}${block.content}`;
   return block.content;
 }
 

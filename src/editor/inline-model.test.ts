@@ -28,4 +28,11 @@ describe('inline source model', () => {
     expect(segments.some((segment) => segment.marks.some((mark) => mark.type === 'bold'))).toBe(true);
     expect(serializeInlineSegments(segments)).toBe(source);
   });
+
+  it('keeps simple lists and blockquotes editable with their source markers', () => {
+    const blocks = parseInlineBlocks('- **one**\n> quote\n\n| A | B |');
+    expect(blocks[0]).toMatchObject({ kind: 'list-item', marker: '- ', content: '**one**' });
+    expect(blocks[1]).toMatchObject({ kind: 'blockquote', marker: '> ', content: 'quote' });
+    expect(blocks[2]?.kind).toBe('placeholder');
+  });
 });
