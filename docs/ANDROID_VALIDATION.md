@@ -12,9 +12,10 @@ Android 不作为 Windows 2.0 同期完整编辑器交付。本阶段只验证�
 验证命令：
 
 ```text
-npm run typecheck
-npm test -- src/core
+npm run validate:android-core
 ```
+
+其中 `validate:android-core` 会先扫描 `src/core` 实现，拒绝 React、Electron、Node 文件系统/进程模块和浏览器 DOM 全局，再运行 core 的离线单测。
 
 ## 后续外壳验证顺序
 

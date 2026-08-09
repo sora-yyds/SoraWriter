@@ -62,6 +62,7 @@
 - 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。
 - 发布候选验证：2026-08-10 已通过类型检查、Lint、33 项 Vitest、许可证检查、`npm run package` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`。
 - UI 冒烟：新增 `scripts/electron-smoke.cjs`，在真实 Electron 窗口中验证品牌、欢迎页、大纲以及 Source → Live → Source → Split 模式切换。
+- Android 验证：新增 `npm run validate:android-core`，自动检查 core 的平台依赖边界并运行 core 离线单测；Android 外壳仍在第二阶段。
 - 安全追加：原始 HTML 默认关闭；用户只能对已保存且未修改的文档版本显式信任，信任键由路径和内容哈希组成，编辑后自动失效。
 - 可靠性追加：自动覆盖保存默认关闭；用户开启后仅对已有路径文档执行 1 秒防抖原子写入，外部冲突仍禁止覆盖原文件。
 - 可靠性追加：恢复快照支持 0.5–10 秒防抖、每文档 1–50 份和 1–90 天保留策略，界面提供常用周期/份数选择。
