@@ -1,0 +1,29 @@
+# SoraWriter 2.0 决策记录
+
+这些决策来自 2026-08-10 的规划确认。改变其中任一项时，应先更新本文件，并同步修改项目规划、架构或验收文档。
+
+| ID | 决策 | 理由 | 状态 |
+|---|---|---|---|
+| ADR-001 | 以 Windows 为 2.0 主目标，Android 后置验证 | 8–12 周时间盒内降低跨平台风险 | 已确认 |
+| ADR-002 | Electron Forge + Vite + TypeScript | 沿用成熟打包模型，避免旧 Webpack 单体 | 已确认 |
+| ADR-003 | React UI，纯 TypeScript core | UI 与文档核心解耦，利于 Android 后续复用 | 已确认 |
+| ADR-004 | CodeMirror 6 + Tiptap + 独立 HTML renderer | 同时覆盖源码、内联和双栏模式 | 已确认 |
+| ADR-005 | `sourceText` 是唯一持久化真相 | 防止 AST/DOM 重新序列化破坏用户 Markdown | 已确认 |
+| ADR-006 | Unified/remark 显式插件管线 | 支持 CommonMark/GFM/Front Matter/数学和未来扩展 | 已确认 |
+| ADR-007 | 复杂块占位并回退源码 | 保持源文保真，控制内联编辑风险 | 已确认 |
+| ADR-008 | 默认本地优先、无账号云服务 | 隐私和可靠性优先；AI 以后可选联网 | 已确认 |
+| ADR-009 | AGPL + NOTICE + 依赖许可证检查 | 确保开源分发和第三方依赖可追溯 | 已确认 |
+| ADR-010 | 快照独立于原文件保存，显式保存默认保护原文件 | 防止崩溃、误覆盖和异步保存竞态 | 已确认 |
+| ADR-011 | 严格 CSP、HTML 清洗、窄 IPC、无 Node renderer | 修复旧项目的 XSS 和任意文件能力风险 | 已确认 |
+| ADR-012 | GitHub Release 用户确认式更新 | 2.0 尚无 Windows 商业签名，避免静默替换风险 | 已确认 |
+| ADR-013 | 默认零遥测，本机日志可脱敏导出 | 兼顾隐私和问题反馈 | 已确认 |
+| ADR-014 | 设置和最近文件使用带 schema 的 JSON | 单文件阶段不引入 SQLite 复杂度 | 已确认 |
+| ADR-015 | 旧版本保留 `legacy-v1.1.0`，2.0 另起重写 | 保留历史参考，不让旧架构约束新实现 | 已确认 |
+
+## 尚未决定但不阻塞 2.0
+
+- Android 外壳：Capacitor、Tauri 2 或其他方案。
+- AI 的具体 Provider 和本地模型支持。
+- 完整工作区、标签页和 SQLite 索引。
+- Windows 商业签名、商店发布、静默更新和回滚。
+- PDF/Word/图片导出、插件市场、主题市场。

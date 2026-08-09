@@ -1,0 +1,100 @@
+# SoraWriter 2.0 架构说明
+
+## 分层
+
+### `core`
+
+纯 TypeScript，可在 Node、浏览器测试环境和未来 Android 壳中运行。
+
+职责：
+
+- 文档身份、路径和版本指纹
+- `sourceText`、编码和换行信息
+- Unified/remark 解析与 Markdown 序列化
+- 源位置、标题稳定 ID、不可映射块
+- Source transaction、撤销/重做
+- 文档状态机
+- 快照元数据和恢复决策
+
+`core` 不得导入 React、Electron、DOM、Node `fs` 或平台 API。
+
+### `editor`
+
+- `source-editor`：CodeMirror 6 Markdown 编辑器、IME、选择区和滚动位置。
+- `inline-editor`：Tiptap/ProseMirror schema、常用块节点、复杂块占位节点。
+- `mode-bridge`：把编辑器操作转换为 source transaction；不允许编辑器组件直接互改状态。
+
+### `renderer`
+
+- AST 到 HTML 的派生渲染
+- HTML 白名单清洗、URL 协议过滤
+- KaTeX 和 Mermaid 的受控后处理
+- 大纲生成
+- HTML 导出
+
+默认安全 HTML 可直接显示在渲染区域。用户明确开启原始 HTML 时，使用受限 sandbox iframe；iframe 不获得 Node 能力，不允许任意协议和不必要的脚本。
+
+### `platform`
+
+Electron 主进程和 preload 的薄适配层：
+
+- 打开/保存对话框
+- 已授权文件读取
+- 原子写入和附件复制/移动
+- 系统文件关联、命令行路径、单实例复用
+- 最近文件和应用私有配置
+- 恢复快照
+- 本机结构化日志和脱敏导出
+- GitHub Release 版本检查和用户确认式更新
+
+Preload 只暴露最小、类型化的业务 API，不提供通用 `readPath/writePath/exec`。
+
+### `ui`
+
+React 应用壳、欢迎页、菜单、设置、状态提示、冲突/恢复界面、主题和国际化。UI 只能通过 command/store 读取和修改状态，不能直接访问文件系统。
+
+## 文档状态
+
+推荐状态集合：
+
+```text
+new → dirty → saving → clean
+                  ↘ save-failed
+clean + 外部修改 → clean（自动重载）
+dirty + 外部修改 → external-conflict
+启动发现快照 → recovery-available
+```
+
+所有界面状态从状态机读取：菜单、标题栏、关闭提示、恢复流程不得维护自己的脏状态副本。
+
+## 持久化布局
+
+```text
+userData/
+├── settings.json          # 带 schemaVersion 的设置和最近文件
+├── recovery/              # 原始 Markdown + 恢复元数据
+├── logs/                  # 轮转结构化日志
+├── cache/                 # 可删除的渲染/图表缓存
+└── temp/                  # 未保存文档和附件临时目录
+```
+
+用户文档和 `assets/` 永远位于用户选择的位置，不写入应用安装目录或只读资源目录。
+
+## 保存与冲突
+
+保存流程：
+
+1. 在临时文件写入完整内容。
+2. 刷新并校验内容。
+3. 原子移动替换目标文件。
+4. 更新路径指纹和文档状态。
+
+外部修改通过规范化路径、mtime/inode（平台支持时）和内容哈希判断。干净文档可重载；脏文档进入冲突状态，提供重载、另存为和只读差异视图。
+
+## 更新
+
+2.0 只做用户确认式更新：检查 GitHub Release、展示版本和变更、HTTPS 下载、校验资产哈希、用户确认后退出并运行安装器。未签名时不做静默替换；商业签名、回滚和真正自动更新延期。
+
+## 未来 Android
+
+Android 不进入 Windows 2.0 的功能依赖。第一阶段只验证共享 `core`、系统文件选择器、打开/编辑/保存 Markdown、CommonMark/GFM 渲染和离线工作；具体采用 Capacitor、Tauri 2 或其他壳，在 core 稳定后通过技术验证决定。
