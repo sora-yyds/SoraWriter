@@ -74,6 +74,10 @@
 
 出口：通过 [`ACCEPTANCE.md`](ACCEPTANCE.md) 的 2.0 门槛。
 
+## Current execution note
+
+M5 收尾实现已覆盖许可证治理、1 MB/10 万行性能策略、可取消/延迟预览、Live 常用 inline mark、关闭保存握手和 Windows CI。下一阶段聚焦发布候选人工验收、安装器产物校验与 Android 共享 core 技术验证。
+
 ## 延后路线
 
 - Android 文件访问和基础编辑验证

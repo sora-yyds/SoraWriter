@@ -19,6 +19,17 @@ export interface AppSettings {
 
 export type SettingsPatch = Partial<Pick<AppSettings, 'theme' | 'defaultMode' | 'autoSaveEnabled'>>;
 
+export function isSettingsPatch(value: unknown): value is SettingsPatch {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const patch = value as Record<string, unknown>;
+  return Object.keys(patch).every((key) => {
+    if (key === 'theme') return patch[key] === 'system' || patch[key] === 'light' || patch[key] === 'dark';
+    if (key === 'defaultMode') return patch[key] === 'source' || patch[key] === 'split' || patch[key] === 'live';
+    if (key === 'autoSaveEnabled') return typeof patch[key] === 'boolean';
+    return false;
+  });
+}
+
 const settingsFileName = 'settings.json';
 
 export function defaultSettings(): AppSettings {

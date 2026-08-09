@@ -8,12 +8,14 @@ import {
   listRecoverySnapshots,
   saveRecoverySnapshot,
 } from './platform/recovery.js';
-import { loadSettings, touchRecentFile, updateSettings } from './platform/settings.js';
+import { isSettingsPatch, loadSettings, touchRecentFile, updateSettings } from './platform/settings.js';
 import { exportDiagnostics, writeLog } from './platform/logger.js';
 import { checkForUpdates } from './platform/updater.js';
 
 let mainWindow: BrowserWindow | undefined;
 let pendingOpenPath: string | undefined;
+let closeRequestPending = false;
+let forceClose = false;
 
 const authorizedFilePaths = new Set<string>();
 const watchedFiles = new Map<string, FSWatcher>();
@@ -68,6 +70,14 @@ const createWindow = (): BrowserWindow => {
     },
   });
 
+  window.on('close', (event) => {
+    if (forceClose) return;
+    event.preventDefault();
+    if (closeRequestPending) return;
+    closeRequestPending = true;
+    window.webContents.send('app:close-request');
+  });
+
   window.once('ready-to-show', () => window.show());
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
@@ -112,6 +122,16 @@ if (!lockAcquired) {
       name: app.getName(),
       version: app.getVersion(),
     }));
+
+    ipcMain.handle('app:close-response', (_event, allow: unknown) => {
+      if (allow !== true) {
+        closeRequestPending = false;
+        return;
+      }
+      forceClose = true;
+      closeRequestPending = false;
+      mainWindow?.close();
+    });
 
     ipcMain.handle('file:open-dialog', async () => {
       const result = await dialog.showOpenDialog(mainWindow!, {
@@ -164,8 +184,8 @@ if (!lockAcquired) {
     });
 
     ipcMain.handle('settings:update', async (_event, patch: unknown) => {
-      if (!patch || typeof patch !== 'object') throw new Error('A settings patch is required.');
-      return updateSettings(app.getPath('userData'), patch as Parameters<typeof updateSettings>[1]);
+      if (!isSettingsPatch(patch)) throw new Error('The settings patch contains an unsupported value.');
+      return updateSettings(app.getPath('userData'), patch);
     });
 
     ipcMain.handle('recovery:list', () => listRecoverySnapshots(app.getPath('userData')));
@@ -217,7 +237,7 @@ if (!lockAcquired) {
 
     ipcMain.handle('updates:check', async () => {
       try {
-        return await checkForUpdates();
+        return await checkForUpdates(fetch, app.getVersion());
       } catch (error) {
         await writeLog(app.getPath('userData'), 'warn', 'Update check failed.', {
           error: error instanceof Error ? error.message : String(error),

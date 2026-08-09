@@ -3,10 +3,10 @@ import { join } from 'node:path';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
-const sensitiveKey = /(api[-_]?key|authorization|token|secret|password|cookie)/i;
+const sensitiveKey = /(api[-_]?key|authorization|token|secret|password|cookie|sourceText|documentText|content|body|headers?|filePath|path)/i;
 
 function redact(value: unknown): unknown {
-  if (typeof value === 'string') return sensitiveKey.test(value) ? '[REDACTED]' : value;
+  if (typeof value === 'string') return redactDiagnosticText(value).slice(0, 2_000);
   if (Array.isArray(value)) return value.map(redact);
   if (value && typeof value === 'object') {
     return Object.fromEntries(
@@ -42,7 +42,13 @@ export async function writeLog(
 export async function exportDiagnostics(userDataPath: string): Promise<string> {
   try {
     const content = await readFile(join(userDataPath, 'logs', 'app.log'), 'utf8');
-    return redactDiagnosticText(content);
+    return content.split('\n').filter(Boolean).map((line) => {
+      try {
+        return JSON.stringify(redact(JSON.parse(line)));
+      } catch {
+        return redactDiagnosticText(line);
+      }
+    }).join('\n');
   } catch {
     return '';
   }

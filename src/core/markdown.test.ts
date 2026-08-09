@@ -27,6 +27,7 @@ describe('Markdown pipeline', () => {
 
     expect(result.html).toContain('<strong>safe</strong>');
     expect(result.html).not.toContain('<script>');
+    expect(result.diagnostics.some((diagnostic) => diagnostic.kind === 'raw-html-enabled')).toBe(true);
   });
 
   it('renders KaTeX and records Mermaid blocks without executing them', async () => {

@@ -8,11 +8,14 @@
   "scripts": {
     "start": "electron-forge start",
     "package": "electron-forge package",
+    "prepackage": "npm run check:licenses",
     "make": "electron-forge make",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "licenses:write": "node scripts/check-licenses.mjs --write"
   },
   "repository": {
     "type": "git",

@@ -290,6 +290,14 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+.preview-notice button {
+  margin-left: 8px;
+}
+
+.preview-error {
+  color: var(--danger);
+}
+
 .preview-content pre {
   white-space: pre-wrap;
   word-break: break-word;

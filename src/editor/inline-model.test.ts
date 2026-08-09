@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applyInlineBlockEdit, parseInlineBlocks } from './inline-model.js';
+import {
+  applyInlineBlockEdit,
+  parseInlineBlocks,
+  parseInlineSegments,
+  serializeInlineSegments,
+} from './inline-model.js';
 
 describe('inline source model', () => {
   it('maps headings and paragraphs back to exact source ranges', () => {
@@ -15,5 +20,12 @@ describe('inline source model', () => {
     expect(blocks[0]?.kind).toBe('placeholder');
     expect(blocks[0]?.placeholderType).toBe('代码块/图表');
     expect(blocks[1]?.kind).toBe('paragraph');
+  });
+
+  it('maps safe inline marks and links without rewriting source', () => {
+    const source = 'Use **bold**, *italic*, `code`, ~~old~~ and [docs](https://example.com).';
+    const segments = parseInlineSegments(source);
+    expect(segments.some((segment) => segment.marks.some((mark) => mark.type === 'bold'))).toBe(true);
+    expect(serializeInlineSegments(segments)).toBe(source);
   });
 });

@@ -30,6 +30,12 @@ const bridge: SoraBridge = {
     ipcRenderer.on('file:open-request', handler);
     return () => ipcRenderer.removeListener('file:open-request', handler);
   },
+  onCloseRequest: (listener: Parameters<SoraBridge['onCloseRequest']>[0]) => {
+    const handler = () => listener();
+    ipcRenderer.on('app:close-request', handler);
+    return () => ipcRenderer.removeListener('app:close-request', handler);
+  },
+  respondToClose: (allow: boolean) => ipcRenderer.invoke('app:close-response', allow),
   chooseAndCopyAttachment: (documentPath: string) =>
     ipcRenderer.invoke('attachment:choose-copy', documentPath),
   exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),

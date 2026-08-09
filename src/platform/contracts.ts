@@ -49,6 +49,8 @@ export interface SoraBridge {
   unwatchFile(filePath: string): Promise<void>;
   onFileChanged(listener: (event: FileChangeEvent) => void): () => void;
   onOpenFileRequest(listener: (filePath: string) => void): () => void;
+  onCloseRequest(listener: () => void): () => void;
+  respondToClose(allow: boolean): Promise<void>;
   chooseAndCopyAttachment(documentPath: string): Promise<AttachmentCopyResult | undefined>;
   exportDiagnostics(): Promise<string>;
   checkForUpdates(): Promise<UpdateInfo | undefined>;

@@ -10,6 +10,18 @@ export interface InlineBlock {
   placeholderType?: string;
 }
 
+export type InlineMarkName = 'bold' | 'italic' | 'strike' | 'code' | 'link';
+
+export interface InlineMark {
+  type: InlineMarkName;
+  attrs?: { href?: string };
+}
+
+export interface InlineSegment {
+  text: string;
+  marks: InlineMark[];
+}
+
 interface Line {
   text: string;
   startOffset: number;
@@ -109,6 +121,71 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
 export function serializeInlineBlock(block: Pick<InlineBlock, 'kind' | 'content' | 'level'>): string {
   if (block.kind === 'heading') return `${'#'.repeat(block.level ?? 1)} ${block.content}`;
   return block.content;
+}
+
+const safeLinkPattern = /^(?:https?:|mailto:|\/|\.\/|\.\.\/)/i;
+
+function pushSegment(segments: InlineSegment[], text: string, marks: InlineMark[] = []): void {
+  if (!text) return;
+  const previous = segments.at(-1);
+  if (previous && JSON.stringify(previous.marks) === JSON.stringify(marks)) {
+    previous.text += text;
+  } else {
+    segments.push({ text, marks: marks.map((mark) => ({ ...mark, attrs: mark.attrs ? { ...mark.attrs } : undefined })) });
+  }
+}
+
+export function parseInlineSegments(markdown: string): InlineSegment[] {
+  const segments: InlineSegment[] = [];
+  let cursor = 0;
+  while (cursor < markdown.length) {
+    const rest = markdown.slice(cursor);
+    const link = /^\[([^\]\n]+)\]\(([^)\s]+)\)/.exec(rest);
+    if (link) {
+      const href = link[2] ?? '';
+      if (safeLinkPattern.test(href)) {
+        pushSegment(segments, link[1] ?? '', [{ type: 'link', attrs: { href } }]);
+        cursor += link[0].length;
+        continue;
+      }
+    }
+
+    const mark = rest.match(/^(\*\*|__|~~|`|\*|_)(.+?)\1/);
+    if (mark) {
+      const marker = mark[1] ?? '';
+      const text = mark[2] ?? '';
+      const type: InlineMarkName = marker === '**' || marker === '__'
+        ? 'bold'
+        : marker === '~~'
+          ? 'strike'
+          : marker === '`'
+            ? 'code'
+            : 'italic';
+      pushSegment(segments, text, [{ type }]);
+      cursor += mark[0].length;
+      continue;
+    }
+
+    const nextMarker = rest.search(/[*_`~[]/);
+    const length = nextMarker < 0 ? rest.length : Math.max(1, nextMarker);
+    pushSegment(segments, rest.slice(0, length));
+    cursor += length;
+  }
+  return segments;
+}
+
+export function serializeInlineSegments(segments: InlineSegment[]): string {
+  return segments.map((segment) => {
+    let value = segment.text;
+    for (const mark of [...segment.marks].reverse()) {
+      if (mark.type === 'bold') value = `**${value}**`;
+      else if (mark.type === 'italic') value = `*${value}*`;
+      else if (mark.type === 'strike') value = `~~${value}~~`;
+      else if (mark.type === 'code') value = `\`${value}\``;
+      else if (mark.type === 'link' && mark.attrs?.href) value = `[${value}](${mark.attrs.href})`;
+    }
+    return value;
+  }).join('');
 }
 
 export function applyInlineBlockEdit(sourceText: string, block: InlineBlock, content: string): string {

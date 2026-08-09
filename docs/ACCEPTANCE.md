@@ -52,6 +52,10 @@
 - [ ] GitHub Release 更新检查需要用户确认，不静默替换未签名程序。
 - [ ] AGPL、LICENSE、NOTICE 和第三方许可证清单齐全。
 
+## 当前实现状态（2026-08-10）
+
+已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、附件复制、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。发布前仍需在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 的人工冒烟，并补齐最终安装器/便携包产物校验。
+
 ## 明确不作为 2.0 验收项
 
 云同步、账号、协作、完整工作区、PDF/Word/图片导出、AI、Android 完整 Live 模式、命令面板、自定义快捷键、应用商店发布、商业代码签名和静默自动更新。

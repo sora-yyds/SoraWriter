@@ -14,7 +14,8 @@
 - SoraWriter 2.0 重写已获确认，当前分支为 `codex/sorawriter-2.0`。
 - 旧版本已在 `legacy-v1.1.0` 标签中保留；不要把旧实现当作新架构基础。
 - 工作区中旧项目文件的删除是用户有意进行的重写起点。除非用户明确要求，不要恢复旧文件或使用旧单体 `renderer.js`。
-- 当前阶段是 M5 进行中：Source/Live/Split、安全预览、附件、恢复冲突、HTML 导出、主题、脱敏诊断和版本检查已建立；性能与发布收尾正在推进。
+- 当前阶段是 M5 收尾：Source/Live/Split、安全预览、附件、恢复冲突、HTML 导出、主题、脱敏诊断、版本检查、许可证治理、性能降级、关闭握手、Live inline mark 和 Windows CI 已建立；剩余工作是发布候选人工验收、安装器产物校验与 Android 共享 core 技术验证。
+- 最新实施摘要见 [`docs/STATUS.md`](docs/STATUS.md) 和 [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md)。
 
 ## 不可违反的产品与工程不变量
 

@@ -34,11 +34,19 @@
 
 ## 当前未完成
 
-- Live 模式的粗体/斜体/链接等 inline mark 编辑
-- 1 MB/10 万行性能基线和高成本渲染降级
-- AGPL LICENSE/NOTICE、依赖许可证清单和最终 Windows 发布文档
-- 完整 CI、发布候选文档和 Android 技术验证
+- Windows Release Candidate 的干净环境人工冒烟和安装器/便携包产物校验
+- Android 共享 core、系统文件选择器和基础渲染技术验证
+- 后续迭代：完整 Live schema、移动端体验、AI Provider 和工作区能力
+
+## Latest implementation notes
+
+- M5 追加：依赖许可证检查已接入 `npm run package` 的 prepackage 阶段，并生成 `docs/THIRD_PARTY_LICENSES.md`。
+- M5 追加：大文档按 1 MB / 10 万行基线进入延迟预览策略，支持取消过期渲染任务和手动刷新；Source 模式始终可用。
+- M5 追加：Electron 关闭流程通过主进程状态和 Renderer 确认握手，覆盖保存、放弃和取消分支。
+- M5 追加：Live 模式支持安全映射的粗体、斜体、删除线、行内代码和 HTTP(S)/mailto/相对路径链接。
+- M5 追加：Windows CI 已覆盖类型检查、Lint、单测、许可证检查和打包冒烟。
+- 发布候选人工清单见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
 
 ## 下一步
 
-进入路线图 M5 收尾：实现 1 MB/10 万行性能验证、渲染任务降级、许可证文件、发布文档和最终 Windows Release Candidate。
+进入发布候选：在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)，确认安装器信任提示、文件关联和关键 UI 冒烟，然后开始 Android 共享 core 技术验证。

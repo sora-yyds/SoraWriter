@@ -29,7 +29,14 @@ export function App() {
   const [appInfo, setAppInfo] = useState<{ name: string; version: string }>();
   const controller = useDocumentController();
   const { document, undoDepth, redoDepth } = controller.snapshot;
-  const { result: previewResult, pending: previewPending } = useMarkdownPreview(document.sourceText);
+  const {
+    result: previewResult,
+    pending: previewPending,
+    error: previewError,
+    deferred: previewDeferred,
+    needsRefresh: previewNeedsRefresh,
+    refresh: refreshPreview,
+  } = useMarkdownPreview(document.sourceText);
 
   useEffect(() => {
     void window.sora.getAppInfo().then(setAppInfo);
@@ -158,7 +165,14 @@ export function App() {
             {controller.mode === 'live' ? (
               <InlineEditor sourceText={document.sourceText} onSourceTextChange={controller.applySourceText} />
             ) : (
-              <MarkdownPreview result={previewResult} pending={previewPending} />
+              <MarkdownPreview
+                result={previewResult}
+                pending={previewPending}
+                error={previewError}
+                deferred={previewDeferred}
+                needsRefresh={previewNeedsRefresh}
+                onRefresh={refreshPreview}
+              />
             )}
           </section>
         ) : null}

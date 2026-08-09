@@ -20,5 +20,8 @@ SoraWriter 是一个面向普通 Markdown 写作者的免费开源编辑器。2.
 - [路线图](docs/ROADMAP.md)
 - [验收标准](docs/ACCEPTANCE.md)
 - [决策记录](docs/DECISIONS.md)
+- [当前实施状态](docs/STATUS.md)
+- [Windows 发布候选清单](docs/RELEASE_CHECKLIST.md)
+- [第三方依赖许可证清单](docs/THIRD_PARTY_LICENSES.md)
 
-项目采用 AGPL。2.0 尚未进入可安装发布阶段。
+项目采用 AGPL-3.0-or-later，详见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。2.0 尚未进入公开 Release 阶段。

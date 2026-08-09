@@ -1,7 +1,55 @@
 import { useEffect, useRef } from 'react';
-import { Node, mergeAttributes } from '@tiptap/core';
+import { Mark, Node, mergeAttributes } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { applyInlineBlockEdit, parseInlineBlocks, type InlineBlock } from './inline-model.js';
+import {
+  applyInlineBlockEdit,
+  parseInlineBlocks,
+  parseInlineSegments,
+  serializeInlineSegments,
+  type InlineBlock,
+  type InlineMarkName,
+} from './inline-model.js';
+
+const MarkdownBold = Mark.create({
+  name: 'markdownBold',
+  parseHTML: () => [{ tag: 'strong' }, { tag: 'b' }],
+  renderHTML: () => ['strong', 0],
+});
+
+const MarkdownItalic = Mark.create({
+  name: 'markdownItalic',
+  parseHTML: () => [{ tag: 'em' }, { tag: 'i' }],
+  renderHTML: () => ['em', 0],
+});
+
+const MarkdownStrike = Mark.create({
+  name: 'markdownStrike',
+  parseHTML: () => [{ tag: 's' }, { tag: 'del' }],
+  renderHTML: () => ['s', 0],
+});
+
+const MarkdownCode = Mark.create({
+  name: 'markdownCode',
+  excludes: '_',
+  parseHTML: () => [{ tag: 'code' }],
+  renderHTML: () => ['code', 0],
+});
+
+const MarkdownLink = Mark.create({
+  name: 'markdownLink',
+  inclusive: false,
+  addAttributes: () => ({ href: { default: '' } }),
+  parseHTML: () => [{ tag: 'a[href]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'a',
+    mergeAttributes(HTMLAttributes, {
+      target: '_blank',
+      rel: 'noreferrer noopener',
+    }),
+    0,
+  ],
+});
 
 const MarkdownBlock = Node.create({
   name: 'markdownBlock',
@@ -42,7 +90,54 @@ const MarkdownPlaceholder = Node.create({
   ],
 });
 
-const extensions = [MarkdownBlock, MarkdownPlaceholder];
+const extensions = [
+  MarkdownBold,
+  MarkdownItalic,
+  MarkdownStrike,
+  MarkdownCode,
+  MarkdownLink,
+  MarkdownBlock,
+  MarkdownPlaceholder,
+];
+
+const markTypeByInlineName: Record<InlineMarkName, string> = {
+  bold: 'markdownBold',
+  italic: 'markdownItalic',
+  strike: 'markdownStrike',
+  code: 'markdownCode',
+  link: 'markdownLink',
+};
+
+const inlineNameByMarkType: Record<string, InlineMarkName | undefined> = {
+  markdownBold: 'bold',
+  markdownItalic: 'italic',
+  markdownStrike: 'strike',
+  markdownCode: 'code',
+  markdownLink: 'link',
+};
+
+function createInlineNodes(markdown: string) {
+  return parseInlineSegments(markdown).map((segment) => ({
+    type: 'text',
+    text: segment.text,
+    marks: segment.marks.map((mark) => ({
+      type: markTypeByInlineName[mark.type],
+      ...(mark.attrs ? { attrs: mark.attrs } : {}),
+    })),
+  }));
+}
+
+function serializeNodeContent(node: ProseMirrorNode): string {
+  const segments: Array<{ text: string; marks: Array<{ type: InlineMarkName; attrs?: { href?: string } }> }> = [];
+  node.forEach((child) => {
+    const marks = child.marks.flatMap((mark) => {
+      const type = inlineNameByMarkType[mark.type.name];
+      return type ? [{ type, attrs: typeof mark.attrs.href === 'string' ? { href: mark.attrs.href } : undefined }] : [];
+    });
+    segments.push({ text: child.textContent, marks });
+  });
+  return serializeInlineSegments(segments);
+}
 
 function createInlineContent(sourceText: string) {
   const blocks = parseInlineBlocks(sourceText);
@@ -72,7 +167,7 @@ function createInlineContent(sourceText: string) {
           endOffset: block.endOffset,
           sourceText: block.sourceText,
         },
-        content: block.content ? [{ type: 'text', text: block.content }] : undefined,
+        content: block.content ? createInlineNodes(block.content) : undefined,
       };
     }),
   };
@@ -103,8 +198,11 @@ export function InlineEditor({ sourceText, onSourceTextChange }: InlineEditorPro
       currentEditor.state.doc.descendants((node) => {
         if (node.type.name !== 'markdownBlock') return;
         const original = String(node.attrs.sourceText ?? '');
-        const content = node.textContent;
-        if (content === original) return;
+        const expectedContent = node.attrs.kind === 'heading'
+          ? original.replace(/^#{1,6}\s+/, '')
+          : original;
+        const content = serializeNodeContent(node);
+        if (content === expectedContent) return;
         changedBlocks.push({
           block: {
             kind: node.attrs.kind,

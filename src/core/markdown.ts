@@ -29,7 +29,7 @@ export interface MermaidBlock {
 }
 
 export interface MarkdownDiagnostic {
-  kind: 'raw-html-blocked';
+  kind: 'raw-html-blocked' | 'raw-html-enabled';
   message: string;
   startOffset: number;
 }
@@ -43,6 +43,7 @@ export interface MarkdownRenderResult {
 
 export interface MarkdownRenderOptions {
   allowRawHtml?: boolean;
+  signal?: AbortSignal;
 }
 
 const offsetOf = (value: number | undefined): number => value ?? 0;
@@ -82,6 +83,16 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean) {
     });
   }
 
+  if (allowRawHtml) {
+    visit(tree, 'html', (node: Html) => {
+      diagnostics.push({
+        kind: 'raw-html-enabled',
+        message: 'Raw HTML is enabled for this document and remains subject to the restricted sanitizer.',
+        startOffset: offsetOf(node.position?.start.offset),
+      });
+    });
+  }
+
   return { outline, mermaidBlocks, diagnostics };
 }
 
@@ -90,6 +101,14 @@ export async function renderMarkdown(
   options: MarkdownRenderOptions = {},
 ): Promise<MarkdownRenderResult> {
   const allowRawHtml = options.allowRawHtml ?? false;
+  const throwIfAborted = () => {
+    if (options.signal?.aborted) {
+      const error = new Error('Markdown rendering was cancelled.');
+      error.name = 'AbortError';
+      throw error;
+    }
+  };
+  throwIfAborted();
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -106,8 +125,10 @@ export async function renderMarkdown(
     .use(rehypeStringify);
 
   const tree = processor.parse(sourceText) as Root;
+  throwIfAborted();
   const derived = collectDerivedData(tree, allowRawHtml);
   const transformed = await processor.run(tree);
+  throwIfAborted();
 
   return {
     html: String(processor.stringify(transformed)),

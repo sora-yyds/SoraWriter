@@ -16,7 +16,10 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   makers: [
-    new MakerSquirrel({}),
+    new MakerSquirrel({
+      authors: 'SoraWriter contributors',
+      description: 'An open-source, local-first Markdown editor.',
+    }),
     new MakerZIP({}, ['win32']),
     new MakerDeb({}),
     new MakerRpm({}),

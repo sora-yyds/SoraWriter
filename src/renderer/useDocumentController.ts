@@ -29,6 +29,7 @@ export function useDocumentController() {
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
   const recoveryIdsRef = useRef(new Map<string, string>());
+  const allowUnloadRef = useRef(false);
 
   useEffect(() => sessionRef.current.subscribe(setSnapshot), []);
 
@@ -87,7 +88,7 @@ export function useDocumentController() {
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!isUnsaved(snapshot)) return;
+      if (allowUnloadRef.current || !isUnsaved(snapshot)) return;
       event.preventDefault();
       event.returnValue = '';
     };
@@ -174,6 +175,25 @@ export function useDocumentController() {
       return false;
     }
   };
+
+  const handleCloseRequest = async () => {
+    const current = sessionRef.current.snapshot;
+    let allowClose = true;
+    if (isUnsaved(current)) {
+      const saveChanges = window.confirm('当前文档有未保存修改。点击“确定”保存后关闭，点击“取消”选择是否放弃。');
+      if (saveChanges) {
+        allowClose = await saveDocument();
+      } else {
+        allowClose = window.confirm('确定放弃未保存修改并关闭窗口吗？');
+      }
+    }
+    if (allowClose) allowUnloadRef.current = true;
+    await window.sora.respondToClose(allowClose);
+  };
+
+  useEffect(() => window.sora.onCloseRequest(() => {
+    void handleCloseRequest();
+  }), []);
 
   const exportHtml = async (): Promise<boolean> => {
     try {
