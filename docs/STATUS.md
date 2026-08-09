@@ -21,6 +21,7 @@
 - 建立文件外部修改监听、干净文档自动重载和脏文档冲突状态。
 - 建立安全图片选择复制到文档旁 `assets/` 的附件服务。
 - 建立文件关联、命令行 Markdown 路径和单实例打开请求。
+- 建立 Tiptap Live 编辑器：标题/普通段落通过源范围映射修改，复杂块使用源码占位卡片。
 - 建立 Vitest core、文件服务测试。
 - 已通过：
   - `npm run typecheck`
@@ -33,10 +34,10 @@
 
 - 恢复快照和冲突检测
 - 图片附件和 `assets/` 迁移
-- Tiptap 内联编辑器
+- Live 模式的粗体/斜体/链接等 inline mark 编辑
 - HTML 导出、主题设置
 - 诊断日志、更新检查和完整 CI
 
 ## 下一步
 
-进入路线图 M4：实现 Tiptap 常用语法 schema、复杂块占位、Markdown bridge 和 Source/Live/Split 共用 source transaction。
+进入路线图 M5：实现 HTML 导出、主题设置、诊断日志脱敏导出、版本检查和性能/发布收尾。

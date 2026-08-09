@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SourceEditor } from './SourceEditor.js';
+import { InlineEditor } from '../editor/InlineEditor.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { useMarkdownPreview } from './useMarkdownPreview.js';
 import { type EditorMode, useDocumentController } from './useDocumentController.js';
@@ -127,11 +128,7 @@ export function App() {
         {controller.mode !== 'source' ? (
           <section className="preview-pane" aria-label={controller.mode === 'live' ? '内联编辑器' : '预览'}>
             {controller.mode === 'live' ? (
-              <div className="placeholder-card">
-                <p className="eyebrow">Live mode</p>
-                <h1>内联编辑器将在 M4 接入</h1>
-                <p>当前文本仍由统一文档核心保存，不会在切换模式时丢失。</p>
-              </div>
+              <InlineEditor sourceText={document.sourceText} onSourceTextChange={controller.applySourceText} />
             ) : (
               <MarkdownPreview result={previewResult} pending={previewPending} />
             )}
