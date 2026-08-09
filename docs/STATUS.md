@@ -48,6 +48,7 @@
 - M5 追加：拖拽 Markdown 打开通过 preload 窄接口授权；外部冲突提供重新加载、另存为和只读差异视图。
 - M5 追加：Forge Squirrel 元数据已补齐，`npm run make` 已生成 Windows 安装器和 ZIP 便携包。
 - Android 阶段：共享 core 的离线验证记录已建立，移动端外壳仍按第二阶段路线推进，见 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md)。
+- 安全追加：原始 HTML 默认关闭；用户只能对已保存且未修改的文档版本显式信任，信任键由路径和内容哈希组成，编辑后自动失效。
 - 发布候选人工清单见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
 
 ## 下一步
