@@ -424,6 +424,14 @@ button:disabled {
   line-height: 1.8;
 }
 
+.raw-html-sandbox {
+  display: block;
+  width: 100%;
+  min-height: 620px;
+  border: 0;
+  background: var(--panel);
+}
+
 .markdown-preview :is(h1, h2, h3, h4, h5, h6) {
   line-height: 1.3;
 }

@@ -30,6 +30,8 @@ async function readUi(window) {
     sourceText: document.querySelector('.cm-content')?.textContent ?? '',
     hasOutline: Boolean(document.querySelector('.outline-pane')),
     hasWelcomeActions: Boolean(document.querySelector('.welcome-actions')),
+    hasRawHtmlTrustButton: [...document.querySelectorAll('button')].some((button) => button.textContent?.includes('信任此文档版本')),
+    hasRawHtmlSandbox: Boolean(document.querySelector('iframe.raw-html-sandbox[sandbox]')),
     status: document.querySelector('.statusbar span')?.textContent?.trim(),
   }))()`);
 }
@@ -42,6 +44,9 @@ async function clickMode(window, label) {
   })()`);
   await wait(150);
 }
+
+const smokeUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-smoke-userdata-'));
+app.setPath('userData', smokeUserData);
 
 app.whenReady().then(async () => {
   await import(pathToFileURL(path.resolve(__dirname, '../.vite/build/main.js')).href);
@@ -119,7 +124,44 @@ app.whenReady().then(async () => {
     throw new Error(`Save flow smoke failed: ${JSON.stringify({ edited, savedSource })}`);
   }
 
-  console.log(JSON.stringify({ initial, live, source, split, opened, edited, savedSource }));
+  const rawFixturePath = path.join(fixtureDirectory, 'raw.md');
+  fs.writeFileSync(rawFixturePath, '<div><strong>safe raw block</strong></div><script>window.__blocked = true</script>\n', 'utf8');
+  app.emit('second-instance', {}, ['electron', rawFixturePath]);
+  const rawOpenDeadline = Date.now() + 5_000;
+  let rawOpened = await readUi(window);
+  while (Date.now() < rawOpenDeadline && (rawOpened.documentName !== 'raw.md' || !rawOpened.sourceText.includes('safe raw block'))) {
+    await wait(100);
+    rawOpened = await readUi(window);
+  }
+  if (rawOpened.documentName !== 'raw.md' || !rawOpened.sourceText.includes('safe raw block')) {
+    throw new Error(`Raw HTML fixture open failed: ${JSON.stringify(rawOpened)}`);
+  }
+  await clickMode(window, 'Split');
+  const rawTrustDeadline = Date.now() + 5_000;
+  let rawTrust = await readUi(window);
+  while (Date.now() < rawTrustDeadline && !rawTrust.hasRawHtmlTrustButton) {
+    await wait(100);
+    rawTrust = await readUi(window);
+  }
+  if (!rawTrust.hasRawHtmlTrustButton) {
+    throw new Error(`Raw HTML trust prompt smoke failed: ${JSON.stringify(rawTrust)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent?.includes('信任此文档版本'));
+    if (!button) throw new Error('Raw HTML trust button not found.');
+    button.click();
+  })()`);
+  const sandboxDeadline = Date.now() + 5_000;
+  let rawSandbox = await readUi(window);
+  while (Date.now() < sandboxDeadline && !rawSandbox.hasRawHtmlSandbox) {
+    await wait(100);
+    rawSandbox = await readUi(window);
+  }
+  if (!rawSandbox.hasRawHtmlSandbox) {
+    throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
+  }
+
+  console.log(JSON.stringify({ initial, live, source, split, opened, edited, savedSource, rawOpened, rawTrust, rawSandbox }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

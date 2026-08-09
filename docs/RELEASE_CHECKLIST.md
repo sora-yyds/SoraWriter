@@ -19,8 +19,8 @@
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
 - `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、Source → Live → Source → Split，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
-- 安装器 SHA-256：`637210941BC407912AE92A573E15795B370290A40B352B2FB64EE67F11AE6DAD`
-- 便携包 SHA-256：`C47EA55700033010C92A84C55D787CBF67ED9B1E30C8BA603F02CAAA1C98D2B2`
+- 安装器 SHA-256：`F75DD83BE6C1D515E0468E86B220065F475F067AD56280F85A08530314C8D076`
+- 便携包 SHA-256：`5148689AE3298522984E1A2B75153AA3C82A7F32850F9AF1EF89D813005FF29F`
 
 ## Windows 冒烟
 
@@ -36,7 +36,7 @@
 - 未保存文档可先插入图片；附件位于应用私有临时目录，首次保存后迁移到文档旁 `assets/`，预览不中断。
 - CommonMark/GFM、Front Matter、KaTeX、Mermaid、代码高亮和重复标题大纲通过 fixture。
 - Live 模式中的复杂块占位卡片显示类型/状态/摘要，并可通过“编辑源码”定位到 Source 源范围。
-- 原始 HTML 默认过滤；显式开启时显示文档级警告且仍经过白名单清洗。
+- 原始 HTML 默认过滤；显式开启时显示文档级警告、经过白名单清洗并放入无脚本 sandbox iframe。
 - 导出 HTML、导出脱敏诊断和检查 GitHub Release 都需要用户显式操作。
 - 系统/浅色/深色主题、中文输入法组合输入、快捷键和无障碍对比度可用。
 

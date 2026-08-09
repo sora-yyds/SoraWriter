@@ -62,6 +62,7 @@
 - 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。
 - 发布候选验证：2026-08-10 已通过类型检查、Lint、33 项 Vitest、许可证检查、`npm run package` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`，SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
 - UI 冒烟：`scripts/electron-smoke.cjs` 在真实 Electron 窗口中验证品牌、欢迎页、大纲、Source → Live → Source → Split，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
+- 安全预览：显式信任原始 HTML 后，应用先完成清洗、附件解析和 Mermaid 派生，再放入无脚本 `sandbox` iframe；默认仍使用主渲染区的严格清洗 HTML。
 - 可靠性修复：已保存文档的文件路径身份不再被误传给临时附件迁移接口；只有未保存文档首次保存时才迁移临时 `assets/`，避免已保存文档 Ctrl+S 失败。
 - Android 验证：新增 `npm run validate:android-core`，自动检查 core 的平台依赖边界并运行 core 离线单测；Android 外壳仍在第二阶段。
 - 安全追加：原始 HTML 默认关闭；用户只能对已保存且未修改的文档版本显式信任，信任键由路径和内容哈希组成，编辑后自动失效。
