@@ -60,7 +60,18 @@ export function App() {
   }, []);
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        const file = event.dataTransfer.files[0];
+        if (file) void controller.openDroppedFile(file);
+      }}
+    >
       <header className="topbar">
         <div className="brand">
           <strong>SoraWriter</strong>
@@ -107,11 +118,41 @@ export function App() {
         </div>
       ) : null}
 
+      {document.status === 'external-conflict' ? (
+        <div className="conflict-banner" role="alert">
+          <span>
+            {controller.externalConflict?.deleted
+              ? '原文件已被删除或移动，当前版本仍保留在内存中。'
+              : '原文件已被外部修改，当前版本未覆盖原文件。'}
+          </span>
+          <button type="button" disabled={controller.externalConflict?.deleted} onClick={() => void controller.reloadExternal()}>重新加载外部版本</button>
+          <button type="button" onClick={() => void controller.saveAsDocument()}>另存为当前版本</button>
+          {!controller.externalConflict?.deleted ? (
+            <button type="button" onClick={() => controller.setShowConflictDiff(!controller.showConflictDiff)}>
+              {controller.showConflictDiff ? '关闭差异' : '查看只读差异'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {controller.showConflictDiff ? (
+        <section className="conflict-diff" aria-label="只读差异视图">
+          <div>
+            <h2>当前版本（未保存）</h2>
+            <pre>{document.sourceText}</pre>
+          </div>
+          <div>
+            <h2>外部版本（只读）</h2>
+            <pre>{controller.externalConflict?.sourceText ?? '外部文件不可用。'}</pre>
+          </div>
+        </section>
+      ) : null}
+
       {controller.updateInfo ? (
         <div className="update-banner" role="status">
           <span>发现 SoraWriter {controller.updateInfo.version}：{controller.updateInfo.name}</span>
           <button type="button" onClick={() => void window.sora.openExternal(controller.updateInfo!.releaseUrl)}>打开 Release</button>
-          <button type="button" onClick={() => controller.clearOperationError()}>关闭</button>
+          <button type="button" onClick={controller.clearUpdateInfo}>关闭</button>
         </div>
       ) : null}
 

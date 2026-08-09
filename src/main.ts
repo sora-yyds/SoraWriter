@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { watch, type FSWatcher } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { copyAttachment } from './platform/attachments.js';
 import { normalizeFilePath, readUtf8File, writeFileAtomic } from './platform/filesystem.js';
@@ -140,6 +141,17 @@ if (!lockAcquired) {
       });
       const selectedPath = result.canceled ? undefined : result.filePaths[0];
       return selectedPath ? authorizeFilePath(selectedPath) : undefined;
+    });
+
+    ipcMain.handle('file:authorize-dropped', async (_event, filePath: unknown) => {
+      if (typeof filePath !== 'string' || !isMarkdownPath(filePath)) return undefined;
+      try {
+        const normalizedPath = path.resolve(filePath);
+        const fileStats = await stat(normalizedPath);
+        return fileStats.isFile() ? authorizeFilePath(normalizedPath) : undefined;
+      } catch {
+        return undefined;
+      }
     });
 
     ipcMain.handle('file:save-dialog', async (_event, defaultPath: unknown, kind: unknown) => {

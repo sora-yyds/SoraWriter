@@ -36,6 +36,7 @@ export interface SoraBridge {
   getAppInfo(): Promise<SoraAppInfo>;
   openExternal(value: string): Promise<void>;
   openFileDialog(): Promise<string | undefined>;
+  getDroppedFilePath(file: File): Promise<string | undefined>;
   saveFileDialog(defaultPath?: string, kind?: SaveFileKind): Promise<string | undefined>;
   readFile(filePath: string): Promise<FileReadResult>;
   writeFileAtomic(filePath: string, sourceText: string, hasUtf8Bom?: boolean): Promise<FileWriteResult>;

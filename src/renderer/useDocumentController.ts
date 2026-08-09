@@ -4,6 +4,7 @@ import {
   DocumentSession,
   type DocumentSnapshot,
   type SourceDocument,
+  type VersionFingerprint,
 } from '../core/document.js';
 import type { RecoverySnapshot } from '../platform/recovery.js';
 import type { RecentFile } from '../platform/settings.js';
@@ -22,12 +23,14 @@ const errorMessage = (error: unknown): string =>
 export function useDocumentController() {
   const sessionRef = useRef(new DocumentSession(createNewDocument(createDocumentId())));
   const [snapshot, setSnapshot] = useState(() => sessionRef.current.snapshot);
-  const [mode, setMode] = useState<EditorMode>('split');
+  const [mode, setModeState] = useState<EditorMode>('split');
   const [operationError, setOperationError] = useState<string>();
   const [theme, setThemeState] = useState<'system' | 'light' | 'dark'>('system');
   const [updateInfo, setUpdateInfo] = useState<{ version: string; name: string; releaseUrl: string }>();
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
+  const [externalConflict, setExternalConflict] = useState<{ sourceText?: string; fingerprint?: VersionFingerprint; deleted: boolean }>();
+  const [showConflictDiff, setShowConflictDiff] = useState(false);
   const recoveryIdsRef = useRef(new Map<string, string>());
   const allowUnloadRef = useRef(false);
 
@@ -36,7 +39,7 @@ export function useDocumentController() {
   useEffect(() => {
     void window.sora.getSettings().then((settings) => {
       setRecentFiles(settings.recentFiles);
-      setMode(settings.defaultMode);
+      setModeState(settings.defaultMode);
       setThemeState(settings.theme);
     });
     void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
@@ -73,10 +76,17 @@ export function useDocumentController() {
         const current = sessionRef.current.snapshot.document;
         if (current.status === 'clean') {
           sessionRef.current.reloadExternal(result.sourceText, result.fingerprint);
+          setExternalConflict(undefined);
+          setShowConflictDiff(false);
         } else {
           sessionRef.current.markExternalConflict();
+          setExternalConflict({ sourceText: result.sourceText, fingerprint: result.fingerprint, deleted: false });
         }
-      }).catch((error) => setOperationError(errorMessage(error)));
+      }).catch((error) => {
+        sessionRef.current.markExternalConflict();
+        setExternalConflict({ deleted: true });
+        setOperationError(`外部文件无法读取：${errorMessage(error)}`);
+      });
     });
     void window.sora.watchFile(filePath);
     return () => {
@@ -99,6 +109,8 @@ export function useDocumentController() {
 
   const replaceCurrentDocument = (document: SourceDocument) => {
     sessionRef.current.load(document);
+    setExternalConflict(undefined);
+    setShowConflictDiff(false);
     setOperationError(undefined);
   };
 
@@ -137,6 +149,15 @@ export function useDocumentController() {
     if (filePath) await openDocumentPath(filePath);
   };
 
+  const openDroppedFile = async (file: File): Promise<boolean> => {
+    const filePath = await window.sora.getDroppedFilePath(file);
+    if (!filePath) {
+      setOperationError('拖拽内容不是受支持的 Markdown 文件。');
+      return false;
+    }
+    return openDocumentPath(filePath);
+  };
+
   const openDocumentPathRef = useRef(openDocumentPath);
   openDocumentPathRef.current = openDocumentPath;
 
@@ -146,6 +167,10 @@ export function useDocumentController() {
 
   const saveDocument = async (): Promise<boolean> => {
     const current = sessionRef.current.snapshot.document;
+    if (current.status === 'external-conflict') {
+      setOperationError('文件已被外部修改，请先重新加载或使用“另存为”保护当前版本。');
+      return false;
+    }
     const filePath =
       current.identity.filePath ?? (await window.sora.saveFileDialog('untitled.md'));
     if (!filePath) return false;
@@ -174,6 +199,54 @@ export function useDocumentController() {
       setOperationError(message);
       return false;
     }
+  };
+
+  const saveAsDocument = async (): Promise<boolean> => {
+    const current = sessionRef.current.snapshot.document;
+    const currentName = current.identity.filePath?.split(/[\\/]/).at(-1) ?? 'untitled.md';
+    const filePath = await window.sora.saveFileDialog(`copy-${currentName}`);
+    if (!filePath) return false;
+    if (current.identity.filePath && filePath.toLowerCase() === current.identity.filePath.toLowerCase()) {
+      setOperationError('冲突状态下“另存为”不能覆盖原文件，请选择新的路径。');
+      return false;
+    }
+    sessionRef.current.markSaving();
+    try {
+      const result = await window.sora.writeFileAtomic(filePath, current.sourceText, current.hasUtf8Bom);
+      sessionRef.current.markSaved(result.filePath, result.fingerprint);
+      const settings = await window.sora.touchRecentFile(result.filePath);
+      setRecentFiles(settings.recentFiles);
+      setExternalConflict(undefined);
+      setShowConflictDiff(false);
+      setOperationError(undefined);
+      return true;
+    } catch (error) {
+      const message = errorMessage(error);
+      sessionRef.current.markSaveFailed(message);
+      setOperationError(message);
+      return false;
+    }
+  };
+
+  const reloadExternal = async (): Promise<boolean> => {
+    const currentPath = sessionRef.current.snapshot.document.identity.filePath;
+    if (!currentPath || externalConflict?.deleted) return false;
+    try {
+      const result = await window.sora.readFile(currentPath);
+      sessionRef.current.reloadExternal(result.sourceText, result.fingerprint);
+      setExternalConflict(undefined);
+      setShowConflictDiff(false);
+      setOperationError(undefined);
+      return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
+  const setMode = (nextMode: EditorMode) => {
+    setModeState(nextMode);
+    void window.sora.updateSettings({ defaultMode: nextMode });
   };
 
   const handleCloseRequest = async () => {
@@ -284,12 +357,19 @@ export function useDocumentController() {
     clearOperationError: () => setOperationError(undefined),
     newDocument,
     openDocument,
+    openDroppedFile,
     openDocumentPath,
     saveDocument,
+    saveAsDocument,
+    reloadExternal,
+    externalConflict,
+    showConflictDiff,
+    setShowConflictDiff,
     exportHtml,
     exportDiagnostics,
     checkForUpdates,
     updateInfo,
+    clearUpdateInfo: () => setUpdateInfo(undefined),
     theme,
     setTheme,
     insertImage,

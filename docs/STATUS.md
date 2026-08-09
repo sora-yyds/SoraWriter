@@ -45,6 +45,8 @@
 - M5 追加：Electron 关闭流程通过主进程状态和 Renderer 确认握手，覆盖保存、放弃和取消分支。
 - M5 追加：Live 模式支持安全映射的粗体、斜体、删除线、行内代码和 HTTP(S)/mailto/相对路径链接。
 - M5 追加：Windows CI 已覆盖类型检查、Lint、单测、许可证检查和打包冒烟。
+- M5 追加：拖拽 Markdown 打开通过 preload 窄接口授权；外部冲突提供重新加载、另存为和只读差异视图。
+- M5 追加：Forge Squirrel 元数据已补齐，`npm run make` 已生成 Windows 安装器和 ZIP 便携包。
 - 发布候选人工清单见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
 
 ## 下一步

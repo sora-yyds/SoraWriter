@@ -1,10 +1,14 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { SoraBridge } from './platform/contracts.js';
 
 const bridge: SoraBridge = {
   getAppInfo: (): Promise<{ name: string; version: string }> => ipcRenderer.invoke('app:get-info'),
   openExternal: (value: string): Promise<void> => ipcRenderer.invoke('shell:open-external', value),
   openFileDialog: (): Promise<string | undefined> => ipcRenderer.invoke('file:open-dialog'),
+  getDroppedFilePath: (file: File): Promise<string | undefined> => {
+    const filePath = webUtils.getPathForFile(file);
+    return ipcRenderer.invoke('file:authorize-dropped', filePath);
+  },
   saveFileDialog: (defaultPath?: string, kind?: Parameters<SoraBridge['saveFileDialog']>[1]): Promise<string | undefined> =>
     ipcRenderer.invoke('file:save-dialog', defaultPath, kind),
   readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
