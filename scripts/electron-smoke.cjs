@@ -243,6 +243,33 @@ app.whenReady().then(async () => {
     throw new Error(`Chinese locale smoke failed: ${JSON.stringify({ chinese, chineseChange })}`);
   }
 
+  const imeShortcutGuard = await window.webContents.executeJavaScript(`(() => {
+    const dispatchShortcut = (options) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'z',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      if (options.isComposing !== undefined) {
+        Object.defineProperty(event, 'isComposing', { configurable: true, value: options.isComposing });
+      }
+      if (options.keyCode !== undefined) {
+        Object.defineProperty(event, 'keyCode', { configurable: true, value: options.keyCode });
+      }
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    return {
+      composingPrevented: dispatchShortcut({ isComposing: true }),
+      ime229Prevented: dispatchShortcut({ keyCode: 229 }),
+      normalPrevented: dispatchShortcut({ isComposing: false, keyCode: 90 }),
+    };
+  })()`);
+  if (imeShortcutGuard.composingPrevented || imeShortcutGuard.ime229Prevented || !imeShortcutGuard.normalPrevented) {
+    throw new Error(`IME shortcut guard smoke failed: ${JSON.stringify(imeShortcutGuard)}`);
+  }
+
   await clickMode(window, 'Live');
   const live = await readUi(window);
   if (!live.modeButtons.find((button) => button.label === 'Live' && button.active)) {
@@ -570,7 +597,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML source fallback smoke failed: ${JSON.stringify(complexSource)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
