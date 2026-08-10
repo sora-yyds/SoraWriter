@@ -12,12 +12,16 @@
     "smoke:electron": "electron scripts/electron-smoke.cjs",
     "smoke:packaged": "node scripts/packaged-smoke.cjs",
     "smoke:installer": "node scripts/installer-smoke.cjs",
+    "smoke:android-web": "electron scripts/android-web-smoke.cjs",
     "validate:android-core": "node scripts/validate-core-portability.mjs && vitest run src/core",
+    "build:android-web": "vite build --config vite.android.config.ts",
+    "check:android-licenses": "node scripts/check-android-licenses.mjs",
+    "validate:android-shell": "npm run check:licenses && npm run validate:android-core && npm run build:android-web && npm run smoke:android-web && node scripts/validate-android-shell.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:licenses": "node scripts/check-licenses.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs && npm run check:android-licenses",
     "licenses:write": "node scripts/check-licenses.mjs --write"
   },
   "repository": {

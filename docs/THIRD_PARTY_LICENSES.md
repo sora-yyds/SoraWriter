@@ -2,6 +2,8 @@
 
 > 此清单由 `npm run licenses:write` 根据 `package-lock.json` 生成。构建前会执行 `npm run check:licenses`，发现未知或未审核许可证时失败。
 
+Android 外壳的 Gradle 直接依赖及许可证见 [`android/THIRD_PARTY_LICENSES.md`](../android/THIRD_PARTY_LICENSES.md)，并由 `npm run check:android-licenses` 在验证构建前检查。
+
 锁文件版本：3
 
 ## 运行时直接依赖

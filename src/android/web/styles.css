@@ -1,0 +1,179 @@
+:root {
+  color: #1f2937;
+  background: #f7f8fa;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+button {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: inherit;
+  background: #ffffff;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+button.active {
+  color: #ffffff;
+  border-color: #2563eb;
+  background: #2563eb;
+}
+
+.mobile-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+header {
+  display: grid;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) 12px 12px;
+  border-bottom: 1px solid #dbe2ea;
+  background: #eef2f7;
+}
+
+header > div:first-child {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  overflow: hidden;
+}
+
+header > div:first-child span {
+  overflow: hidden;
+  color: #64748b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+nav,
+.mode-switch {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+main {
+  min-height: 0;
+}
+
+textarea {
+  width: 100%;
+  min-height: calc(100vh - 220px);
+  padding: 16px;
+  resize: none;
+  border: 0;
+  outline: none;
+  color: #172033;
+  background: #ffffff;
+  font: 15px/1.65 "Cascadia Mono", "Noto Sans Mono CJK SC", monospace;
+}
+
+.preview {
+  min-height: calc(100vh - 220px);
+  padding: 18px;
+  overflow-wrap: anywhere;
+  color: #172033;
+  background: #ffffff;
+}
+
+.preview img {
+  max-width: 100%;
+}
+
+.preview pre {
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+
+.preview table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.preview th,
+.preview td {
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+}
+
+.pending,
+.error {
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.error {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+footer {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid #dbe2ea;
+  color: #475569;
+  background: #eef2f7;
+  font-size: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #e5e7eb;
+    background: #111827;
+  }
+
+  header,
+  footer {
+    border-color: #334155;
+    background: #1e293b;
+  }
+
+  button {
+    border-color: #475569;
+    background: #1f2937;
+  }
+
+  textarea,
+  .preview {
+    color: #e5e7eb;
+    background: #111827;
+  }
+
+  .preview pre {
+    background: #1f2937;
+  }
+
+  .preview th,
+  .preview td {
+    border-color: #475569;
+  }
+}

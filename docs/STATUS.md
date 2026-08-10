@@ -32,16 +32,17 @@
 - 已通过：
   - `npm run typecheck`
   - `npm run lint`
-  - `npm test`
+  - `npm test`（51 项）
   - `npm run package`
   - `npm run check:licenses`
+  - `npm run validate:android-shell`（Android WebView 资源、Lint 和 debug APK）
   - `npm run smoke:electron`（真实 Electron 主进程，Source/Live/Split、欢迎页和大纲）
   - `npm run make`（Squirrel 安装器和 ZIP 便携包）
 
 ## 当前未完成
 
 - Windows Release Candidate 的中文输入法、实际文件管理器双击/拖拽和无障碍人工冒烟（安装器安装/卸载与文件关联已有 `npm run smoke:installer` 自动覆盖）
-- Android 系统文件选择器、真实设备生命周期和 APK 外壳验证（共享 core、离线基础渲染已通过）
+- Android 真实设备生命周期和 APK 外壳交互验证（最小 WebView 外壳、SAF 文件桥、私有快照和 debug APK 构建已通过自动化）
 - 后续迭代：完整 Live schema、移动端体验、AI Provider 和工作区能力
 
 ## 最近解除的阻塞
@@ -58,17 +59,17 @@
 - M5 追加：Windows CI 已覆盖类型检查、Lint、单测、许可证检查和打包冒烟。
 - M5 追加：拖拽 Markdown 打开通过 preload 窄接口授权；外部冲突提供重新加载、另存为和只读差异视图。
 - M5 追加：Forge Squirrel 元数据已补齐，`npm run make` 已生成 Windows 安装器和 ZIP 便携包。
-- Android 阶段：共享 core 的离线验证记录已建立，移动端外壳仍按第二阶段路线推进，见 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md)。
+- Android 阶段：已选定原生 WebView + Storage Access Framework 技术验证外壳，复用共享 core，`npm run validate:android-shell` 覆盖离线资源构建、Android Lint 和 debug APK 编译；真实设备交互仍待执行，见 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md)。
 - M5 收尾补强：未保存文档插入图片时写入应用私有临时附件目录，首次保存前以校验后原子迁移到文档旁 `assets/`；恢复草稿沿用临时文档身份，避免附件引用失效。
 - M5 收尾补强：Live 占位卡片显示类型、状态与摘要，提供“编辑源码”入口并按稳定源范围切回 Source；列表/引用编辑保留原始 Markdown 标记。
 - 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。
-- 发布候选验证：2026-08-10 已通过类型检查、Lint、46 项 Vitest、许可证检查、`npm run package` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`，SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
+- 发布候选验证：2026-08-10 已通过类型检查、Lint、51 项 Vitest、许可证检查、`npm run package` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`，SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
 - UI 冒烟：`scripts/electron-smoke.cjs` 在真实 Electron 窗口中验证品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、原生菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的源码编辑和 Ctrl+S 写回；`scripts/packaged-smoke.cjs` 直接验证打包 EXE 的命令行打开、最近文件持久化和单实例复用；`scripts/installer-smoke.cjs` 负责 Squirrel 安装/卸载与文件关联自动检查。
 - 安全预览：显式信任原始 HTML 后，应用先完成清洗、附件解析和 Mermaid 派生，再放入无脚本 `sandbox` iframe；默认仍使用主渲染区的严格清洗 HTML。
 - 外链安全：Electron 主窗口导航、重定向、新窗口和 webview 均经过白名单拦截；仅 `http/https/mailto` 交给系统外部打开，其他协议被阻止。
 - 可靠性修复：已保存文档的文件路径身份不再被误传给临时附件迁移接口；只有未保存文档首次保存时才迁移临时 `assets/`，避免已保存文档 Ctrl+S 失败。
 - 身份修复：文档首次保存后 `documentId` 与 `filePath` 统一，未保存文档才保留 UUID 身份。
-- Android 验证：`npm run validate:android-core` 自动检查 core 的平台依赖边界并运行 core 离线单测，已确认 DocumentSession、source transaction、恢复边界、CommonMark/GFM、KaTeX、Mermaid 记录和安全清洗可离线运行；Android 外壳仍在第二阶段。
+- Android 验证：`npm run validate:android-core` 自动检查 core 的平台依赖边界并运行 core 离线单测；`npm run validate:android-shell` 构建本地 WebView Source/Preview、SAF 窄桥、私有原子快照和 debug APK，并通过 Android Lint；真实设备仍需验证文件选择器、进程回收、旋转、返回键和中文输入法。
 - 安全追加：原始 HTML 默认关闭；用户只能对已保存且未修改的文档版本显式信任，信任键由路径和内容哈希组成，编辑后自动失效。
 - 可靠性追加：自动覆盖保存默认关闭；用户开启后仅对已有路径文档执行 1 秒防抖原子写入，外部冲突仍禁止覆盖原文件。
 - 可靠性追加：恢复快照支持 0.5–10 秒防抖、每文档 1–50 份和 1–90 天保留策略，界面提供常用周期/份数选择。
@@ -78,4 +79,4 @@
 
 ## 下一步
 
-进入发布候选：请在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 中的 SmartScreen、文件管理器双击/拖拽、中文输入法和无障碍人工项目；安装器安装/卸载与文件关联自动冒烟已通过。共享 core 的 Android 技术验证已通过，人工门槛完成后再开始 Android 系统文件访问和外壳验证。
+进入发布候选：请在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 中的 SmartScreen、文件管理器双击/拖拽、中文输入法和无障碍人工项目；安装器安装/卸载与文件关联自动冒烟已通过。Android 外壳自动构建已通过，下一个人工门槛是按 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md) 在真实设备执行文件访问和生命周期验证。

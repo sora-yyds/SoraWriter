@@ -5,5 +5,7 @@ This project is licensed under the GNU Affero General Public License,
 version 3 or any later version (AGPL-3.0-or-later). See LICENSE.
 
 Third-party dependency license information is maintained in
-docs/THIRD_PARTY_LICENSES.md and is checked from package-lock.json during
-build preparation.
+docs/THIRD_PARTY_LICENSES.md and android/THIRD_PARTY_LICENSES.md. Node
+dependencies are checked from package-lock.json and Android direct
+dependencies are checked from the Gradle build definition during build
+preparation.

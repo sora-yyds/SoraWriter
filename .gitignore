@@ -5,6 +5,10 @@ node_modules/
 **/.vite/
 out/
 dist/
+android/.gradle/
+android/local.properties
+android/**/build/
+android/app/src/main/assets/editor/
 
 # Local caches and runtime data
 .cache/
