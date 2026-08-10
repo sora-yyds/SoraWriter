@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu } = require('electron');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -238,7 +238,24 @@ app.whenReady().then(async () => {
 
   const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-smoke-'));
   const fixturePath = path.join(fixtureDirectory, 'smoke.md');
+  const imageFixturePath = path.join(fixtureDirectory, 'smoke-image.png');
+  const exportedHtmlPath = path.join(fixtureDirectory, 'smoke-export.html');
   fs.writeFileSync(fixturePath, '# Smoke fixture\n\ninitial text\n', 'utf8');
+  fs.writeFileSync(imageFixturePath, Buffer.from('smoke-image-bytes'));
+  const originalShowOpenDialog = dialog.showOpenDialog.bind(dialog);
+  const originalShowSaveDialog = dialog.showSaveDialog.bind(dialog);
+  dialog.showOpenDialog = async (browserWindow, options) => {
+    if (options?.filters?.[0]?.name === 'Images') {
+      return { canceled: false, filePaths: [imageFixturePath] };
+    }
+    return originalShowOpenDialog(browserWindow, options);
+  };
+  dialog.showSaveDialog = async (browserWindow, options) => {
+    if (options?.filters?.[0]?.name === 'HTML') {
+      return { canceled: false, filePath: exportedHtmlPath };
+    }
+    return originalShowSaveDialog(browserWindow, options);
+  };
   app.emit('second-instance', {}, ['electron', fixturePath]);
 
   const deadline = Date.now() + 5_000;
@@ -249,6 +266,33 @@ app.whenReady().then(async () => {
   }
   if (opened.documentName !== 'smoke.md' || !opened.sourceText.includes('Smoke fixture')) {
     throw new Error(`Open flow smoke failed: ${JSON.stringify(opened)}`);
+  }
+
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === '插入图片');
+    if (!button) throw new Error('Insert image button not found.');
+    button.click();
+  })()`);
+  const attachmentDeadline = Date.now() + 5_000;
+  let attachmentInserted = await readUi(window);
+  while (Date.now() < attachmentDeadline && !attachmentInserted.sourceText.includes('assets/smoke-image.png')) {
+    await wait(100);
+    attachmentInserted = await readUi(window);
+  }
+  const copiedImagePath = path.join(fixtureDirectory, 'assets', 'smoke-image.png');
+  if (!attachmentInserted.sourceText.includes('assets/smoke-image.png') || !fs.existsSync(copiedImagePath)) {
+    throw new Error(`Attachment flow smoke failed: ${JSON.stringify({ attachmentInserted, copiedImagePath })}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === '导出 HTML');
+    if (!button) throw new Error('Export HTML button not found.');
+    button.click();
+  })()`);
+  const exportDeadline = Date.now() + 5_000;
+  while (Date.now() < exportDeadline && !fs.existsSync(exportedHtmlPath)) await wait(100);
+  const exportedHtml = fs.existsSync(exportedHtmlPath) ? fs.readFileSync(exportedHtmlPath, 'utf8') : '';
+  if (!exportedHtml.includes('<!doctype html>') || !exportedHtml.includes('Smoke fixture') || exportedHtml.includes('<script')) {
+    throw new Error(`HTML export smoke failed: ${JSON.stringify({ exportedHtmlPath, exportedHtml })}`);
   }
 
   await clickMode(window, 'Source');
@@ -400,7 +444,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
