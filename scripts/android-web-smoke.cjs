@@ -110,7 +110,22 @@ async function main() {
       "document.querySelector('footer span')?.textContent === '已保存'",
     ));
 
-    process.stdout.write(`${JSON.stringify({ csp, snapshotSaved: true, snapshotViewStateSaved: true, lifecycleSnapshotFlushed: true, previewRendered: true, openedUri: openedPayload.uri, savePreservedSource: true })}\n`);
+    const saveCallCount = calls.filter((call) => call.method === 'saveDocument').length;
+    await window.webContents.executeJavaScript(`(() => {
+      const textarea = document.querySelector('textarea');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(textarea, String.fromCharCode(0xd800));
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      [...document.querySelectorAll('button')].find((button) => button.textContent === '保存')?.click();
+    })()`);
+    await waitFor('Android lossy Unicode rejection', () => window.webContents.executeJavaScript(
+      "document.querySelector('[role=\"alert\"]')?.textContent.includes('无法无损保存')",
+    ));
+    if (calls.filter((call) => call.method === 'saveDocument').length !== saveCallCount) {
+      throw new Error('Android web layer forwarded lossy Unicode to the native save bridge.');
+    }
+
+    process.stdout.write(`${JSON.stringify({ csp, snapshotSaved: true, snapshotViewStateSaved: true, lifecycleSnapshotFlushed: true, previewRendered: true, openedUri: openedPayload.uri, savePreservedSource: true, lossyUnicodeRejected: true })}\n`);
   } finally {
     if (window && !window.isDestroyed()) window.destroy();
     ipcMain.removeAllListeners('android-native-call');

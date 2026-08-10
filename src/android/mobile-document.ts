@@ -23,6 +23,15 @@ export function mobileLineEndingOf(sourceText: string): SourceDocument['lineEndi
   return hasCrlf && hasLf ? 'mixed' : hasCrlf ? 'crlf' : 'lf';
 }
 
+export function isLosslessUtf8Text(sourceText: string): boolean {
+  const bytes = new TextEncoder().encode(sourceText);
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) === sourceText;
+  } catch {
+    return false;
+  }
+}
+
 export function parseMobileRecovery(value: string): MobileRecoverySnapshot | undefined {
   if (!value) return undefined;
   try {

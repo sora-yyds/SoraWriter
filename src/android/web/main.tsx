@@ -10,6 +10,7 @@ import {
 } from '../../core/index.js';
 import {
   createMobileRecoveredDocument,
+  isLosslessUtf8Text,
   isMobileDocumentUnsaved,
   mobileLineEndingOf,
   parseMobileRecovery,
@@ -214,6 +215,10 @@ function AndroidValidationApp() {
 
   const saveDocument = () => {
     const current = session.snapshot.document;
+    if (!isLosslessUtf8Text(current.sourceText)) {
+      setOperationError('文档包含无法无损保存的 Unicode 字符；原文未写入。');
+      return;
+    }
     setBusy(true);
     setOperationError(undefined);
     requireNativeBridge().saveDocument(

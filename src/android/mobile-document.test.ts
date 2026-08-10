@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNewDocument, DocumentSession } from '../core/document.js';
 import {
   createMobileRecoveredDocument,
+  isLosslessUtf8Text,
   isMobileDocumentUnsaved,
   mobileLineEndingOf,
   parseMobileRecovery,
@@ -27,6 +28,11 @@ describe('Android mobile document model', () => {
     expect(mobileLineEndingOf('one\ntwo\n')).toBe('lf');
     expect(mobileLineEndingOf('one\r\ntwo\r\n')).toBe('crlf');
     expect(mobileLineEndingOf('one\r\ntwo\n')).toBe('mixed');
+  });
+
+  it('rejects Unicode that cannot round-trip through UTF-8', () => {
+    expect(isLosslessUtf8Text('中文 😀')).toBe(true);
+    expect(isLosslessUtf8Text('\uD800')).toBe(false);
   });
 
   it('accepts only schema-versioned recovery payloads', () => {

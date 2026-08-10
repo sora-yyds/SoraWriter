@@ -27,9 +27,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CharsetEncoder;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -181,7 +183,13 @@ public final class MainActivity extends Activity {
             sendError("save", new IOException("仅允许写入系统授权的 content URI。"));
             return;
         }
-        byte[] sourceBytes = save.sourceText.getBytes(StandardCharsets.UTF_8);
+        byte[] sourceBytes;
+        try {
+            sourceBytes = encodeUtf8Strict(save.sourceText);
+        } catch (CharacterCodingException error) {
+            sendError("save", new IOException("文档包含无法无损保存的 Unicode 字符；原文未写入。", error));
+            return;
+        }
         if (sourceBytes.length > MAX_DOCUMENT_BYTES) {
             sendError("save", new IOException("文档超过 Android 技术验证的 4 MB 上限。"));
             return;
@@ -254,6 +262,16 @@ public final class MainActivity extends Activity {
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT);
         return decoder.decode(ByteBuffer.wrap(bytes, offset, bytes.length - offset)).toString();
+    }
+
+    private static byte[] encodeUtf8Strict(String value) throws CharacterCodingException {
+        CharsetEncoder encoder = StandardCharsets.UTF_8.newEncoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT);
+        ByteBuffer encoded = encoder.encode(CharBuffer.wrap(value));
+        byte[] bytes = new byte[encoded.remaining()];
+        encoded.get(bytes);
+        return bytes;
     }
 
     private File snapshotFile() {
