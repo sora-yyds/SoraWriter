@@ -10,6 +10,7 @@
     "prepackage": "npm run check:licenses",
     "make": "electron-forge make",
     "smoke:electron": "electron scripts/electron-smoke.cjs",
+    "smoke:recovery": "node scripts/recovery-crash-smoke.cjs",
     "smoke:packaged": "node scripts/packaged-smoke.cjs",
     "smoke:installer": "node scripts/installer-smoke.cjs",
     "smoke:android-web": "electron scripts/android-web-smoke.cjs",

@@ -36,7 +36,7 @@
 
 - [x] 保存中切换文档不会污染另一文档状态。
 - [x] 写入失败不会破坏原文件。
-- [~] 快照写入、发现、预览、恢复和丢弃已有自动化证据；真实崩溃/强制退出恢复仍需人工确认。
+- [~] 快照写入、发现、预览、恢复和丢弃已有自动化证据；`npm run smoke:recovery` 通过 Electron 非正常退出后的精确文本恢复验证，真实 OS 级强杀仍需人工确认。
 - [x] 恢复、外部重载和另存为会建立清晰的撤销历史边界。
 - [x] 路径、mtime/inode 和内容哈希不会把同名文件混为一谈。
 
@@ -58,6 +58,7 @@
 
 - `npm run typecheck`、`npm run lint`、`npm test`（53 项）和 `npm run check:licenses` 通过。
 - `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏和快捷键、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程、真实主进程图片复制到 `assets/`、HTML 导出安全结果，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
+- `npm run smoke:recovery` 通过两阶段 Electron 进程测试：第一阶段在编辑后等待原子快照并以非正常退出结束，第二阶段精确比对磁盘快照、恢复预览和恢复后的源码（包含换行与顺序）。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。
 - `npm run smoke:installer` 在无既有 SoraWriter 安装的 Windows 用户环境中安装并卸载 Squirrel 包，同时检查 `.md/.markdown` 文件关联注册。
