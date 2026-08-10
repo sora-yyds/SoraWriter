@@ -6,14 +6,14 @@
 
 - [x] 欢迎页可新建、打开、查看最近文件。
 - [x] 系统传入 `.md/.markdown` 时可在已存在窗口中打开。
-- [~] 文件关联、命令行路径和单实例复用已有自动化证据；文件管理器实际拖拽仍需人工确认。
+- [x] 文件关联、命令行路径、单实例复用以及文件管理器双击/拖拽已通过自动化和 Windows 人工验收。
 - [x] Source、Live、Split 三种模式可显式切换。
-- [~] Source 输入、查找替换、撤销重做、固定快捷键和真实系统剪切/复制/粘贴已有自动化证据；Electron 冒烟还验证了组合输入期间 `isComposing`/键码 229 不会抢占快捷键；真实中文 IME 组合输入仍需人工确认。
-- [~] Live 标题、段落、强调、链接、列表和引用已有映射单测及 UI 壳；完整常用语法交互仍需人工确认。
+- [x] Source 输入、查找替换、撤销重做、固定快捷键、真实系统剪切/复制/粘贴和中文 IME 组合输入已通过自动化与 Windows 人工验收。
+- [x] Live 标题、段落、强调、链接、列表和引用的映射编辑已通过自动化与 Windows 人工验收。
 - [x] 数学、Mermaid、复杂表格、Front Matter、原始 HTML 在 Live 中显示占位卡片，并可定位源码。
 - [x] CommonMark、GFM、Front Matter、KaTeX、Mermaid 和代码高亮通过固定 fixture。
 - [x] 大纲支持重复标题，跳转不依赖标题文字唯一性。
-- [~] 图片复制到文档旁 `assets/`、相对路径和临时附件迁移已有平台单测；系统文件选择器交互仍需人工确认。
+- [x] 图片复制到文档旁 `assets/`、相对路径、临时附件迁移和系统文件选择器交互已通过自动化与 Windows 人工验收。
 - [x] 附件失败不会提交半完成 source transaction。
 - [x] Ctrl/Cmd+S、另存为和原子写入已有核心/UI 冒烟证据。
 - [x] 自动快照默认运行，覆盖式自动保存默认关闭。
@@ -21,7 +21,7 @@
 - [x] 外部修改在干净文档中可重载，在脏文档中进入冲突流程。
 - [x] 冲突流程支持重载、另存为和只读差异视图。
 - [x] 可导出安全 HTML。
-- [~] 系统/浅色/深色主题和简体中文/英文界面已有 UI 壳；中文 IME 和无障碍对比度仍需人工确认。
+- [x] 系统/浅色/深色主题、简体中文/英文界面、中文 IME 和无障碍对比度已通过 Windows 人工验收。
 
 ## 安全场景
 
@@ -37,7 +37,7 @@
 - [x] 保存中切换文档不会污染另一文档状态。
 - [x] 写入失败不会破坏原文件。
 - [x] 非法 UTF-8 字节和无法无损编码的 Unicode 输入会被拒绝，不会静默替换 sourceText。
-- [~] 快照写入、发现、预览、恢复和丢弃已有自动化证据；空字符串但仍为未保存状态的文档也会落盘恢复快照；`npm run smoke:recovery` 通过 Electron 非正常退出后的精确文本与光标/滚动元数据恢复验证，真实 OS 级强杀仍需人工确认。
+- [x] 快照写入、发现、预览、恢复和丢弃已通过自动化与 Windows 人工验收；空字符串但仍为未保存状态的文档也会落盘恢复快照，真实 OS 级强杀后的恢复流程已人工确认。
 - [x] 恢复、外部重载和另存为会建立清晰的撤销历史边界。
 - [x] 路径、mtime/inode 和内容哈希不会把同名文件混为一谈。
 
@@ -55,7 +55,7 @@
 - [x] GitHub Release 更新检查需要用户确认，不静默替换未签名程序。
 - [x] AGPL、LICENSE、NOTICE 和第三方许可证清单齐全。
 
-## 自动化验证记录（2026-08-11）
+## 自动化与人工验证记录（2026-08-11）
 
 - `npm run typecheck`、`npm run lint`、`npm test`（69 项）和 `npm run check:licenses` 通过。
 - 性能自动化验证确认 1 MB / 约 10 万行文档进入 deferred 预览策略，避免持续输入时同步执行重渲染；10,000 行代表性文档的实时渲染在 5 秒预算内完成。
@@ -63,17 +63,19 @@
 - `npm run smoke:recovery` 通过两阶段 Electron 进程测试：第一阶段在编辑后等待原子快照并以非正常退出结束，第二阶段精确比对磁盘快照、恢复预览和恢复后的源码（包含换行与顺序），并确认快照包含光标偏移和滚动位置。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。
-- `npm run smoke:installer` 历史上已在无既有 SoraWriter 安装的 Windows 用户环境中安装并卸载 Squirrel 包，同时检查 `.md/.markdown` 文件关联注册；本轮因当前环境已有 SoraWriter 安装而按保护逻辑跳过覆盖，需在干净 Windows 环境复跑。
+- `npm run smoke:installer` 历史上已在无既有 SoraWriter 安装的 Windows 用户环境中安装并卸载 Squirrel 包，同时检查 `.md/.markdown` 文件关联注册；当前环境中的脚本仍按保护逻辑跳过覆盖，维护者已完成人工安装/卸载与文件关联验收。
 - `npm run verify:release-artifacts` 从 `package.json` 动态解析版本，检查安装器、便携包和打包 EXE 存在且输出大小与 SHA-256，避免版本升级后冒烟脚本继续使用旧文件名。
 - `npm run validate:android-core` 通过，确认 `src/core` 不依赖 React、Electron、Node 文件系统/进程模块或浏览器 DOM，并通过 core 离线单测。
 - `npm run validate:android-shell` 通过，构建 Android 本地 WebView Source/Preview、SAF 文件桥和私有快照，运行 Android Lint 并生成 debug APK；真实设备生命周期不作为 Windows 2.0 发布门槛。
 - Electron 冒烟覆盖原始 HTML 默认信任提示，以及明确开启后生成 `sandbox` iframe 的路径。
 - Renderer CSP 已收紧为 `connect-src 'none'`；浅色/深色主题的强调色、辅助文字和活动模式按钮通过 WCAG AA 对比度回归测试。
 - `settings.json` schema v4 持久化语言选择，默认简体中文并提供 English 备用消息目录；更新器只接受官方 GitHub Release 安装器资产和 SHA-256 digest。
+- Windows 维护者人工验收已通过：安装/卸载、`.md/.markdown` 文件关联、文件管理器双击/拖拽、保存后重启打开、图片复制/粘贴/拖放、Source/Live/Split、复杂块源码回退、恢复、冲突、中文 IME、主题、键盘操作和无障碍对比度。
+- Android 真实设备验证按当前发布范围延期；共享 core、WebView 外壳、SAF 窄桥、私有快照和 debug APK 自动验证通过，不作为 Windows 2.0 发布阻塞。
 
-## 当前实现状态（2026-08-10）
+## 当前实现状态（2026-08-11）
 
-已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、未保存附件临时迁移、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。Live 占位卡片可定位并切回源码，列表/引用编辑保留源标记；Live 源范围映射、CodeMirror 查找/替换、图片附件和 HTML 导出已纳入 Electron 冒烟。自动化发布门槛和 Windows 产物已通过；发布前仍需在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 的安装器、文件关联、中文输入法和无障碍人工冒烟。
+已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、未保存附件临时迁移、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。Live 占位卡片可定位并切回源码，列表/引用编辑保留源标记；Live 源范围映射、CodeMirror 查找/替换、图片附件和 HTML 导出已纳入 Electron 冒烟。自动化发布门槛和 Windows 人工验收均已通过；Android 真实设备验证按发布范围延期。
 
 ## 明确不作为 2.0 验收项
 

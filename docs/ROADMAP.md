@@ -76,7 +76,7 @@
 
 ## Current execution note
 
-M5 收尾实现已覆盖许可证治理、1 MB/10 万行性能策略、可取消/延迟预览、Live 常用 inline mark、列表/引用源标记保留、复杂块源码回退、未保存附件临时迁移、关闭保存握手和 Windows CI。M6 已完成自动检查、真实 Electron UI 冒烟（包含 CodeMirror 查找/替换、固定快捷键和更新检查 UI）、官方安装器 SHA-256 校验逻辑、Squirrel/ZIP 产物生成，以及用户指南、固定快捷键和已知限制文档；共享 core、原生 WebView Android 外壳、Storage Access Framework 文件桥、私有快照和 debug APK 自动验证也已通过。下一步聚焦干净 Windows 桌面人工验收和真实 Android 设备生命周期验证。
+M5 收尾实现已覆盖许可证治理、1 MB/10 万行性能策略、可取消/延迟预览、Live 常用 inline mark、列表/引用源标记保留、复杂块源码回退、未保存附件临时迁移、关闭保存握手和 Windows CI。M6 已完成自动检查、真实 Electron UI 冒烟（包含 CodeMirror 查找/替换、固定快捷键和更新检查 UI）、官方安装器 SHA-256 校验逻辑、Squirrel/ZIP 产物生成，以及用户指南、固定快捷键和已知限制文档；共享 core、原生 WebView Android 外壳、Storage Access Framework 文件桥、私有快照和 debug APK 自动验证也已通过。Windows 维护者人工验收已通过，正式 2.0.0 产物已生成；Android 真实设备生命周期验证按发布范围延期。
 
 ## 延后路线
 

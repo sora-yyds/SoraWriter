@@ -2,7 +2,7 @@
 
 更新时间：2026-08-11
 
-阶段：M6 发布候选收尾，Source/Live/Split 与可靠性能力已建立，Windows 产物已生成
+阶段：M6 发布候选完成，Source/Live/Split、可靠性能力和 Windows 2.0 发布产物已确认
 
 ## 已完成
 
@@ -45,8 +45,7 @@
 
 ## 当前未完成
 
-- Windows Release Candidate 的中文输入法、实际文件管理器双击/拖拽和无障碍人工冒烟（安装器安装/卸载与文件关联已有 `npm run smoke:installer` 自动覆盖）
-- Android 真实设备生命周期和 APK 外壳交互验证（最小 WebView 外壳、SAF 文件桥、私有快照和 debug APK 构建已通过自动化）
+- Android 真实设备生命周期和 APK 外壳交互验证（按当前发布范围延期；最小 WebView 外壳、SAF 文件桥、私有快照和 debug APK 构建已通过自动化）
 - 后续迭代：完整 Live schema、移动端体验、AI Provider 和工作区能力
 
 ## 最近解除的阻塞
@@ -67,7 +66,7 @@
 - M5 收尾补强：未保存文档插入图片时写入应用私有临时附件目录，首次保存前以校验后原子迁移到文档旁 `assets/`；恢复草稿沿用临时文档身份，避免附件引用失效。
 - M5 收尾补强：Live 占位卡片显示类型、状态与摘要，提供“编辑源码”入口并按稳定源范围切回 Source；列表/引用编辑保留原始 Markdown 标记。
 - 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。
-- 发布候选验证：2026-08-11 已重新通过类型检查、Lint、69 项 Vitest、许可证检查、`npm run validate:android-shell`、`npm run smoke:electron`、`npm run smoke:recovery`、`npm run package`、`npm run smoke:packaged`、`npm run verify:release-artifacts` 和 `npm run make`；安装器冒烟的历史证据已保留，但本轮因当前用户已有 SoraWriter 安装而未覆盖执行，需在干净 Windows 环境复跑。产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`，大小与最新 SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
+- 发布候选验证：2026-08-11 已重新通过类型检查、Lint、69 项 Vitest、许可证检查、`npm run validate:android-shell`、`npm run smoke:electron`、`npm run smoke:recovery`、`npm run package`、`npm run smoke:packaged`、`npm run verify:release-artifacts` 和 `npm run make`；Windows 维护者人工验收已确认安装/卸载、文件关联、文件管理器交互、图片流程、三模式、恢复/冲突、中文 IME、主题和无障碍。正式 2.0.0 产物已重新生成并校验，大小与 SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。Android 真实设备验证延期，不阻塞 Windows 2.0。
 - 性能验证：1 MB / 10 万行基线会自动进入 deferred 预览策略，避免输入时阻塞；10,000 行代表性文档的实时 Markdown 渲染仍在 5 秒烟测预算内。
 - UI 冒烟：`scripts/electron-smoke.cjs` 在真实 Electron 窗口中验证品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏/快捷键、真实系统剪切/复制/粘贴、组合输入期间快捷键保护、原生菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、1 MB/10 万行文档延迟预览保护、主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝并保留当前文档、外部冲突差异流程，以及临时 fixture 的源码编辑和 Ctrl+S 写回；`scripts/packaged-smoke.cjs` 直接验证打包 EXE 的命令行打开、最近文件持久化和单实例复用；`scripts/installer-smoke.cjs` 负责 Squirrel 安装/卸载与文件关联自动检查。
 - 可靠性冒烟：`scripts/recovery-crash-smoke.cjs` 以独立 Electron 子进程写入编辑后的原子恢复快照，再以非正常退出结束；第二个进程精确校验快照 JSON、光标偏移、滚动位置、恢复预览和恢复后的源码，确认文本顺序与换行保持不变。
@@ -87,20 +86,22 @@
 - 可靠性追加：关闭请求通过最新 controller ref 读取当前语言和状态，Electron 冒烟覆盖 English 下的保存/放弃提示；大型文档在延迟预览期间清除旧文档 HTML，避免显示与当前 sourceText 不一致的陈旧预览。
 - Live 追加：原始 HTML 行/块在内联模式中显示“原始 HTML”占位卡片，保留源范围并提供编辑源码入口；HTML 自动链接不会被误判为原始 HTML。
 - 可靠性追加：恢复快照不再把空 `sourceText` 误判为无需恢复；已保存文档被清空后，只要仍是未保存状态就会写入包含空字符串、文档身份和版本指纹的快照。
-- 发布工程追加：安装器冒烟和产物校验统一从 `package.json` 读取产品名/版本，不再硬编码 `2.0.0-dev.0`；`npm run verify:release-artifacts` 输出可直接用于 Release 说明的产物大小与 SHA-256，且已在重新生成的 Windows 产物上通过。
+- 发布工程追加：安装器冒烟和产物校验统一从 `package.json` 读取产品名/版本，不再硬编码开发版本；`npm run verify:release-artifacts` 输出可直接用于 Release 说明的正式 2.0.0 产物大小与 SHA-256，并已通过重新生成的 Windows 产物校验。
 - 无损编辑追加：SourceEditor 将 CodeMirror 的规范化偏移映射回原始 Markdown 偏移，并在编辑、滚动和源码定位时保持该映射；编辑后恢复原有 CRLF/混合换行序列。core 单测和 Electron 冒烟覆盖 BOM、CRLF 与编辑后保存。
 - 大纲稳定性追加：标题 ID 不再绑定标题文本的结束偏移；仅修改标题文本长度时保留起始范围/层级/AST 顺序身份，同时继续更新独立源范围。
 - 冲突检测追加：文件监视通过 core 的统一指纹比较同时检查内容哈希、mtime 和 inode；任何可用信号变化都会进入重载或脏文档冲突流程。
 
 ## 下一步
 
-进入发布候选：请在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 中的 SmartScreen、安装器安装/卸载与文件关联、文件管理器双击/拖拽、中文输入法和无障碍人工项目；安装器冒烟历史上已通过，但本轮检测到已有安装而未覆盖执行。Android 外壳自动构建已通过，下一个人工门槛是按 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md) 在真实设备执行文件访问和生命周期验证。
+Windows 2.0 发布候选的自动化与维护者人工验收已完成。Android 真实设备验证按当前发布范围延期，后续再继续移动端技术验证。
 
-## 2026-08-10 用户回归修复
+## 2026-08-11 用户回归与人工验收
 
 - 最近文件打开会在新进程中重新校验并授权持久化路径，避免 Renderer 因授权集合为空而无法读取已保存文档。
 - 图片拖放、文件型剪贴板粘贴和 Windows 原生剪贴板位图粘贴统一复制到文档旁的 `assets/`；未保存文档继续写入私有临时目录，复制过程使用图片白名单、10 MB 上限、临时文件和原子移动。
 - Windows 绝对图片路径在 Markdown 管线中编码为受控内部协议，预览时由主进程授权读取，Markdown 源文档保持不变；不再把盘符路径交给安全清洗器后直接丢失 `src`。
 - Live 解析仅在文首且有闭合标记时识别 Front Matter；正文水平线、未闭合标记和连续表格不会吞掉后续段落，复杂块仍按规划显示占位并可回到 Source。
 - 大文档延迟预览在等待手动刷新期间隐藏旧文档 HTML，避免显示与当前 sourceText 不一致的陈旧预览。
-- 本轮安装器冒烟按保护逻辑检测到当前用户已有 `SoraWriter` 安装而未覆盖；打包版冒烟和产物哈希校验已通过，安装器需在无现有安装的干净 Windows 环境复跑。
+- 本轮安装器脚本按保护逻辑检测到当前用户已有 `SoraWriter` 安装而未覆盖；维护者已完成人工安装/卸载与文件关联验收，打包版冒烟和产物哈希校验已通过。
+- 维护者已确认 Windows 安装/卸载、文件关联、文件管理器双击/拖拽、保存后重启打开、图片复制/粘贴/拖放、Source/Live/Split、复杂块源码回退、恢复、冲突、中文 IME、主题、键盘操作和无障碍对比度均无问题。
+- Android 真实设备验证暂不执行，保留自动化 core/WebView/SAF 证据并延期。
