@@ -48,6 +48,14 @@ const bridge: SoraBridge = {
     ipcRenderer.on('app:command', handler);
     return () => ipcRenderer.removeListener('app:command', handler);
   },
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  onWindowStateChange: (listener: Parameters<SoraBridge['onWindowStateChange']>[0]) => {
+    const handler = (_event: Electron.IpcRendererEvent, maximized: boolean) => listener(maximized);
+    ipcRenderer.on('window:maximized-changed', handler);
+    return () => ipcRenderer.removeListener('window:maximized-changed', handler);
+  },
   onCloseRequest: (listener: Parameters<SoraBridge['onCloseRequest']>[0]) => {
     const handler = () => listener();
     ipcRenderer.on('app:close-request', handler);

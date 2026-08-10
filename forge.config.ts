@@ -8,12 +8,14 @@ import { VitePlugin } from '@electron-forge/plugin-vite';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    icon: 'assets/favicon.ico',
   },
   rebuildConfig: {},
   makers: [
     new MakerSquirrel({
       authors: 'SoraWriter contributors',
       description: 'An open-source, local-first Markdown editor.',
+      setupIcon: 'assets/favicon.ico',
     }),
     new MakerZIP({}, ['win32']),
     new MakerDeb({}),

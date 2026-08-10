@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SoraWriter — 无标题文档</title>
+  <style>
+    /* ─── tokens ──────────────────────────────────────────────────────── */
+    :root {
+      --app-bg:      #f2f3f5;
+      --surface:     #ffffff;
+      --titlebar:    #f8f8fa;
+      --menubar:     #fafafb;
+      --editor-bg:   #ffffff;
+      --editor-fg:   #1a1c20;
+      --fg:          #1a1c20;
+      --muted:       #5d6670;
+      --border:      rgb(80 90 100 / 14%);
+      --accent:      #3657d6;
+      --accent-soft: rgb(54 87 214 / 8%);
+      --danger:      #b42318;
+      --danger-bg:   #fef3f2;
+      --recover-bg:  #fff8e1;
+      --recover-fg:  #795900;
+      --recover-bd:  rgb(121 89 0 / 22%);
+      --font-editor: "Cascadia Code", "SF Mono", "Consolas", "Fira Code", monospace;
+      --font-ui:     -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-preview: Georgia, "Times New Roman", "PingFang SC", "Microsoft YaHei", serif;
+      --radius: 6px;
+    }
+    [data-theme="dark"] {
+      --app-bg:      #15181c;
+      --surface:     #1e2228;
+      --titlebar:    #17191d;
+      --menubar:     #1a1c21;
+      --editor-bg:   #181c21;
+      --editor-fg:   #e1e4e8;
+      --fg:          #e1e4e8;
+      --muted:       #8b949e;
+      --border:      rgb(220 230 240 / 12%);
+      --accent:      #6f86ff;
+      --accent-soft: rgb(111 134 255 / 10%);
+      --danger:      #ffb4ab;
+      --danger-bg:   #3d1814;
+      --recover-bg:  #2e2814;
+      --recover-fg:  #e5c84a;
+      --recover-bd:  rgb(229 200 74 / 22%);
+    }
+
+    /* ─── reset ───────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      background: var(--app-bg);
+      color: var(--fg);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button {
+      font: inherit; cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: transparent;
+      color: inherit;
+      padding: 6px 10px;
+      font-size: 12px;
+      transition: background 0.12s ease-out, border-color 0.12s ease-out;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    select { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+
+    /* ─── custom select ────────────────────────────────────────────── */
+    .sel {
+      position: relative; display: inline-flex; align-items: center;
+      font-size: 12px; color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 4px 26px 4px 8px;
+      cursor: pointer; user-select: none; white-space: nowrap;
+      transition: border-color 0.12s ease-out, box-shadow 0.12s ease-out;
+    }
+    .sel::after {
+      content: ''; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 0; height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid var(--muted);
+      transition: border-top-color 0.12s;
+    }
+    .sel:hover { border-color: var(--accent); }
+    .sel:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .sel.open { border-color: var(--accent); }
+    .sel.drop-down.open { border-radius: var(--radius) var(--radius) 0 0; }
+    .sel.drop-up.open   { border-radius: 0 0 var(--radius) var(--radius); }
+    .sel-drop {
+      position: absolute; left: -1px; right: -1px; z-index: 150;
+      background: var(--surface); border: 1px solid var(--accent);
+      overflow: hidden; display: none;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+    }
+    .drop-down .sel-drop { top: 100%; border-top: none; border-radius: 0 0 var(--radius) var(--radius); }
+    .drop-up .sel-drop   { bottom: 100%; border-bottom: none; border-radius: var(--radius) var(--radius) 0 0; }
+    .sel.open .sel-drop { display: block; }
+    .sel-opt {
+      display: block; width: 100%; padding: 6px 10px;
+      text-align: left; border: none; border-radius: 0;
+      background: transparent; color: var(--fg); font-size: 12px;
+      cursor: pointer; transition: background 0.08s;
+    }
+    .sel-opt:hover { background: var(--accent-soft); }
+    .sel-opt.selected { color: var(--accent); font-weight: 500; }
+
+    /* settings-specific sizing */
+    .sel-settings {
+      min-width: 130px; padding: 6px 28px 6px 10px; font-size: 12px;
+      background: var(--editor-bg);
+    }
+    .sel-settings .sel-opt { padding: 7px 10px; }
+    hr { border: 0; border-top: 1px solid var(--border); }
+
+    /* ─── app shell ───────────────────────────────────────────────────── */
+    .app-shell {
+      display: grid;
+      height: 100vh;
+      grid-template-rows: auto auto auto auto 1fr auto;
+      border-radius: 0;
+      overflow: hidden;
+    }
+
+    /* ─── title bar (custom, draggable) ────────────────────────────────── */
+    .titlebar {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 32px; padding: 0 0 0 12px;
+      background: var(--titlebar);
+      -webkit-app-region: drag;
+      -webkit-user-select: none; user-select: none;
+    }
+    .titlebar-brand {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 500; color: var(--fg);
+    }
+    .titlebar-brand svg { width: 14px; height: 14px; color: var(--accent); flex-shrink: 0; }
+    .titlebar-controls {
+      display: flex; height: 100%;
+      -webkit-app-region: no-drag;
+    }
+    .titlebar-btn {
+      width: 46px; height: 100%;
+      display: grid; place-items: center;
+      border: none; border-radius: 0; background: transparent;
+      color: var(--muted); font-size: 12px;
+      transition: background 0.1s ease-out, color 0.1s ease-out;
+    }
+    .titlebar-btn:hover { background: var(--accent-soft); color: var(--fg); }
+    .titlebar-btn.close:hover { background: #e81123; color: #fff; border-color: transparent; }
+    .titlebar-btn svg { width: 12px; height: 12px; }
+    [data-theme="dark"] .titlebar-btn.close:hover { background: #c42b1c; }
+
+    /* ─── custom menu bar ──────────────────────────────────────────────── */
+    .menubar {
+      display: flex; align-items: center; gap: 0;
+      height: 28px; padding: 0 8px;
+      background: var(--menubar);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+    .menu-item {
+      position: relative;
+      padding: 3px 10px; border-radius: var(--radius);
+      font-size: 12px; color: var(--fg);
+      cursor: pointer; border: none; background: transparent;
+      transition: background 0.1s ease-out;
+    }
+    .menu-item:hover, .menu-item.open { background: var(--accent-soft); }
+
+    /* dropdown panel */
+    .menu-dropdown {
+      position: absolute; top: 100%; left: 0; z-index: 100;
+      min-width: 220px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+      padding: 4px;
+      display: none;
+    }
+    .menu-item.open .menu-dropdown { display: block; }
+    .menu-dropdown-item {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 6px 10px;
+      border: none; border-radius: 4px;
+      background: transparent; color: var(--fg);
+      font-size: 12px; text-align: left; cursor: pointer;
+      gap: 24px;
+    }
+    .menu-dropdown-item:hover { background: var(--accent-soft); }
+    .menu-dropdown-item .shortcut {
+      color: var(--muted); font-size: 11px;
+      font-family: var(--font-editor); flex-shrink: 0;
+    }
+    .menu-dropdown-item:disabled { opacity: 0.35; cursor: default; background: transparent; }
+    .menu-dropdown hr { margin: 4px 8px; }
+
+    /* ─── toolbar bar ──────────────────────────────────────────────────── */
+    .toolbar-bar {
+      display: flex; align-items: center; gap: 10px;
+      height: 38px; padding: 0 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .toolbar-group { display: flex; align-items: center; gap: 3px; }
+    .toolbar-bar button { padding: 4px 10px; border-color: transparent; font-size: 12px; }
+    .toolbar-divider { width: 1px; height: 18px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+    .toolbar-spacer { flex: 1; }
+    .mode-switch { display: flex; gap: 2px; flex-shrink: 0; }
+    .mode-btn {
+      padding: 3px 12px; border-radius: 16px; font-size: 11px; font-weight: 500;
+      border: 1px solid var(--border); background: transparent; color: var(--muted);
+      transition: background 0.15s ease-out, color 0.15s ease-out, border-color 0.15s ease-out;
+    }
+    .mode-btn.active {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+
+    /* ─── banners ─────────────────────────────────────────────────────── */
+    .recovery-banner {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 12px;
+      background: var(--recover-bg); color: var(--recover-fg);
+      border-bottom: 1px solid var(--recover-bd);
+      font-size: 12px;
+    }
+    .recovery-banner span { flex: 1; }
+    .recovery-banner button {
+      border-color: var(--recover-bd); color: inherit;
+      font-size: 11px; padding: 3px 8px;
+    }
+
+    /* ─── workspace ───────────────────────────────────────────────────── */
+    .workspace { display: grid; min-height: 0; overflow: hidden; }
+    .workspace.source { grid-template-columns: 200px 1fr; }
+    .workspace.live   { grid-template-columns: 200px 1fr; }
+    .workspace.split  { grid-template-columns: 200px 1fr 1fr; }
+
+    .outline-pane {
+      min-width: 0; overflow-y: auto;
+      padding: 14px 12px;
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .outline-heading {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    }
+    .outline-list { list-style: none; }
+    .outline-list li { margin-bottom: 2px; }
+    .outline-list button {
+      width: 100%; text-align: left; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+      border-color: transparent; padding: 5px 8px; font-size: 12px;
+      color: var(--muted);
+    }
+    .outline-list button:hover { color: var(--fg); border-color: var(--border); }
+
+    .editor-pane { min-width: 0; min-height: 0; background: var(--editor-bg); display: flex; flex-direction: column; overflow: hidden; }
+    .editor-pane.split-view { border-right: 1px solid var(--border); }
+    .source-editor {
+      flex: 1; overflow: auto;
+      padding: 24px 28px 60vh;
+      font-family: var(--font-editor);
+      font-size: 14px; line-height: 1.7;
+      color: var(--editor-fg);
+      background: var(--editor-bg);
+      outline: none;
+      white-space: pre-wrap; word-break: break-word;
+      tab-size: 2;
+    }
+
+    .preview-pane { min-width: 0; min-height: 0; overflow-y: auto; background: var(--surface); }
+    .preview-content {
+      width: min(700px, 100%); margin: 0 auto;
+      padding: 28px 36px 60vh;
+      font-family: var(--font-preview); font-size: 16px; line-height: 1.8;
+      color: var(--fg);
+    }
+    .preview-content h1 { font-size: 2em; margin: 0 0 12px; line-height: 1.3; font-weight: 700; }
+    .preview-content h2 { font-size: 1.5em; margin: 28px 0 10px; line-height: 1.3; font-weight: 600; }
+    .preview-content h3 { font-size: 1.2em; margin: 22px 0 8px; line-height: 1.3; font-weight: 600; }
+    .preview-content p { margin: 0 0 12px; }
+    .preview-content ul, .preview-content ol { margin: 8px 0; padding-left: 24px; }
+    .preview-content li { margin-bottom: 4px; }
+    .preview-content blockquote {
+      margin: 12px 0; padding: 4px 16px;
+      border-left: 3px solid var(--accent); color: var(--muted);
+      background: var(--accent-soft); border-radius: 0 var(--radius) var(--radius) 0;
+    }
+    .preview-content pre {
+      overflow: auto; padding: 14px 16px;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--editor-bg);
+      font-family: var(--font-editor); font-size: 13px; line-height: 1.55;
+    }
+    .preview-content code { font-family: var(--font-editor); font-size: 0.9em; }
+    .preview-content a { color: var(--accent); text-decoration: none; }
+    .preview-content a:hover { text-decoration: underline; }
+    .preview-content hr { margin: 20px 0; }
+    .preview-content strong { font-weight: 600; }
+
+    .inline-editor {
+      width: min(700px, 100%); margin: 0 auto;
+      padding: 28px 36px 60vh;
+      font-family: var(--font-preview); font-size: 16px; line-height: 1.8;
+      color: var(--fg); outline: none; min-height: 100%;
+    }
+    .inline-editor h1 { font-size: 2em; font-weight: 700; margin: 0 0 12px; line-height: 1.3; }
+    .inline-editor h2 { font-size: 1.5em; font-weight: 600; margin: 28px 0 10px; line-height: 1.3; }
+    .inline-editor p { margin: 0 0 12px; }
+    .inline-placeholder {
+      margin: 16px 0; padding: 14px 16px;
+      border: 1px dashed var(--accent); border-radius: var(--radius);
+      background: var(--accent-soft);
+      font-family: var(--font-editor); font-size: 13px; color: var(--muted);
+    }
+    .inline-placeholder button { margin-top: 8px; border-color: var(--accent); color: var(--accent); }
+
+    /* ─── statusbar ───────────────────────────────────────────────────── */
+    .statusbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 3px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-size: 11px;
+      flex-wrap: wrap;
+    }
+    .statusbar > div { display: flex; align-items: center; gap: 14px; }
+    .status-item { display: flex; align-items: center; gap: 4px; }
+
+    /* ─── reduced motion ───────────────────────────────────────────── */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+    /* ─── smooth theme transition ──────────────────────────────────── */
+    html, html *, :root, [data-theme] {
+      transition: background-color 0.28s ease-out, color 0.28s ease-out, border-color 0.28s ease-out;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html, html *, :root, [data-theme] { transition-duration: 0.01ms !important; }
+    }
+    /* ─── settings panel ────────────────────────────────────────────── */
+    .settings-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgb(0 0 0 / 30%);
+      display: none; align-items: center; justify-content: center;
+    }
+    .settings-overlay.open { display: flex; }
+    .settings-panel {
+      width: 520px; max-height: 80vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 16px 48px rgb(0 0 0 / 18%);
+      overflow-y: auto;
+      animation: settingsIn 0.2s ease-out;
+    }
+    @keyframes settingsIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .settings-panel { animation: none; }
+    }
+    .settings-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .settings-header h2 { font-size: 16px; font-weight: 600; }
+    .settings-header button {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 18px; padding: 4px 8px; border-radius: var(--radius);
+      cursor: pointer; transition: background 0.1s;
+    }
+    .settings-header button:hover { background: var(--accent-soft); color: var(--fg); }
+    .settings-body { padding: 20px 24px; }
+    .settings-section { margin-bottom: 24px; }
+    .settings-section:last-child { margin-bottom: 0; }
+    .settings-section h3 {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .settings-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 0; gap: 16px;
+    }
+    .settings-row + .settings-row { border-top: 1px solid var(--border); }
+    .settings-row label { font-size: 13px; color: var(--fg); flex-shrink: 0; }
+    .settings-row .hint {
+      font-size: 11px; color: var(--muted); margin-top: 2px;
+    }
+    .settings-row .sel, .settings-row input[type="number"] {
+      font: inherit; color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background-color: var(--editor-bg);
+      background-image: none;
+      padding: 6px 28px 6px 10px; font-size: 12px;
+      min-width: 130px; text-align: right; cursor: pointer;
+      transition: border-color 0.12s ease-out, box-shadow 0.12s ease-out;
+    }
+    .settings-row .sel:hover, .settings-row input[type="number"]:hover { border-color: var(--accent); }
+    .settings-row .sel:focus-visible, .settings-row input[type="number"]:focus-visible {
+      outline: none; border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .settings-row .sel { text-align: left; }
+    .settings-row input[type="number"] {
+      background-image: none; padding: 6px 10px;
+      -moz-appearance: textfield;
+    }
+    .settings-row input[type="number"]::-webkit-inner-spin-button,
+    .settings-row input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none; margin: 0;
+    }
+    .settings-toggle {
+      position: relative; width: 36px; height: 20px;
+      border-radius: 10px; background: var(--border);
+      cursor: pointer; transition: background 0.15s ease-out;
+      border: none; flex-shrink: 0;
+    }
+    .settings-toggle.on { background: var(--accent); }
+    .settings-toggle::after {
+      content: ''; position: absolute;
+      top: 2px; left: 2px;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: #fff;
+      transition: transform 0.15s ease-out;
+    }
+    .settings-toggle.on::after { transform: translateX(16px); }
+    .settings-footer {
+      display: flex; align-items: center; justify-content: flex-end;
+      gap: 8px; padding: 16px 24px;
+      border-top: 1px solid var(--border);
+    }
+    .settings-footer button {
+      padding: 7px 16px; border-radius: var(--radius);
+      font-size: 12px; font-weight: 500;
+    }
+    .settings-footer .btn-save {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+    .settings-footer .btn-save:hover { filter: brightness(1.1); }
+    .settings-footer .btn-cancel { background: transparent; color: var(--fg); border-color: var(--border); }
+
+    /* ─── toolbar settings button ───────────────────────────────────── */
+    .toolbar-bar button.btn-settings {
+      border-color: transparent; color: var(--muted);
+      padding: 4px 8px; font-size: 14px;
+    }
+    .toolbar-bar button.btn-settings:hover { color: var(--fg); background: var(--accent-soft); border-color: transparent; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ═══ Custom Title Bar ═══ -->
+    <div class="titlebar">
+      <div class="titlebar-brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <span>SoraWriter</span>
+      </div>
+      <div class="titlebar-controls">
+        <button class="titlebar-btn" onclick="this.closest('.app-shell').style.transform='scale(0.98)'" title="最小化">
+          <svg viewBox="0 0 12 12"><rect x="1" y="5.5" width="10" height="1" fill="currentColor"/></svg>
+        </button>
+        <button class="titlebar-btn" title="最大化">
+          <svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+        </button>
+        <button class="titlebar-btn close" title="关闭">
+          <svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.2"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ Custom Menu Bar ═══ -->
+    <div class="menubar" id="menubar">
+      <div class="menu-item" data-menu="file">
+        文件
+        <div class="menu-dropdown">
+          <button class="menu-dropdown-item">新建<span class="shortcut">Ctrl+N</span></button>
+          <button class="menu-dropdown-item">打开<span class="shortcut">Ctrl+O</span></button>
+          <button class="menu-dropdown-item">保存<span class="shortcut">Ctrl+S</span></button>
+          <button class="menu-dropdown-item">另存为<span class="shortcut">Ctrl+Shift+S</span></button>
+          <hr>
+          <button class="menu-dropdown-item">导出 HTML</button>
+          <hr>
+          <button class="menu-dropdown-item">退出</button>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="edit">
+        编辑
+        <div class="menu-dropdown">
+          <button class="menu-dropdown-item">撤销<span class="shortcut">Ctrl+Z</span></button>
+          <button class="menu-dropdown-item">重做<span class="shortcut">Ctrl+Y</span></button>
+          <hr>
+          <button class="menu-dropdown-item">剪切<span class="shortcut">Ctrl+X</span></button>
+          <button class="menu-dropdown-item">复制<span class="shortcut">Ctrl+C</span></button>
+          <button class="menu-dropdown-item">粘贴<span class="shortcut">Ctrl+V</span></button>
+          <button class="menu-dropdown-item">全选<span class="shortcut">Ctrl+A</span></button>
+          <hr>
+          <button class="menu-dropdown-item">插入图片</button>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="help">
+        帮助
+        <div class="menu-dropdown">
+          <button class="menu-dropdown-item">检查更新</button>
+          <button class="menu-dropdown-item">导出诊断</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ Toolbar Bar ═══ -->
+    <div class="toolbar-bar">
+      <div class="toolbar-group">
+        <button title="新建 Ctrl+N">新建</button>
+        <button title="打开 Ctrl+O">打开</button>
+        <button title="保存 Ctrl+S">保存</button>
+        <button title="另存为 Ctrl+Shift+S">另存为</button>
+      </div>
+      <div class="toolbar-group">
+        <button title="插入图片">图片</button>
+        <button title="导出 HTML">导出</button>
+      </div>
+      <span class="toolbar-divider"></span>
+      <div class="toolbar-group">
+        <button title="撤销 Ctrl+Z">撤销</button>
+        <button title="重做 Ctrl+Y">重做</button>
+      </div>
+      <span class="toolbar-divider"></span>
+      <div class="toolbar-group">
+        <button title="查找替换 Ctrl+F">查找</button>
+      </div>
+      <span class="toolbar-divider"></span>
+      <button class="btn-settings" title="设置" onclick="openSettings()">&#9881;</button>
+      <span class="toolbar-spacer"></span>
+      <div class="mode-switch" id="modeSwitch">
+        <button class="mode-btn active" data-mode="source">源码</button>
+        <button class="mode-btn" data-mode="live">实时</button>
+        <button class="mode-btn" data-mode="split">分栏</button>
+      </div>
+    </div>
+
+    <!-- ═══ Settings Overlay ═══ -->
+    <div class="settings-overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+      <div class="settings-panel" role="dialog" aria-label="设置">
+        <div class="settings-header">
+          <h2>设置</h2>
+          <button onclick="closeSettings()" aria-label="关闭">&times;</button>
+        </div>
+        <div class="settings-body">
+          <div class="settings-section">
+            <h3>外观</h3>
+            <div class="settings-row">
+              <div><label>主题</label><div class="hint">浅色、深色或跟随系统</div></div>
+              <div class="sel sel-settings drop-down" data-target="sTheme" tabindex="0" role="combobox" aria-label="主题">
+                <span class="sel-label">跟随系统</span>
+                <div class="sel-drop">
+                  <button class="sel-opt selected" data-value="system">跟随系统</button>
+                  <button class="sel-opt" data-value="light">浅色</button>
+                  <button class="sel-opt" data-value="dark">深色</button>
+                </div>
+                <select id="sTheme" hidden><option value="system" selected>跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div><label>语言</label><div class="hint">界面显示语言</div></div>
+              <div class="sel sel-settings drop-down" data-target="sLocale" tabindex="0" role="combobox" aria-label="语言">
+                <span class="sel-label">简体中文</span>
+                <div class="sel-drop">
+                  <button class="sel-opt selected" data-value="zh-CN">简体中文</button>
+                  <button class="sel-opt" data-value="en-US">English</button>
+                </div>
+                <select id="sLocale" hidden><option value="zh-CN" selected>简体中文</option><option value="en-US">English</option></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>编辑器</h3>
+            <div class="settings-row">
+              <div><label>默认模式</label><div class="hint">新建文档时的编辑模式</div></div>
+              <div class="sel sel-settings drop-down" data-target="sDefaultMode" tabindex="0" role="combobox" aria-label="默认模式">
+                <span class="sel-label">分栏</span>
+                <div class="sel-drop">
+                  <button class="sel-opt" data-value="source">源码</button>
+                  <button class="sel-opt selected" data-value="split">分栏</button>
+                  <button class="sel-opt" data-value="live">实时</button>
+                </div>
+                <select id="sDefaultMode" hidden><option value="source">源码</option><option value="split" selected>分栏</option><option value="live">实时</option></select>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div><label>自动保存</label><div class="hint">编辑后自动写入文件</div></div>
+              <button class="settings-toggle" id="sAutoSave" onclick="toggleSwitch(this)" aria-label="切换自动保存"></button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>快照与恢复</h3>
+            <div class="settings-row">
+              <div><label>保存间隔</label><div class="hint">编辑暂停后多久写入快照</div></div>
+              <div class="sel sel-settings drop-down" data-target="sSnapshotDebounce" tabindex="0" role="combobox" aria-label="保存间隔">
+                <span class="sel-label">1.5 秒</span>
+                <div class="sel-drop">
+                  <button class="sel-opt" data-value="500">0.5 秒</button>
+                  <button class="sel-opt" data-value="1000">1 秒</button>
+                  <button class="sel-opt selected" data-value="1500">1.5 秒</button>
+                  <button class="sel-opt" data-value="3000">3 秒</button>
+                  <button class="sel-opt" data-value="5000">5 秒</button>
+                  <button class="sel-opt" data-value="10000">10 秒</button>
+                </div>
+                <select id="sSnapshotDebounce" hidden><option value="500">0.5 秒</option><option value="1000">1 秒</option><option value="1500" selected>1.5 秒</option><option value="3000">3 秒</option><option value="5000">5 秒</option><option value="10000">10 秒</option></select>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div><label>每文档快照数</label><div class="hint">单个文档保留的快照上限</div></div>
+              <input type="number" id="sSnapshotMax" min="1" max="50" value="10">
+            </div>
+            <div class="settings-row">
+              <div><label>保留天数</label><div class="hint">超过此天数的快照自动清理</div></div>
+              <div class="sel sel-settings drop-down" data-target="sSnapshotRetention" tabindex="0" role="combobox" aria-label="保留天数">
+                <span class="sel-label">7 天</span>
+                <div class="sel-drop">
+                  <button class="sel-opt" data-value="1">1 天</button>
+                  <button class="sel-opt" data-value="3">3 天</button>
+                  <button class="sel-opt selected" data-value="7">7 天</button>
+                  <button class="sel-opt" data-value="14">14 天</button>
+                  <button class="sel-opt" data-value="30">30 天</button>
+                  <button class="sel-opt" data-value="90">90 天</button>
+                </div>
+                <select id="sSnapshotRetention" hidden><option value="1">1 天</option><option value="3">3 天</option><option value="7" selected>7 天</option><option value="14">14 天</option><option value="30">30 天</option><option value="90">90 天</option></select>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <button class="btn-cancel" onclick="closeSettings()">取消</button>
+          <button class="btn-save" onclick="saveSettings()">保存设置</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recovery banner -->
+    <div class="recovery-banner" id="recoveryBanner">
+      <span>发现未保存的恢复快照 — 2026年8月10日 10:32</span>
+      <button onclick="this.parentElement.style.display='none'">预览</button>
+      <button onclick="this.parentElement.style.display='none'">恢复</button>
+      <button onclick="this.parentElement.style.display='none'">丢弃</button>
+    </div>
+
+    <!-- Workspace -->
+    <main class="workspace split" id="workspace">
+      <aside class="outline-pane">
+        <div class="outline-heading">目录</div>
+        <ul class="outline-list" id="outlineList">
+          <li><button>快速上手</button></li>
+          <li style="padding-left: 12px;"><button>基本语法</button></li>
+          <li style="padding-left: 24px;"><button>强调与链接</button></li>
+          <li style="padding-left: 12px;"><button>代码与引用</button></li>
+          <li style="padding-left: 24px;"><button>代码块</button></li>
+          <li><button>扩展能力</button></li>
+          <li style="padding-left: 12px;"><button>数学公式</button></li>
+          <li style="padding-left: 12px;"><button>表格</button></li>
+          <li><button>安全与隐私</button></li>
+        </ul>
+      </aside>
+
+      <section class="editor-pane split-view" id="editorPane">
+        <div class="source-editor" id="sourceEditor" contenteditable="false"># 快速上手 · Markdown 写作指南
+
+SoraWriter 是一款**免费、开源、离线优先**的 Markdown 编辑器。这份指南将带你快速了解核心功能。
+
+---
+
+## 基本语法
+
+Markdown 的设计哲学是**易读易写**——即使不渲染，纯文本也能直接阅读。
+
+### 强调与链接
+
+使用 **粗体** 和 *斜体* 来突出重点，或 ~~删除线~~ 标记修改。链接写作 `[SoraWriter](https://github.com/sora-yyds/SoraWriter)`，图片使用 `![alt](path)`。
+
+> Markdown 的真正力量在于：它让你专注于内容，而不是排版。
+> —— 某位不知名的写作者
+
+---
+
+## 代码与引用
+
+行内代码用反引号包裹，比如 `console.log("hello")`。
+
+### 代码块
+
+```javascript
+// 支持 60+ 语言的语法高亮
+function greet(name) {
+  return `你好，${name}！`;
+}
+```
+
+---
+
+## 扩展能力
+
+### 数学公式
+
+SoraWriter 使用 KaTeX 渲染数学公式：
+
+$$
+E = mc^2
+$$
+
+### 表格
+
+GFM 表格支持对齐控制：
+
+| 功能 | 状态 | 说明 |
+| :--- | :--: | :--- |
+| 实时预览 | ✓ | Split 模式下双栏同步 |
+| 自动快照 | ✓ | 可配置频率与保留策略 |
+| HTML 导出 | ✓ | 一键生成标准 HTML |
+
+---
+
+## 安全与隐私
+
+- 所有文档保存在本地，**无需联网**
+- 自动快照守护每次编辑
+- 崩溃后可从恢复面板找回
+- 外链仅允许 `http` / `https` / `mailto` 协议
+</div>
+      </section>
+
+      <section class="preview-pane" id="previewPane">
+        <div class="preview-content" id="previewContent"></div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div>
+        <span id="statusLabel">已保存</span>
+        <span class="status-item">LF · UTF-8</span>
+      </div>
+      <div>
+        <label class="status-item">主题
+          <span class="sel drop-up" data-target="themeSelect" tabindex="0" role="combobox" aria-label="主题" style="font-size:11px;padding:2px 22px 2px 6px;">
+            <span class="sel-label">浅色</span>
+            <div class="sel-drop">
+              <button class="sel-opt selected" data-value="light">浅色</button>
+              <button class="sel-opt" data-value="dark">深色</button>
+            </div>
+            <select id="themeSelect" hidden onchange="setTheme(this.value)"><option value="light" selected>浅色</option><option value="dark">深色</option></select>
+          </span>
+        </label>
+        <label class="status-item">语言
+          <span class="sel drop-up" data-target="langSelect" tabindex="0" role="combobox" aria-label="语言" style="font-size:11px;padding:2px 22px 2px 6px;">
+            <span class="sel-label">简体中文</span>
+            <div class="sel-drop">
+              <button class="sel-opt selected" data-value="zh-CN">简体中文</button>
+              <button class="sel-opt" data-value="en-US">English</button>
+            </div>
+            <select id="langSelect" hidden><option value="zh-CN" selected>简体中文</option><option value="en-US">English</option></select>
+          </span>
+        </label>
+        <label class="status-item">
+          <input type="checkbox" id="autosaveToggle" onchange="updateStatus()"> 自动保存
+        </label>
+        <span>SoraWriter 2.0.0-dev</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    /* ─── menu dropdowns ──────────────────────────────────────────────── */
+    const menuItems = document.querySelectorAll('.menu-item');
+    let openMenu = null;
+
+    menuItems.forEach(item => {
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (openMenu === item) { item.classList.remove('open'); openMenu = null; return; }
+        if (openMenu) openMenu.classList.remove('open');
+        item.classList.add('open');
+        openMenu = item;
+      });
+    });
+    document.addEventListener('click', () => {
+      if (openMenu) { openMenu.classList.remove('open'); openMenu = null; }
+    });
+
+    /* ─── mode switching ─────────────────────────────────────────────── */
+    const workspace = document.getElementById('workspace');
+    const editorPane = document.getElementById('editorPane');
+    const previewPane = document.getElementById('previewPane');
+    const sourceEditor = document.getElementById('sourceEditor');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const mode = btn.dataset.mode;
+        workspace.className = 'workspace ' + mode;
+
+        if (mode === 'source') {
+          editorPane.classList.remove('split-view');
+          previewPane.style.display = 'none';
+          editorPane.style.display = '';
+          sourceEditor.contentEditable = 'true';
+        } else if (mode === 'live') {
+          editorPane.classList.remove('split-view');
+          editorPane.style.display = 'none';
+          previewPane.style.display = '';
+          sourceEditor.contentEditable = 'false';
+          renderLive();
+        } else {
+          editorPane.classList.add('split-view');
+          editorPane.style.display = '';
+          previewPane.style.display = '';
+          sourceEditor.contentEditable = 'true';
+          renderPreview();
+        }
+      });
+    });
+
+    /* ─── custom select behavior ────────────────────────────────────── */
+    document.querySelectorAll('.sel').forEach(sel => {
+      const label = sel.querySelector('.sel-label');
+      const target = document.getElementById(sel.dataset.target);
+      const opts = sel.querySelectorAll('.sel-opt');
+
+      sel.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wasOpen = sel.classList.contains('open');
+        document.querySelectorAll('.sel.open').forEach(s => s.classList.remove('open'));
+        if (!wasOpen) { sel.classList.add('open'); sel.focus(); }
+      });
+
+      opts.forEach(opt => {
+        opt.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const val = opt.dataset.value;
+          label.textContent = opt.textContent;
+          opts.forEach(o => o.classList.remove('selected'));
+          opt.classList.add('selected');
+          if (target) {
+            target.value = val;
+            target.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          sel.classList.remove('open');
+        });
+      });
+
+      sel.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { sel.classList.remove('open'); return; }
+        if (!sel.classList.contains('open') && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault(); sel.click(); return;
+        }
+        if (!sel.classList.contains('open')) return;
+        const visible = [...opts].filter(o => o.offsetParent !== null);
+        const idx = visible.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); const next = visible[(idx + 1) % visible.length]; if (next) next.focus(); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); const prev = visible[(idx - 1 + visible.length) % visible.length]; if (prev) prev.focus(); }
+        if (e.key === 'Enter' && document.activeElement?.classList.contains('sel-opt')) {
+          e.preventDefault(); document.activeElement.click();
+        }
+      });
+    });
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.sel.open').forEach(s => s.classList.remove('open'));
+    });
+
+    function setTheme(t) { document.documentElement.setAttribute('data-theme', t); }
+    function updateStatus() {
+      document.getElementById('statusLabel').textContent =
+        document.getElementById('autosaveToggle').checked ? '自动保存中' : '已保存';
+    }
+
+    /* ─── markdown render ────────────────────────────────────────────── */
+    function renderMarkdown(text) {
+      let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) =>
+        `<pre><code class="language-${lang}">${code.trim()}</code></pre>`);
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+      html = html.replace(/^#### (.+)$/gm, '<h4>$1</h4>');
+      html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+      html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+      html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+      html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+      html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+      html = html.replace(/~~(.+?)~~/g, '<del>$1</del>');
+      html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+      html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="/api/projects/94810229-08ed-439d-b4cd-6d89fd2f0bb2/raw/%242?workspaceId=yxs7jsnkclng4gbe0bi50plx&workspaceMemberId=xxv6nn60f4jtquawsqngl422">');
+      html = html.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+      html = html.replace(/<\/blockquote>\n<blockquote>/g, '\n');
+      html = html.replace(/^---$/gm, '<hr>');
+      html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
+      html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+      html = html.replace(/^\|(.+)\|$/gm, (line) => {
+        const cells = line.split('|').filter(c => c.trim()).map(c => c.trim());
+        if (cells.every(c => /^:?-+:?$/.test(c))) return '<!-- sep -->';
+        return `<tr>${cells.map(c => /^:?-+:?$/.test(c) ? '' : `<td>${c}</td>`).join('')}</tr>`;
+      });
+      html = html.replace(/\n\n/g, '</p><p>');
+      html = '<p>' + html + '</p>';
+      html = html.replace(/<p>\s*<\/p>/g, '');
+      html = html.replace(/<p>(<(?:h[1-4]|ul|pre|blockquote|hr|table|tr)[\s>])/g, '$1');
+      html = html.replace(/(<\/(?:h[1-4]|ul|pre|blockquote|hr|table)>)\s*<\/p>/g, '$1');
+      return html;
+    }
+
+    function renderPreview() {
+      document.getElementById('previewContent').innerHTML = renderMarkdown(sourceEditor.textContent);
+    }
+
+    function renderLive() {
+      document.getElementById('previewPane').innerHTML =
+        '<div class="inline-editor"><h1>快速上手 · Markdown 写作指南</h1><p>SoraWriter 是一款<strong>免费、开源、离线优先</strong>的 Markdown 编辑器。</p><hr><h2>基本语法</h2><p>Markdown 的设计哲学是<strong>易读易写</strong>。</p><p>使用 <strong>粗体</strong> 和 <em>斜体</em> 来突出重点。</p><blockquote>Markdown 的真正力量在于：它让你专注于内容，而不是排版。</blockquote><h2>代码与引用</h2><p>行内代码用反引号包裹，比如 <code>console.log("hello")</code>。</p><div class="inline-placeholder">📐 Mermaid 流程图 — 复杂块以占位卡片显示<br><button>编辑源码</button></div><h2>安全与隐私</h2><p>所有文档保存在本地，<strong>无需联网</strong>。</p></div>';
+    }
+
+    /* ─── settings panel ─────────────────────────────────────────────── */
+    function openSettings() {
+      document.getElementById('settingsOverlay').classList.add('open');
+    }
+    function closeSettings() {
+      document.getElementById('settingsOverlay').classList.remove('open');
+    }
+    function toggleSwitch(btn) {
+      btn.classList.toggle('on');
+    }
+    function saveSettings() {
+      const theme = document.getElementById('sTheme').value;
+      const locale = document.getElementById('sLocale').value;
+      setTheme(theme);
+      document.getElementById('themeSelect').value = theme;
+      document.getElementById('langSelect').value = locale;
+      document.getElementById('statusLabel').textContent = '已保存';
+      closeSettings();
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const openSelect = document.querySelector('.sel.open');
+        if (openSelect) { openSelect.classList.remove('open'); return; }
+        closeSettings();
+      }
+    });
+
+    renderPreview();
+    sourceEditor.addEventListener('input', () => {
+      if (workspace.classList.contains('split')) renderPreview();
+    });
+  </script>
+</body>
+</html>

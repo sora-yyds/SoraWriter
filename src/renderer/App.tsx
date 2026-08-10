@@ -1,17 +1,197 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import faviconUrl from '../../assets/favicon.png';
 import { SourceEditor } from './SourceEditor.js';
 import { InlineEditor } from '../editor/InlineEditor.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { useMarkdownPreview } from './useMarkdownPreview.js';
 import { type EditorMode, useDocumentController } from './useDocumentController.js';
-import { createCommandRegistry } from '../ui/commands.js';
+import { createCommandRegistry, type CommandId } from '../ui/commands.js';
+import type { Locale, Translator } from './i18n.js';
 
 const displayName = (filePath: string | undefined, fallback: string): string =>
   filePath?.split(/[\\/]/).at(-1) ?? fallback;
 
+type MenuId = 'file' | 'edit' | 'help';
+
+interface SettingsDraft {
+  theme: 'system' | 'light' | 'dark';
+  locale: Locale;
+  defaultMode: EditorMode;
+  autoSaveEnabled: boolean;
+  snapshotDebounceMs: number;
+  snapshotMaxPerDocument: number;
+  snapshotRetentionDays: number;
+}
+
+interface WindowTitleBarProps {
+  documentName: string;
+  statusLabel: string;
+  isMaximized: boolean;
+  t: Translator;
+  onMinimize(): void;
+  onToggleMaximize(): void;
+  onClose(): void;
+}
+
+function WindowTitleBar({
+  documentName,
+  statusLabel,
+  isMaximized,
+  t,
+  onMinimize,
+  onToggleMaximize,
+  onClose,
+}: WindowTitleBarProps) {
+  return (
+    <div className="titlebar" onDoubleClick={onToggleMaximize}>
+      <div className="titlebar-brand">
+        <img src={faviconUrl} alt="" aria-hidden="true" />
+        <div className="brand">
+          <strong>SoraWriter</strong>
+          <span className="titlebar-document" title={documentName}>{documentName}</span>
+        </div>
+        <span className="titlebar-status">{statusLabel}</span>
+      </div>
+      <div className="titlebar-controls" onDoubleClick={(event) => event.stopPropagation()}>
+        <button type="button" className="titlebar-btn" onClick={onMinimize} aria-label={t('titlebar.minimize')} title={t('titlebar.minimize')}>
+          <span aria-hidden="true" className="window-glyph window-glyph-minimize" />
+        </button>
+        <button type="button" className="titlebar-btn" onClick={onToggleMaximize} aria-label={isMaximized ? t('titlebar.restore') : t('titlebar.maximize')} title={isMaximized ? t('titlebar.restore') : t('titlebar.maximize')}>
+          <span aria-hidden="true" className={`window-glyph ${isMaximized ? 'window-glyph-restore' : 'window-glyph-maximize'}`} />
+        </button>
+        <button type="button" className="titlebar-btn titlebar-btn-close" onClick={onClose} aria-label={t('titlebar.close')} title={t('titlebar.close')}>
+          <span aria-hidden="true" className="window-glyph window-glyph-close" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface MenuBarProps {
+  t: Translator;
+  onCommand(command: CommandId | 'close-window'): void;
+  onEditAction(action: 'cut' | 'copy' | 'paste' | 'selectAll'): void;
+}
+
+function MenuBar({ t, onCommand, onEditAction }: MenuBarProps) {
+  const [openMenu, setOpenMenu] = useState<MenuId>();
+
+  useEffect(() => {
+    const closeMenu = () => setOpenMenu(undefined);
+    window.addEventListener('click', closeMenu);
+    return () => window.removeEventListener('click', closeMenu);
+  }, []);
+
+  const toggleMenu = (event: ReactMouseEvent, menu: MenuId) => {
+    event.stopPropagation();
+    setOpenMenu((current) => current === menu ? undefined : menu);
+  };
+
+  const run = (event: ReactMouseEvent, callback: () => void) => {
+    event.stopPropagation();
+    callback();
+    setOpenMenu(undefined);
+  };
+
+  return (
+    <nav className="menubar" aria-label="Application menu" onClick={(event) => event.stopPropagation()}>
+      <div className={`menu-item ${openMenu === 'file' ? 'menu-item-open' : ''}`}>
+        <button type="button" className="menu-trigger" onClick={(event) => toggleMenu(event, 'file')}>{t('menu.file')}</button>
+        {openMenu === 'file' ? (
+          <div className="menu-dropdown" role="menu">
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('new-document'))}>{t('toolbar.new')}<span className="shortcut">Ctrl+N</span></button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('open-document'))}>{t('toolbar.open')}<span className="shortcut">Ctrl+O</span></button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('save-document'))}>{t('toolbar.save')}<span className="shortcut">Ctrl+S</span></button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('save-as-document'))}>{t('toolbar.saveAs')}<span className="shortcut">Ctrl+Shift+S</span></button>
+            <hr />
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('export-html'))}>{t('toolbar.exportHtml')}</button>
+            <hr />
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('close-window'))}>{t('menu.quit')}</button>
+          </div>
+        ) : null}
+      </div>
+      <div className={`menu-item ${openMenu === 'edit' ? 'menu-item-open' : ''}`}>
+        <button type="button" className="menu-trigger" onClick={(event) => toggleMenu(event, 'edit')}>{t('menu.edit')}</button>
+        {openMenu === 'edit' ? (
+          <div className="menu-dropdown" role="menu">
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('undo'))}>{t('toolbar.undo')}<span className="shortcut">Ctrl+Z</span></button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('redo'))}>{t('toolbar.redo')}<span className="shortcut">Ctrl+Y</span></button>
+            <hr />
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onEditAction('cut'))}>{t('menu.cut')}<span className="shortcut">Ctrl+X</span></button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onEditAction('copy'))}>{t('menu.copy')}<span className="shortcut">Ctrl+C</span></button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onEditAction('paste'))}>{t('menu.paste')}<span className="shortcut">Ctrl+V</span></button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onEditAction('selectAll'))}>{t('menu.selectAll')}<span className="shortcut">Ctrl+A</span></button>
+            <hr />
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('insert-image'))}>{t('toolbar.insertImage')}</button>
+          </div>
+        ) : null}
+      </div>
+      <div className={`menu-item ${openMenu === 'help' ? 'menu-item-open' : ''}`}>
+        <button type="button" className="menu-trigger" onClick={(event) => toggleMenu(event, 'help')}>{t('menu.help')}</button>
+        {openMenu === 'help' ? (
+          <div className="menu-dropdown" role="menu">
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('check-updates'))}>{t('toolbar.checkUpdates')}</button>
+            <button type="button" className="menu-dropdown-item" onClick={(event) => run(event, () => onCommand('export-diagnostics'))}>{t('toolbar.exportDiagnostics')}</button>
+          </div>
+        ) : null}
+      </div>
+    </nav>
+  );
+}
+
+interface SettingsDialogProps {
+  open: boolean;
+  draft: SettingsDraft;
+  t: Translator;
+  modeLabels: Record<EditorMode, string>;
+  onChange(patch: Partial<SettingsDraft>): void;
+  onCancel(): void;
+  onSave(): void;
+}
+
+function SettingsDialog({ open, draft, t, modeLabels, onChange, onCancel, onSave }: SettingsDialogProps) {
+  if (!open) return null;
+  return (
+    <div className="settings-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+      <section className="settings-panel" role="dialog" aria-modal="true" aria-label={t('settings.title')}>
+        <header className="settings-header">
+          <div>
+            <p className="eyebrow">SoraWriter</p>
+            <h2>{t('settings.title')}</h2>
+          </div>
+          <button type="button" className="settings-close" onClick={onCancel} aria-label={t('settings.close')}>×</button>
+        </header>
+        <div className="settings-body">
+          <section className="settings-section">
+            <h3>{t('settings.appearance')}</h3>
+            <div className="settings-row"><div><label htmlFor="settings-theme">{t('theme.label')}</label><p className="hint">{t('settings.themeHint')}</p></div><select id="settings-theme" value={draft.theme} onChange={(event) => onChange({ theme: event.target.value as SettingsDraft['theme'] })}><option value="system">{t('theme.system')}</option><option value="light">{t('theme.light')}</option><option value="dark">{t('theme.dark')}</option></select></div>
+            <div className="settings-row"><div><label htmlFor="settings-locale">{t('locale.label')}</label><p className="hint">{t('settings.localeHint')}</p></div><select id="settings-locale" value={draft.locale} onChange={(event) => onChange({ locale: event.target.value as Locale })}><option value="zh-CN">{t('locale.zh')}</option><option value="en-US">{t('locale.en')}</option></select></div>
+          </section>
+          <section className="settings-section">
+            <h3>{t('settings.editor')}</h3>
+            <div className="settings-row"><div><label htmlFor="settings-mode">{t('settings.defaultMode')}</label><p className="hint">{t('settings.defaultModeHint')}</p></div><select id="settings-mode" value={draft.defaultMode} onChange={(event) => onChange({ defaultMode: event.target.value as EditorMode })}><option value="source">{modeLabels.source}</option><option value="split">{modeLabels.split}</option><option value="live">{modeLabels.live}</option></select></div>
+            <div className="settings-row"><div><label htmlFor="settings-autosave">{t('settings.autoSave')}</label><p className="hint">{t('settings.autoSaveHint')}</p></div><button type="button" id="settings-autosave" className={`settings-toggle ${draft.autoSaveEnabled ? 'on' : ''}`} role="switch" aria-checked={draft.autoSaveEnabled} onClick={() => onChange({ autoSaveEnabled: !draft.autoSaveEnabled })}><span className="sr-only">{t('settings.autoSave')}</span></button></div>
+          </section>
+          <section className="settings-section">
+            <h3>{t('settings.recovery')}</h3>
+            <div className="settings-row"><div><label htmlFor="settings-debounce">{t('settings.snapshotDebounce')}</label><p className="hint">{t('settings.snapshotDebounceHint')}</p></div><select id="settings-debounce" value={draft.snapshotDebounceMs} onChange={(event) => onChange({ snapshotDebounceMs: Number(event.target.value) })}><option value={1000}>{t('snapshot.oneSecond')}</option><option value={1500}>{t('snapshot.oneAndHalfSeconds')}</option><option value={3000}>{t('snapshot.threeSeconds')}</option></select></div>
+            <div className="settings-row"><div><label htmlFor="settings-max">{t('settings.snapshotMax')}</label><p className="hint">{t('settings.snapshotMaxHint')}</p></div><input id="settings-max" type="number" min={1} max={50} value={draft.snapshotMaxPerDocument} onChange={(event) => onChange({ snapshotMaxPerDocument: Math.max(1, Math.min(50, Number(event.target.value) || 1)) })} /></div>
+            <div className="settings-row"><div><label htmlFor="settings-retention">{t('settings.snapshotRetention')}</label><p className="hint">{t('settings.snapshotRetentionHint')}</p></div><select id="settings-retention" value={draft.snapshotRetentionDays} onChange={(event) => onChange({ snapshotRetentionDays: Number(event.target.value) })}><option value={1}>{t('snapshot.oneDay')}</option><option value={7}>{t('snapshot.sevenDays')}</option><option value={30}>{t('snapshot.thirtyDays')}</option></select></div>
+          </section>
+        </div>
+        <footer className="settings-footer"><button type="button" className="btn-cancel" onClick={onCancel}>{t('settings.cancel')}</button><button type="button" className="btn-save" onClick={onSave}>{t('settings.save')}</button></footer>
+      </section>
+    </div>
+  );
+}
+
 export function App() {
   const [appInfo, setAppInfo] = useState<{ name: string; version: string }>();
   const [recoveryPreviewId, setRecoveryPreviewId] = useState<string>();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsDraft, setSettingsDraft] = useState<SettingsDraft>();
+  const [isMaximized, setIsMaximized] = useState(false);
   const controller = useDocumentController();
   const controllerRef = useRef(controller);
   controllerRef.current = controller;
@@ -46,6 +226,54 @@ export function App() {
     'recovery-available': t('status.recoveryAvailable'),
     'read-only': t('status.readOnly'),
   } as const;
+
+  const openSettings = () => {
+    setSettingsDraft({
+      theme: controller.theme,
+      locale: controller.locale,
+      defaultMode: controller.mode,
+      autoSaveEnabled: controller.autoSaveEnabled,
+      snapshotDebounceMs: controller.snapshotDebounceMs,
+      snapshotMaxPerDocument: controller.snapshotMaxPerDocument,
+      snapshotRetentionDays: controller.snapshotRetentionDays,
+    });
+    setSettingsOpen(true);
+  };
+
+  const saveSettings = async () => {
+    const draft = settingsDraft;
+    if (!draft) return;
+    await controller.setTheme(draft.theme);
+    await controller.setLocale(draft.locale);
+    controller.setMode(draft.defaultMode);
+    await controller.setAutoSaveEnabled(draft.autoSaveEnabled);
+    await controller.updateSnapshotPolicy({
+      snapshotDebounceMs: draft.snapshotDebounceMs,
+      snapshotMaxPerDocument: draft.snapshotMaxPerDocument,
+      snapshotRetentionDays: draft.snapshotRetentionDays,
+    });
+    setSettingsOpen(false);
+  };
+
+  const focusSearch = () => {
+    if (controller.mode !== 'source') controller.setMode('source');
+    window.setTimeout(() => {
+      const source = globalThis.document.querySelector('.cm-content');
+      if (!(source instanceof HTMLElement)) return;
+      source.focus();
+      source.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'f',
+        code: 'KeyF',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }));
+    }, 0);
+  };
+
+  const executeEditAction = (action: 'cut' | 'copy' | 'paste' | 'selectAll') => {
+    globalThis.document.execCommand(action);
+  };
   const {
     result: previewResult,
     pending: previewPending,
@@ -80,6 +308,8 @@ export function App() {
   useEffect(() => {
     void window.sora.getAppInfo().then(setAppInfo);
   }, []);
+
+  useEffect(() => window.sora.onWindowStateChange(setIsMaximized), []);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -146,37 +376,79 @@ export function App() {
         void controller.insertImageFile(file);
       }}
     >
-      <header className="topbar">
-        <div className="brand">
-          <strong>SoraWriter</strong>
-          <span>{displayName(document.identity.filePath, t('document.untitled'))}</span>
-        </div>
+      <WindowTitleBar
+        documentName={displayName(document.identity.filePath, t('document.untitled'))}
+        statusLabel={statusLabels[document.status]}
+        isMaximized={isMaximized}
+        t={t}
+        onMinimize={() => void window.sora.minimizeWindow()}
+        onToggleMaximize={() => void window.sora.toggleMaximizeWindow().then(setIsMaximized)}
+        onClose={() => void window.sora.closeWindow()}
+      />
+
+      <MenuBar
+        t={t}
+        onCommand={(command) => {
+          if (command === 'close-window') void window.sora.closeWindow();
+          else void commands.execute(command);
+        }}
+        onEditAction={executeEditAction}
+      />
+
+      <header className="toolbar-bar topbar">
         <nav className="toolbar" aria-label={t('toolbar.aria')}>
-          <button type="button" onClick={() => void commands.execute('new-document')}>{t('toolbar.new')}</button>
-          <button type="button" onClick={() => void commands.execute('open-document')}>{t('toolbar.open')}</button>
-          <button type="button" onClick={() => void commands.execute('save-document')}>{t('toolbar.save')}</button>
-          <button type="button" onClick={() => void commands.execute('save-as-document')}>{t('toolbar.saveAs')}</button>
-          <button type="button" onClick={() => void commands.execute('insert-image')}>{t('toolbar.insertImage')}</button>
-          <button type="button" onClick={() => void commands.execute('export-html')}>{t('toolbar.exportHtml')}</button>
-          <button type="button" onClick={() => void commands.execute('export-diagnostics')}>{t('toolbar.exportDiagnostics')}</button>
-          <button type="button" onClick={() => void commands.execute('check-updates')}>{t('toolbar.checkUpdates')}</button>
+          <div className="toolbar-group">
+            <button type="button" className="toolbar-button" onClick={() => void commands.execute('new-document')} title={`${t('toolbar.new')} · Ctrl+N`}>{t('toolbar.new')}</button>
+            <button type="button" className="toolbar-button" onClick={() => void commands.execute('open-document')} title={`${t('toolbar.open')} · Ctrl+O`}>{t('toolbar.open')}</button>
+            <button type="button" className="toolbar-button toolbar-button-primary" onClick={() => void commands.execute('save-document')} title={`${t('toolbar.save')} · Ctrl+S`}>{t('toolbar.save')}</button>
+            <button type="button" className="toolbar-button" onClick={() => void commands.execute('save-as-document')} title={`${t('toolbar.saveAs')} · Ctrl+Shift+S`}>{t('toolbar.saveAs')}</button>
+          </div>
           <span className="toolbar-divider" />
-          <button type="button" disabled={undoDepth === 0} onClick={() => void commands.execute('undo')}>{t('toolbar.undo')}</button>
-          <button type="button" disabled={redoDepth === 0} onClick={() => void commands.execute('redo')}>{t('toolbar.redo')}</button>
+          <div className="toolbar-group">
+            <button type="button" className="toolbar-button" onClick={() => void commands.execute('insert-image')} title={t('toolbar.insertImage')}>{t('toolbar.insertImageShort')}</button>
+            <button type="button" className="toolbar-button" onClick={() => void commands.execute('export-html')} title={t('toolbar.exportHtml')}>{t('toolbar.exportHtmlShort')}</button>
+          </div>
+          <span className="toolbar-divider" />
+          <div className="toolbar-group">
+            <button type="button" className="toolbar-button icon-button" disabled={undoDepth === 0} onClick={() => void commands.execute('undo')} title={t('toolbar.undo')} aria-label={t('toolbar.undo')}>↶</button>
+            <button type="button" className="toolbar-button icon-button" disabled={redoDepth === 0} onClick={() => void commands.execute('redo')} title={t('toolbar.redo')} aria-label={t('toolbar.redo')}>↷</button>
+            <button type="button" className="toolbar-button" onClick={focusSearch} title={`${t('toolbar.find')} · Ctrl+F`}>{t('toolbar.find')}</button>
+          </div>
+          <span className="toolbar-divider" />
+          <button type="button" className="toolbar-button icon-button settings-button" onClick={openSettings} title={t('toolbar.settings')} aria-label={t('toolbar.settings')}>⚙</button>
+          <span className="toolbar-spacer" />
+          <div className="mode-switch" role="group" aria-label={t('mode.aria')}>
+            {(Object.keys(modeLabels) as EditorMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={`mode-button mode-btn ${controller.mode === mode ? 'mode-button-active active' : ''}`}
+                onClick={() => controller.setMode(mode)}
+              >
+                {modeLabels[mode]}
+              </button>
+            ))}
+          </div>
         </nav>
-        <div className="mode-switch" role="group" aria-label={t('mode.aria')}>
-          {(Object.keys(modeLabels) as EditorMode[]).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={`mode-button ${controller.mode === mode ? 'mode-button-active' : ''}`}
-              onClick={() => controller.setMode(mode)}
-            >
-              {modeLabels[mode]}
-            </button>
-          ))}
-        </div>
       </header>
+
+      <SettingsDialog
+        open={settingsOpen && !!settingsDraft}
+        draft={settingsDraft ?? {
+          theme: controller.theme,
+          locale: controller.locale,
+          defaultMode: controller.mode,
+          autoSaveEnabled: controller.autoSaveEnabled,
+          snapshotDebounceMs: controller.snapshotDebounceMs,
+          snapshotMaxPerDocument: controller.snapshotMaxPerDocument,
+          snapshotRetentionDays: controller.snapshotRetentionDays,
+        }}
+        t={t}
+        modeLabels={modeLabels}
+        onChange={(patch) => setSettingsDraft((current) => current ? { ...current, ...patch } : current)}
+        onCancel={() => setSettingsOpen(false)}
+        onSave={() => void saveSettings()}
+      />
 
       {controller.operationError ? (
         <div className="error-banner" role="alert">
@@ -367,61 +639,45 @@ export function App() {
       </main>
 
       <footer className="statusbar">
-        <span>{statusLabels[document.status]}</span>
-        <span>{document.lineEnding.toUpperCase()} · UTF-8{document.hasUtf8Bom ? ' BOM' : ''}</span>
-        <label className="theme-control">
-          {t('theme.label')}
-          <select value={controller.theme} onChange={(event) => void controller.setTheme(event.target.value as 'system' | 'light' | 'dark')}>
-            <option value="system">{t('theme.system')}</option>
-            <option value="light">{t('theme.light')}</option>
-            <option value="dark">{t('theme.dark')}</option>
-          </select>
-        </label>
-        <label className="locale-control">
-          {t('locale.label')}
-          <select value={controller.locale} onChange={(event) => void controller.setLocale(event.target.value as 'zh-CN' | 'en-US')}>
-            <option value="zh-CN">{t('locale.zh')}</option>
-            <option value="en-US">{t('locale.en')}</option>
-          </select>
-        </label>
-        <label className="autosave-control">
-          <input
-            type="checkbox"
-            checked={controller.autoSaveEnabled}
-            onChange={(event) => void controller.setAutoSaveEnabled(event.target.checked)}
-          />
-          {t('autosave.label')}
-        </label>
-        <label className="snapshot-control">
-          {t('snapshot.label')}
-          <select
-            value={controller.snapshotDebounceMs}
-            onChange={(event) => void controller.updateSnapshotPolicy({ snapshotDebounceMs: Number(event.target.value) })}
-          >
-            <option value={1000}>{t('snapshot.oneSecond')}</option>
-            <option value={1500}>{t('snapshot.oneAndHalfSeconds')}</option>
-            <option value={3000}>{t('snapshot.threeSeconds')}</option>
-          </select>
-          <select
-            value={controller.snapshotMaxPerDocument}
-            onChange={(event) => void controller.updateSnapshotPolicy({ snapshotMaxPerDocument: Number(event.target.value) })}
-            aria-label={t('snapshot.countAria')}
-          >
-            <option value={5}>{t('snapshot.five')}</option>
-            <option value={10}>{t('snapshot.ten')}</option>
-            <option value={20}>{t('snapshot.twenty')}</option>
-          </select>
-          <select
-            value={controller.snapshotRetentionDays}
-            onChange={(event) => void controller.updateSnapshotPolicy({ snapshotRetentionDays: Number(event.target.value) })}
-            aria-label={t('snapshot.daysAria')}
-          >
-            <option value={1}>{t('snapshot.oneDay')}</option>
-            <option value={7}>{t('snapshot.sevenDays')}</option>
-            <option value={30}>{t('snapshot.thirtyDays')}</option>
-          </select>
-        </label>
-        <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : t('app.loading')}</span>
+        <div className="statusbar-left">
+          <span className="statusbar-status">{statusLabels[document.status]}</span>
+          <span>{document.lineEnding.toUpperCase()} · UTF-8{document.hasUtf8Bom ? ' BOM' : ''}</span>
+          <label className="autosave-control status-item">
+            <input
+              type="checkbox"
+              checked={controller.autoSaveEnabled}
+              onChange={(event) => void controller.setAutoSaveEnabled(event.target.checked)}
+            />
+            {t('autosave.label')}
+          </label>
+        </div>
+        <div className="statusbar-right">
+          <label className="theme-control status-item">
+            {t('theme.label')}
+            <select value={controller.theme} onChange={(event) => void controller.setTheme(event.target.value as 'system' | 'light' | 'dark')}>
+              <option value="system">{t('theme.system')}</option>
+              <option value="light">{t('theme.light')}</option>
+              <option value="dark">{t('theme.dark')}</option>
+            </select>
+          </label>
+          <label className="locale-control status-item">
+            {t('locale.label')}
+            <select value={controller.locale} onChange={(event) => void controller.setLocale(event.target.value as 'zh-CN' | 'en-US')}>
+              <option value="zh-CN">{t('locale.zh')}</option>
+              <option value="en-US">{t('locale.en')}</option>
+            </select>
+          </label>
+          <label className="snapshot-control status-item">
+            {t('snapshot.label')}
+            <select value={controller.snapshotDebounceMs} onChange={(event) => void controller.updateSnapshotPolicy({ snapshotDebounceMs: Number(event.target.value) })}>
+              <option value={1000}>{t('snapshot.oneSecond')}</option>
+              <option value={1500}>{t('snapshot.oneAndHalfSeconds')}</option>
+              <option value={3000}>{t('snapshot.threeSeconds')}</option>
+            </select>
+          </label>
+          <button type="button" className="status-settings-button" onClick={openSettings}>{t('toolbar.settings')}</button>
+          <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : t('app.loading')}</span>
+        </div>
       </footer>
     </div>
   );

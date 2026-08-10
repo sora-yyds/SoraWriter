@@ -63,6 +63,10 @@ export interface SoraBridge {
   onFileChanged(listener: (event: FileChangeEvent) => void): () => void;
   onOpenFileRequest(listener: (filePath: string) => void): () => void;
   onCommand(listener: (command: CommandId) => void): () => void;
+  minimizeWindow(): Promise<void>;
+  toggleMaximizeWindow(): Promise<boolean>;
+  closeWindow(): Promise<void>;
+  onWindowStateChange(listener: (maximized: boolean) => void): () => void;
   onCloseRequest(listener: () => void): () => void;
   respondToClose(allow: boolean): Promise<void>;
   chooseAndCopyAttachment(documentPath?: string, documentId?: string): Promise<AttachmentCopyResult | undefined>;

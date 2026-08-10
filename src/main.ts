@@ -182,6 +182,8 @@ const createWindow = (): BrowserWindow => {
     height: 840,
     minWidth: 900,
     minHeight: 600,
+    frame: false,
+    autoHideMenuBar: true,
     show: false,
     webPreferences: {
       contextIsolation: true,
@@ -198,6 +200,12 @@ const createWindow = (): BrowserWindow => {
     closeRequestPending = true;
     window.webContents.send('app:close-request');
   });
+
+  const notifyWindowState = () => {
+    window.webContents.send('window:maximized-changed', window.isMaximized());
+  };
+  window.on('maximize', notifyWindowState);
+  window.on('unmaximize', notifyWindowState);
 
   window.once('ready-to-show', () => window.show());
 
@@ -316,6 +324,22 @@ if (squirrelLifecycleHandled) {
       forceClose = true;
       closeRequestPending = false;
       mainWindow?.close();
+    });
+
+    ipcMain.handle('window:minimize', (event) => {
+      BrowserWindow.fromWebContents(event.sender)?.minimize();
+    });
+
+    ipcMain.handle('window:toggle-maximize', (event) => {
+      const targetWindow = BrowserWindow.fromWebContents(event.sender);
+      if (!targetWindow) return false;
+      if (targetWindow.isMaximized()) targetWindow.unmaximize();
+      else targetWindow.maximize();
+      return targetWindow.isMaximized();
+    });
+
+    ipcMain.handle('window:close', (event) => {
+      BrowserWindow.fromWebContents(event.sender)?.close();
     });
 
     ipcMain.handle('file:open-dialog', async () => {

@@ -21,6 +21,7 @@
 | ADR-015 | 旧版本保留 `legacy-v1.1.0`，2.0 另起重写 | 保留历史参考，不让旧架构约束新实现 | 已确认 |
 | ADR-016 | Electron Forge 的 main/preload 产物按 CommonJS 加载，根 `package.json` 不声明 `type: module` | Forge Vite 默认生成 CommonJS 主进程；声明 ESM 会在 Windows 启动时触发 `require is not defined` | 已确认 |
 | ADR-017 | Android 第一阶段采用原生 WebView + Storage Access Framework 技术验证外壳 | 最大化复用纯 TypeScript core，同时让系统文件授权、离线 CSP 和应用私有快照边界可被真实设备验证；不把完整 Live 模式带入 Windows 2.0 | 已确认 |
+| ADR-018 | 桌面端 UI 按 `design_handoff/sorawriter-desktop.html` 重构为自定义标题栏、菜单栏、分组工具栏、设置对话框和分组状态栏；标题栏使用 `assets/favicon.png`，Windows 产物使用 `assets/favicon.ico` | 将已验收的文档状态和命令入口映射到一致的桌面交互，同时让品牌资源在窗口和安装包中保持统一；窗口控制通过窄 IPC 暴露，不给 renderer Node 权限 | 已实现 |
 
 ## 尚未决定但不阻塞 2.0
 
