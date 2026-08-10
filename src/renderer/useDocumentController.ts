@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   createNewDocument,
   DocumentSession,
+  versionFingerprintChanged,
   type DocumentSnapshot,
   type SourceDocument,
   type VersionFingerprint,
@@ -103,7 +104,7 @@ export function useDocumentController() {
     const unsubscribe = window.sora.onFileChanged((event) => {
       if (!active || event.filePath !== filePath) return;
       void window.sora.readFile(filePath).then((result) => {
-        if (!active || result.fingerprint.contentHash === sessionRef.current.snapshot.document.version.contentHash) {
+        if (!active || !versionFingerprintChanged(result.fingerprint, sessionRef.current.snapshot.document.version)) {
           return;
         }
         const current = sessionRef.current.snapshot.document;

@@ -26,6 +26,12 @@ export interface VersionFingerprint {
   inode?: string;
 }
 
+const fingerprintKeys: Array<keyof VersionFingerprint> = ['contentHash', 'modifiedTimeMs', 'inode'];
+
+export function versionFingerprintChanged(before: VersionFingerprint, after: VersionFingerprint): boolean {
+  return fingerprintKeys.some((key) => before[key] !== after[key]);
+}
+
 export interface SourceDocument {
   identity: DocumentIdentity;
   sourceText: string;

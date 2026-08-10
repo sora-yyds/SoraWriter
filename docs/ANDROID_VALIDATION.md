@@ -13,7 +13,7 @@ Android 不作为 Windows 2.0 同期完整编辑器交付。本阶段验证可�
 - 恢复快照写入应用私有目录，保存 sourceText、文档身份、光标和源码滚动位置；输入防抖写入之外，页面隐藏/离开时会立即刷新快照，原生 Activity 的 `onPause` 也会触发该刷新；临时文件写入、`fsync` 和原子移动后提交；文档提供器写回由 Android provider 负责，不声明跨 provider 的原子语义。
 - 移动端 Web UI 复用 `DocumentSession`、Markdown 管线和安全清洗，只提供 Source + Preview；完整 Live 模式明确延后。
 
-自动化证据（2026-08-10）：`npm run validate:android-core` 通过，包含 5 个 core 实现模块的禁用平台依赖扫描和 18 项 core 离线测试；`npm run validate:android-shell` 进一步通过 Android 直接依赖许可证检查、Vite 离线资源构建、Electron WebView 资源冒烟、页面隐藏时立即快照和无法无损编码字符拒绝、Android 快照模型测试、Android Lint 和 debug APK 编译（Android SDK 35 / AGP 8.11 / Gradle 8.14.3）。仓库当前完整 `npm test` 共 61 项。
+自动化证据（2026-08-10）：`npm run validate:android-core` 通过，包含 5 个 core 实现模块的禁用平台依赖扫描和 18 项 core 离线测试；`npm run validate:android-shell` 进一步通过 Android 直接依赖许可证检查、Vite 离线资源构建、Electron WebView 资源冒烟、页面隐藏时立即快照和无法无损编码字符拒绝、Android 快照模型测试、Android Lint 和 debug APK 编译（Android SDK 35 / AGP 8.11 / Gradle 8.14.3）。仓库当前完整 `npm test` 共 63 项。
 
 验证命令：
 

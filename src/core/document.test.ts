@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { createNewDocument, DocumentSession } from './document.js';
+import { createNewDocument, DocumentSession, versionFingerprintChanged } from './document.js';
 
 describe('document core', () => {
+  it('compares all available version fingerprint signals', () => {
+    const baseline = { contentHash: 'hash-1', modifiedTimeMs: 1, inode: '10' };
+
+    expect(versionFingerprintChanged(baseline, { ...baseline })).toBe(false);
+    expect(versionFingerprintChanged(baseline, { ...baseline, contentHash: 'hash-2' })).toBe(true);
+    expect(versionFingerprintChanged(baseline, { ...baseline, modifiedTimeMs: 2 })).toBe(true);
+    expect(versionFingerprintChanged(baseline, { ...baseline, inode: '11' })).toBe(true);
+  });
+
   it('creates a new unsaved Markdown document with explicit state', () => {
     expect(createNewDocument('test-document')).toEqual({
       identity: { documentId: 'test-document' },
