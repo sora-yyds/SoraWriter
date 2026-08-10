@@ -62,7 +62,7 @@
 - M5 追加：Windows CI 已覆盖类型检查、Lint、单测、许可证检查和打包冒烟。
 - M5 追加：拖拽 Markdown 打开通过 preload 窄接口授权；外部冲突提供重新加载、另存为和只读差异视图。
 - M5 追加：Forge Squirrel 元数据已补齐，`npm run make` 已生成 Windows 安装器和 ZIP 便携包。
-- Android 阶段：已选定原生 WebView + Storage Access Framework 技术验证外壳，复用共享 core，`npm run validate:android-shell` 覆盖离线资源构建、Android Lint 和 debug APK 编译；真实设备交互仍待执行，见 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md)。
+- Android 阶段：已选定原生 WebView + Storage Access Framework 技术验证外壳，复用共享 core，`npm run validate:android-shell` 覆盖离线资源构建、Android Lint、debug APK 编译和页面隐藏/原生 `onPause` 时的立即恢复快照兜底；真实设备交互仍待执行，见 [`docs/ANDROID_VALIDATION.md`](ANDROID_VALIDATION.md)。
 - M5 收尾补强：未保存文档插入图片时写入应用私有临时附件目录，首次保存前以校验后原子迁移到文档旁 `assets/`；恢复草稿沿用临时文档身份，避免附件引用失效。
 - M5 收尾补强：Live 占位卡片显示类型、状态与摘要，提供“编辑源码”入口并按稳定源范围切回 Source；列表/引用编辑保留原始 Markdown 标记。
 - 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。

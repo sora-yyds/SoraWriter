@@ -90,6 +90,13 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        // Flush the web editor's recovery snapshot before a picker, rotation, or background eviction.
+        runScript("window.dispatchEvent(new PageTransitionEvent('pagehide'));");
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
         if (webView != null) {
             webView.removeJavascriptInterface("SoraNative");

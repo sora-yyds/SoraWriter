@@ -42,6 +42,38 @@ function AndroidValidationApp() {
   const [cursor, setCursor] = useState({ start: 0, end: 0 });
   const [scrollTop, setScrollTop] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const snapshotRef = useRef(snapshot);
+  const displayNameRef = useRef(displayName);
+  const cursorRef = useRef(cursor);
+  const scrollTopRef = useRef(scrollTop);
+  snapshotRef.current = snapshot;
+  displayNameRef.current = displayName;
+  cursorRef.current = cursor;
+  scrollTopRef.current = scrollTop;
+
+  const saveRecoverySnapshot = () => {
+    const current = snapshotRef.current;
+    if (!isMobileDocumentUnsaved(current)) return;
+    const nativeBridge = window.SoraNative;
+    if (!nativeBridge) return;
+    const recovery: MobileRecoverySnapshot = {
+      schemaVersion: 1,
+      sourceText: current.document.sourceText,
+      savedSourceText: current.savedSourceText,
+      documentUri: current.document.identity.filePath,
+      displayName: displayNameRef.current,
+      hasUtf8Bom: current.document.hasUtf8Bom,
+      cursorStart: cursorRef.current.start,
+      cursorEnd: cursorRef.current.end,
+      scrollTop: scrollTopRef.current,
+      updatedAt: Date.now(),
+    };
+    try {
+      nativeBridge.saveSnapshot(JSON.stringify(recovery));
+    } catch {
+      // App shutdown can detach the bridge while the page is being hidden.
+    }
+  };
 
   useEffect(() => session.subscribe(setSnapshot), [session]);
 
@@ -130,22 +162,22 @@ function AndroidValidationApp() {
   useEffect(() => {
     if (!isMobileDocumentUnsaved(snapshot)) return undefined;
     const timer = window.setTimeout(() => {
-      const recovery: MobileRecoverySnapshot = {
-        schemaVersion: 1,
-        sourceText: snapshot.document.sourceText,
-        savedSourceText: snapshot.savedSourceText,
-        documentUri: snapshot.document.identity.filePath,
-        displayName,
-        hasUtf8Bom: snapshot.document.hasUtf8Bom,
-        cursorStart: cursor.start,
-        cursorEnd: cursor.end,
-        scrollTop,
-        updatedAt: Date.now(),
-      };
-      requireNativeBridge().saveSnapshot(JSON.stringify(recovery));
+      saveRecoverySnapshot();
     }, 1_000);
     return () => window.clearTimeout(timer);
   }, [cursor.end, cursor.start, displayName, scrollTop, snapshot]);
+
+  useEffect(() => {
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') saveRecoverySnapshot();
+    };
+    document.addEventListener('visibilitychange', flushWhenHidden);
+    window.addEventListener('pagehide', saveRecoverySnapshot);
+    return () => {
+      document.removeEventListener('visibilitychange', flushWhenHidden);
+      window.removeEventListener('pagehide', saveRecoverySnapshot);
+    };
+  }, []);
 
   useEffect(() => {
     const textarea = textareaRef.current;

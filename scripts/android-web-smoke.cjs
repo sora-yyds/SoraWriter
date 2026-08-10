@@ -57,6 +57,15 @@ async function main() {
     if (typeof snapshotCall.cursorStart !== 'number' || typeof snapshotCall.cursorEnd !== 'number' || typeof snapshotCall.scrollTop !== 'number') {
       throw new Error(`Android recovery view state was not persisted: ${JSON.stringify(snapshotCall)}`);
     }
+    const snapshotCallCount = calls.filter((call) => call.method === 'saveSnapshot').length;
+    await window.webContents.executeJavaScript("window.dispatchEvent(new PageTransitionEvent('pagehide'))");
+    const flushedSnapshot = await waitFor('Android lifecycle snapshot bridge call', () => {
+      const lifecycleCalls = calls.filter((call) => call.method === 'saveSnapshot');
+      return lifecycleCalls.length > snapshotCallCount ? lifecycleCalls.at(-1) : undefined;
+    });
+    if (!flushedSnapshot || typeof flushedSnapshot.cursorStart !== 'number' || typeof flushedSnapshot.scrollTop !== 'number') {
+      throw new Error(`Android lifecycle snapshot was not flushed: ${JSON.stringify(flushedSnapshot)}`);
+    }
 
     await window.webContents.executeJavaScript("[...document.querySelectorAll('button')].find((button) => button.textContent === 'Preview')?.click()");
     await waitFor('offline Markdown preview', () => window.webContents.executeJavaScript(
@@ -101,7 +110,7 @@ async function main() {
       "document.querySelector('footer span')?.textContent === '已保存'",
     ));
 
-    process.stdout.write(`${JSON.stringify({ csp, snapshotSaved: true, snapshotViewStateSaved: true, previewRendered: true, openedUri: openedPayload.uri, savePreservedSource: true })}\n`);
+    process.stdout.write(`${JSON.stringify({ csp, snapshotSaved: true, snapshotViewStateSaved: true, lifecycleSnapshotFlushed: true, previewRendered: true, openedUri: openedPayload.uri, savePreservedSource: true })}\n`);
   } finally {
     if (window && !window.isDestroyed()) window.destroy();
     ipcMain.removeAllListeners('android-native-call');
