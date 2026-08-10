@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, dialog, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu } = require('electron');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -66,6 +66,12 @@ async function clickMode(window, label) {
     button.click();
   })()`);
   await wait(150);
+}
+
+async function sendShortcut(window, key) {
+  window.webContents.sendInputEvent({ type: 'keyDown', keyCode: key, modifiers: ['control'] });
+  window.webContents.sendInputEvent({ type: 'keyUp', keyCode: key, modifiers: ['control'] });
+  await wait(100);
 }
 
 const smokeUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-smoke-userdata-'));
@@ -320,6 +326,38 @@ app.whenReady().then(async () => {
   }
   if (opened.documentName !== 'smoke.md' || !opened.sourceText.includes('Smoke fixture')) {
     throw new Error(`Open flow smoke failed: ${JSON.stringify(opened)}`);
+  }
+
+  const clipboardOriginal = '# Smoke fixture\n\ninitial text\n';
+  await clickMode(window, 'Source');
+  await window.webContents.executeJavaScript(`(() => {
+    const editor = document.querySelector('.cm-content');
+    if (!editor) throw new Error('Clipboard source editor was not available.');
+    editor.focus();
+  })()`);
+  await sendShortcut(window, 'A');
+  await sendShortcut(window, 'C');
+  const copiedText = clipboard.readText();
+  if (copiedText !== clipboardOriginal) {
+    throw new Error(`Copy smoke failed: ${JSON.stringify({ copiedText })}`);
+  }
+  clipboard.writeText('pasted clipboard text');
+  await sendShortcut(window, 'V');
+  let clipboardPasted = await readUi(window);
+  if (!clipboardPasted.sourceText.includes('pasted clipboard text')) {
+    throw new Error(`Paste smoke failed: ${JSON.stringify(clipboardPasted)}`);
+  }
+  await sendShortcut(window, 'A');
+  await sendShortcut(window, 'X');
+  const clipboardCut = await readUi(window);
+  if (clipboardCut.sourceText !== '') {
+    throw new Error(`Cut smoke failed: ${JSON.stringify(clipboardCut)}`);
+  }
+  clipboard.writeText(clipboardOriginal);
+  await sendShortcut(window, 'V');
+  clipboardPasted = await readUi(window);
+  if (!clipboardPasted.sourceText.includes('Smoke fixture') || !clipboardPasted.sourceText.includes('initial text')) {
+    throw new Error(`Clipboard restore smoke failed: ${JSON.stringify(clipboardPasted)}`);
   }
 
   app.emit('second-instance', {}, ['electron', lineEndingPath]);
@@ -696,7 +734,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML source fallback smoke failed: ${JSON.stringify(complexSource)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, copiedText, clipboardPasted, clipboardCut, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
