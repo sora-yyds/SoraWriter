@@ -17,15 +17,15 @@
 - `npm run verify:release-artifacts`（从 `package.json` 动态解析版本，检查安装器、便携包和打包 EXE 的存在、大小和 SHA-256）
 - `npm run make`（生成 Squirrel 安装器和 ZIP 便携包）
 
-### 2026-08-10 本地验证记录
+### 2026-08-11 本地验证记录
 
-- 自动检查、真实 Electron UI 冒烟、打包后应用冒烟、Squirrel 安装器冒烟和 Windows Forge 打包均通过。安装器生命周期会注册 per-user `.md/.markdown` ProgID，并在卸载时安全移除。
+- 自动检查、真实 Electron UI 冒烟、打包后应用冒烟和 Windows Forge 打包均通过。安装器生命周期会注册 per-user `.md/.markdown` ProgID，并在卸载时安全移除；安装器冒烟历史上已通过，本轮因当前用户已有 SoraWriter 安装而按保护逻辑未覆盖执行，需在干净 Windows 环境复跑。
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
-- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏/快捷键、真实系统剪切/复制/粘贴、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、1 MB/10 万行文档延迟预览保护、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:recovery` 额外验证非正常退出后的快照 JSON、光标/滚动上下文、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 会在无既有安装的前提下安装、查询 `.md/.markdown` 文件关联并卸载；`verify:release-artifacts` 会从 `package.json` 动态解析版本并检查产物的存在、大小和 SHA-256；真实中文 IME 和无障碍仍需人工确认。
-- 打包 EXE：204,522,496 字节，SHA-256 `4BCED6713FC0E2F045938FB295715FF05FB2DC1F98C66D63735F70AC1CEE8D92`
-- 安装器：131,442,688 字节，SHA-256 `3BCA25DDF3870A08715575B5A099E706995E0B7537BB34C0B5DA6FD0EED99546`
-- 便携包：135,342,039 字节，SHA-256 `99D50F9E87BA4CD3B565A90CFEB53F74C83E2CED3213218E6C53F64F3AC1DD15`
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、重启后最近文件打开与 Renderer 授权、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏/快捷键、真实系统剪切/复制/粘贴（含原生剪贴板位图）、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、图片拖放与绝对 Windows 图片路径的受控预览、1 MB/10 万行文档延迟预览保护、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:recovery` 额外验证非正常退出后的快照 JSON、光标/滚动上下文、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 的历史运行会在无既有安装前提下安装、查询 `.md/.markdown` 文件关联并卸载；`verify:release-artifacts` 会从 `package.json` 动态解析版本并检查产物的存在、大小和 SHA-256；真实中文 IME 和无障碍仍需人工确认。
+- 打包 EXE：204,522,496 字节，SHA-256 `E40AEC2BB500920A11270FDE37D14C5960F96A34A83EB226C1857D5B8A555767`
+- 安装器：131,444,736 字节，SHA-256 `66FB4749959251ED2FB6C35F83B8AD01A56632ED6B1DA1E015816BABD454B1BB`
+- 便携包：135,344,423 字节，SHA-256 `C82D5917609612B388732CCB2838857CB93064A1A88D1995790464D48C6A4489`
 
 ## Windows 冒烟
 

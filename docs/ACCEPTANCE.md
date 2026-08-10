@@ -55,15 +55,15 @@
 - [x] GitHub Release 更新检查需要用户确认，不静默替换未签名程序。
 - [x] AGPL、LICENSE、NOTICE 和第三方许可证清单齐全。
 
-## 自动化验证记录（2026-08-10）
+## 自动化验证记录（2026-08-11）
 
-- `npm run typecheck`、`npm run lint`、`npm test`（63 项）和 `npm run check:licenses` 通过。
+- `npm run typecheck`、`npm run lint`、`npm test`（69 项）和 `npm run check:licenses` 通过。
 - 性能自动化验证确认 1 MB / 约 10 万行文档进入 deferred 预览策略，避免持续输入时同步执行重渲染；10,000 行代表性文档的实时渲染在 5 秒预算内完成。
-- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏和快捷键、真实系统剪切/复制/粘贴、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下的关闭保存/放弃提示、CodeMirror 查找/替换、外部冲突差异流程、真实主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝且保留当前文档、1 MB/10 万行文档的延迟预览保护，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
+- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、重启后最近文件打开与 Renderer 授权、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏和快捷键、真实系统剪切/复制/粘贴（含原生剪贴板位图）、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下的关闭保存/放弃提示、CodeMirror 查找/替换、外部冲突差异流程、图片拖放与绝对 Windows 图片路径的受控预览、真实主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝且保留当前文档、1 MB/10 万行文档的延迟预览保护，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
 - `npm run smoke:recovery` 通过两阶段 Electron 进程测试：第一阶段在编辑后等待原子快照并以非正常退出结束，第二阶段精确比对磁盘快照、恢复预览和恢复后的源码（包含换行与顺序），并确认快照包含光标偏移和滚动位置。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。
-- `npm run smoke:installer` 在无既有 SoraWriter 安装的 Windows 用户环境中安装并卸载 Squirrel 包，同时检查 `.md/.markdown` 文件关联注册。
+- `npm run smoke:installer` 历史上已在无既有 SoraWriter 安装的 Windows 用户环境中安装并卸载 Squirrel 包，同时检查 `.md/.markdown` 文件关联注册；本轮因当前环境已有 SoraWriter 安装而按保护逻辑跳过覆盖，需在干净 Windows 环境复跑。
 - `npm run verify:release-artifacts` 从 `package.json` 动态解析版本，检查安装器、便携包和打包 EXE 存在且输出大小与 SHA-256，避免版本升级后冒烟脚本继续使用旧文件名。
 - `npm run validate:android-core` 通过，确认 `src/core` 不依赖 React、Electron、Node 文件系统/进程模块或浏览器 DOM，并通过 core 离线单测。
 - `npm run validate:android-shell` 通过，构建 Android 本地 WebView Source/Preview、SAF 文件桥和私有快照，运行 Android Lint 并生成 debug APK；真实设备生命周期不作为 Windows 2.0 发布门槛。
