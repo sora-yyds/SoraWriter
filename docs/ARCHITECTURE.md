@@ -51,6 +51,8 @@ Forge Vite 生成的 main/preload bundle 按 CommonJS 运行；根 `package.json
 
 Preload 只暴露最小、类型化的业务 API，不提供通用 `readPath/writePath/exec`。
 
+Windows Squirrel 的 `--squirrel-install`/`--squirrel-updated`/`--squirrel-uninstall` 生命周期由主进程注册或移除 per-user `SoraWriter.Markdown` ProgID。扩展名只在没有其他默认程序时设为 SoraWriter，同时写入 `OpenWithProgids`；卸载只删除 SoraWriter 自己的值，不覆盖用户后来选择的程序。
+
 ### `ui`
 
 React 应用壳、欢迎页、菜单、设置、状态提示、冲突/恢复界面、主题和国际化。固定文件/编辑命令集中在 `src/ui/commands.ts` 注册表，工具栏和固定快捷键共享同一命令入口；UI 只能通过 command/store 读取和修改状态，不能直接访问文件系统。

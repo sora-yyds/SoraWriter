@@ -8,11 +8,6 @@ import { VitePlugin } from '@electron-forge/plugin-vite';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
-    // @ts-expect-error Forge's type omits Electron Packager's fileAssociations option.
-    fileAssociations: [
-      { ext: 'md', name: 'Markdown document', description: 'Markdown document' },
-      { ext: 'markdown', name: 'Markdown document', description: 'Markdown document' },
-    ],
   },
   rebuildConfig: {},
   makers: [

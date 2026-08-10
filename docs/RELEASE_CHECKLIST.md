@@ -12,16 +12,17 @@
 - `npm run package`
 - `npm run smoke:electron`
 - `npm run smoke:packaged`（直接运行 `out/SoraWriter-win32-x64/SoraWriter.exe`，验证命令行打开和单实例复用）
+- `npm run smoke:installer`（在确认没有现有 SoraWriter 安装时，安装/检查文件关联/卸载本地 Squirrel 包）
 - `npm run make`（生成 Squirrel 安装器和 ZIP 便携包）
 
 ### 2026-08-10 本地验证记录
 
-- 自动检查、真实 Electron UI 冒烟、打包后应用冒烟和 Windows Forge 打包均通过。
+- 自动检查、真实 Electron UI 冒烟、打包后应用冒烟、Squirrel 安装器冒烟和 Windows Forge 打包均通过。安装器生命周期会注册 per-user `.md/.markdown` ProgID，并在卸载时安全移除。
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
-- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
-- 安装器 SHA-256：`6669BCDD04BB8E016933D91EFE9D8D1861B4B7085EC4013E2245CFAA8962EED6`
-- 便携包 SHA-256：`237723F53052AB0F2868AF54ECD3C1AFF04F550EC1BC76F6C8C52DC3EBEF9F41`
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 会在无既有安装的前提下安装、查询 `.md/.markdown` 文件关联并卸载；中文 IME 和无障碍仍需人工确认。
+- 安装器 SHA-256：`5A1EE208ABE4E3E99625EC415EEDBBFF2CAC992103D0ACF426C13E06F51D0E7C`
+- 便携包 SHA-256：`FEAB45C9830A295A768C2D85EAF4388E6879DFB64A1461545ECDB643CC53406B`
 
 ## Windows 冒烟
 

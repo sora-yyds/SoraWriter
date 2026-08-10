@@ -11,6 +11,7 @@
     "make": "electron-forge make",
     "smoke:electron": "electron scripts/electron-smoke.cjs",
     "smoke:packaged": "node scripts/packaged-smoke.cjs",
+    "smoke:installer": "node scripts/installer-smoke.cjs",
     "validate:android-core": "node scripts/validate-core-portability.mjs && vitest run src/core",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

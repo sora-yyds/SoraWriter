@@ -1,6 +1,6 @@
 # SoraWriter 2.0 项目规划
 
-> Current execution status: M6 release-candidate close-out is in progress. Automated checks, Electron UI smoke, Windows artifacts, and Android shared-core validation pass; remaining gates are clean Windows installer/system-interaction smoke and the later Android shell/device validation. See `docs/STATUS.md` and `docs/RELEASE_CHECKLIST.md`.
+> Current execution status: M6 release-candidate close-out is in progress. Automated checks, Electron UI smoke, Windows artifacts, Squirrel install/uninstall plus file-association smoke, and Android shared-core validation pass; remaining gates are maintainer-led clean Windows desktop interaction checks and the later Android shell/device validation. See `docs/STATUS.md` and `docs/RELEASE_CHECKLIST.md`.
 
 状态：已确认，2026-08-10
 阶段：M6 发布候选收尾，Source/Live/Split、可靠性、诊断和 Windows 打包已建立
