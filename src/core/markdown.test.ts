@@ -12,6 +12,15 @@ describe('Markdown pipeline', () => {
     expect(result.html).toContain(`id="user-content-${result.outline[0]?.id}"`);
   });
 
+  it('keeps a heading identity when only its text length changes', async () => {
+    const before = await renderMarkdown('# Stable heading\n\nBody');
+    const after = await renderMarkdown('# Renamed heading with more text\n\nBody');
+
+    expect(after.outline[0]?.id).toBe(before.outline[0]?.id);
+    expect(after.outline[0]?.startOffset).toBe(before.outline[0]?.startOffset);
+    expect(after.outline[0]?.endOffset).not.toBe(before.outline[0]?.endOffset);
+  });
+
   it('blocks raw HTML by default and reports a diagnostic', async () => {
     const result = await renderMarkdown('<img src="x" onerror="alert(1)"><script>alert(2)</script>');
 

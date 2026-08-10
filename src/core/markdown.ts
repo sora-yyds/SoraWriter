@@ -56,7 +56,7 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean) {
   visit(tree, 'heading', (node: Heading, index) => {
     const startOffset = offsetOf(node.position?.start.offset);
     const endOffset = offsetOf(node.position?.end.offset);
-    const id = `heading-${startOffset}-${endOffset}-${node.depth}-${index ?? 0}`;
+    const id = `heading-${startOffset}-${node.depth}-${index ?? 0}`;
     node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id } };
     outline.push({ id, depth: node.depth, text: toString(node), startOffset, endOffset });
   });
