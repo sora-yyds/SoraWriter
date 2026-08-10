@@ -56,7 +56,7 @@
 
 ## 自动化验证记录（2026-08-10）
 
-- `npm run typecheck`、`npm run lint`、`npm test`（51 项）和 `npm run check:licenses` 通过。
+- `npm run typecheck`、`npm run lint`、`npm test`（53 项）和 `npm run check:licenses` 通过。
 - `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏和快捷键、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。
@@ -64,6 +64,7 @@
 - `npm run validate:android-core` 通过，确认 `src/core` 不依赖 React、Electron、Node 文件系统/进程模块或浏览器 DOM，并通过 core 离线单测。
 - `npm run validate:android-shell` 通过，构建 Android 本地 WebView Source/Preview、SAF 文件桥和私有快照，运行 Android Lint 并生成 debug APK；真实设备生命周期不作为 Windows 2.0 发布门槛。
 - Electron 冒烟覆盖原始 HTML 默认信任提示，以及明确开启后生成 `sandbox` iframe 的路径。
+- Renderer CSP 已收紧为 `connect-src 'none'`；浅色/深色主题的强调色、辅助文字和活动模式按钮通过 WCAG AA 对比度回归测试。
 - `settings.json` schema v4 持久化语言选择，默认简体中文并提供 English 备用消息目录；更新器只接受官方 GitHub Release 安装器资产和 SHA-256 digest。
 
 ## 当前实现状态（2026-08-10）

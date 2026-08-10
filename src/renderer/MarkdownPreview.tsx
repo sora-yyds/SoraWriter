@@ -26,7 +26,7 @@ const sandboxDocument = (html: string, title: string, locale: Locale): string =>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${title}</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; font-src data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-    <style>body{margin:0;padding:28px 42px 50vh;color:#20252b;font:16px/1.8 Georgia,"Times New Roman",serif}pre{overflow:auto;padding:14px;background:#f4f6f8;border-radius:10px}img{max-width:100%}a{color:#4a6cf7}</style>
+    <style>body{margin:0;padding:28px 42px 50vh;color:#20252b;font:16px/1.8 Georgia,"Times New Roman",serif}pre{overflow:auto;padding:14px;background:#f4f6f8;border-radius:10px}img{max-width:100%}a{color:#3657d6}</style>
   </head>
   <body>${html}</body>
 </html>`;

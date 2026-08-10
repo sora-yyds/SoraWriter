@@ -5,10 +5,11 @@
   --editor-background: #ffffff;
   --editor-foreground: #20252b;
   --foreground: #20252b;
-  --muted: #727b86;
+  --muted: #5d6670;
   --border: rgb(80 90 100 / 16%);
   --active-line: rgb(74 108 247 / 7%);
-  --accent: #4a6cf7;
+  --accent: #3657d6;
+  --accent-contrast: #ffffff;
   --danger: #b42318;
   --danger-background: #fef3f2;
   --recovery-background: #fff8e1;
@@ -118,7 +119,7 @@ button:disabled {
 .mode-button-active {
   border-color: var(--accent);
   background: var(--accent);
-  color: white;
+  color: var(--accent-contrast);
 }
 
 .error-banner {
@@ -592,6 +593,8 @@ button:disabled {
     --editor-foreground: #eef1f5;
     --foreground: #eef1f5;
     --muted: #aeb7c2;
+    --accent: #6f86ff;
+    --accent-contrast: #15181c;
     --border: rgb(220 230 240 / 14%);
     --active-line: rgb(110 136 255 / 12%);
     --danger: #ffb4ab;
@@ -609,7 +612,9 @@ button:disabled {
   --editor-background: #ffffff;
   --editor-foreground: #20252b;
   --foreground: #20252b;
-  --muted: #727b86;
+  --muted: #5d6670;
+  --accent: #3657d6;
+  --accent-contrast: #ffffff;
   --border: rgb(80 90 100 / 16%);
   --active-line: rgb(74 108 247 / 7%);
   --danger: #b42318;
@@ -627,6 +632,8 @@ button:disabled {
   --editor-foreground: #eef1f5;
   --foreground: #eef1f5;
   --muted: #aeb7c2;
+  --accent: #6f86ff;
+  --accent-contrast: #15181c;
   --border: rgb(220 230 240 / 14%);
   --active-line: rgb(110 136 255 / 12%);
   --danger: #ffb4ab;
