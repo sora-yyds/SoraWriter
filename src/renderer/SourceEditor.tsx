@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { markdown } from '@codemirror/lang-markdown';
 import { basicSetup, EditorView } from 'codemirror';
+import {
+  normalizeLineEndings,
+  normalizedOffsetToRawOffset,
+  rawOffsetToNormalizedOffset,
+  restoreLineEndings,
+} from '../core/source-text.js';
 
 export interface SourceEditorProps {
   value: string;
@@ -16,6 +22,8 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
   const onChangeRef = useRef(onChange);
   const onViewStateChangeRef = useRef(onViewStateChange);
   const syncingRef = useRef(false);
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   onChangeRef.current = onChange;
   onViewStateChangeRef.current = onViewStateChange;
@@ -31,10 +39,13 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
         EditorView.lineWrapping,
         EditorView.updateListener.of((update) => {
           if (syncingRef.current) return;
-          if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+          if (update.docChanged) {
+            const nextValue = restoreLineEndings(update.state.doc.toString(), valueRef.current);
+            if (nextValue !== valueRef.current) onChangeRef.current(nextValue);
+          }
           if (update.docChanged || update.selectionSet) {
             onViewStateChangeRef.current?.({
-              cursorOffset: update.state.selection.main.head,
+              cursorOffset: normalizedOffsetToRawOffset(update.state.selection.main.head, valueRef.current),
               scrollTop: viewRef.current?.scrollDOM.scrollTop ?? 0,
             });
           }
@@ -87,7 +98,7 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
 
   useEffect(() => {
     const view = viewRef.current;
-    if (!view || view.state.doc.toString() === value) return;
+    if (!view || normalizeLineEndings(view.state.doc.toString()) === normalizeLineEndings(value)) return;
 
     syncingRef.current = true;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
@@ -97,8 +108,8 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !selection) return;
-    const from = Math.max(0, Math.min(selection.from, view.state.doc.length));
-    const to = Math.max(from, Math.min(selection.to, view.state.doc.length));
+    const from = Math.max(0, Math.min(rawOffsetToNormalizedOffset(selection.from, value), view.state.doc.length));
+    const to = Math.max(from, Math.min(rawOffsetToNormalizedOffset(selection.to, value), view.state.doc.length));
     view.dispatch({
       selection: { anchor: from, head: to },
       effects: EditorView.scrollIntoView(from, { y: 'center' }),

@@ -290,9 +290,11 @@ app.whenReady().then(async () => {
 
   const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-smoke-'));
   const fixturePath = path.join(fixtureDirectory, 'smoke.md');
+  const lineEndingPath = path.join(fixtureDirectory, 'crlf.md');
   const imageFixturePath = path.join(fixtureDirectory, 'smoke-image.png');
   const exportedHtmlPath = path.join(fixtureDirectory, 'smoke-export.html');
   fs.writeFileSync(fixturePath, '# Smoke fixture\n\ninitial text\n', 'utf8');
+  fs.writeFileSync(lineEndingPath, '\uFEFF# CRLF fixture\r\n\r\ninitial text\r\n', 'utf8');
   fs.writeFileSync(imageFixturePath, Buffer.from('smoke-image-bytes'));
   const originalShowOpenDialog = dialog.showOpenDialog.bind(dialog);
   const originalShowSaveDialog = dialog.showSaveDialog.bind(dialog);
@@ -318,6 +320,51 @@ app.whenReady().then(async () => {
   }
   if (opened.documentName !== 'smoke.md' || !opened.sourceText.includes('Smoke fixture')) {
     throw new Error(`Open flow smoke failed: ${JSON.stringify(opened)}`);
+  }
+
+  app.emit('second-instance', {}, ['electron', lineEndingPath]);
+  const lineEndingOpenDeadline = Date.now() + 5_000;
+  let lineEndingOpened = await readUi(window);
+  while (Date.now() < lineEndingOpenDeadline && (lineEndingOpened.documentName !== 'crlf.md' || !lineEndingOpened.sourceText.includes('CRLF fixture'))) {
+    await wait(100);
+    lineEndingOpened = await readUi(window);
+  }
+  if (lineEndingOpened.documentName !== 'crlf.md' || !lineEndingOpened.sourceText.includes('CRLF fixture')) {
+    throw new Error(`CRLF open smoke failed: ${JSON.stringify(lineEndingOpened)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const editor = document.querySelector('.cm-content');
+    if (!editor) throw new Error('CRLF source editor was not available.');
+    editor.focus();
+    if (!document.execCommand('insertText', false, ' edited')) throw new Error('CRLF edit command was rejected.');
+  })()`);
+  await window.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`);
+  const lineEndingSaveDeadline = Date.now() + 5_000;
+  let lineEndingBytes = fs.readFileSync(lineEndingPath);
+  while (Date.now() < lineEndingSaveDeadline && !lineEndingBytes.toString('utf8').includes(' edited')) {
+    await wait(100);
+    lineEndingBytes = fs.readFileSync(lineEndingPath);
+  }
+  const lineEndingText = lineEndingBytes.toString('utf8');
+  const lineEndingWithoutCrlf = lineEndingText.replaceAll('\r\n', '');
+  const lineEndingRoundtrip = {
+    hasUtf8Bom: lineEndingBytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])),
+    hasCrlf: lineEndingText.includes('\r\n'),
+    hasLoneLf: lineEndingWithoutCrlf.includes('\n'),
+    edited: lineEndingText.includes(' edited'),
+  };
+  if (!lineEndingRoundtrip.hasUtf8Bom || !lineEndingRoundtrip.hasCrlf || lineEndingRoundtrip.hasLoneLf || !lineEndingRoundtrip.edited) {
+    throw new Error(`CRLF/BOM roundtrip smoke failed: ${JSON.stringify(lineEndingRoundtrip)}`);
+  }
+  app.emit('second-instance', {}, ['electron', fixturePath]);
+  const fixtureAfterLineEndingDeadline = Date.now() + 5_000;
+  let fixtureAfterLineEnding = await readUi(window);
+  while (Date.now() < fixtureAfterLineEndingDeadline && fixtureAfterLineEnding.documentName !== 'smoke.md') {
+    await wait(100);
+    fixtureAfterLineEnding = await readUi(window);
+  }
+  if (fixtureAfterLineEnding.documentName !== 'smoke.md') {
+    throw new Error(`Fixture reopen after CRLF smoke failed: ${JSON.stringify(fixtureAfterLineEnding)}`);
   }
 
   await window.webContents.executeJavaScript(`(() => {
@@ -649,7 +696,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML source fallback smoke failed: ${JSON.stringify(complexSource)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
