@@ -28,6 +28,7 @@ async function readUi(window) {
     })),
     hasSourceEditor: Boolean(document.querySelector('.source-editor')),
     sourceText: document.querySelector('.cm-content')?.textContent ?? '',
+    inlineText: document.querySelector('.inline-editor-content')?.textContent ?? '',
     hasSearchPanel: Boolean(document.querySelector('.cm-search')),
     hasReplaceField: Boolean(document.querySelector('.cm-search input[name="replace"]')),
     hasOutline: Boolean(document.querySelector('.outline-pane')),
@@ -295,6 +296,24 @@ app.whenReady().then(async () => {
     throw new Error(`HTML export smoke failed: ${JSON.stringify({ exportedHtmlPath, exportedHtml })}`);
   }
 
+  await clickMode(window, 'Live');
+  await window.webContents.executeJavaScript(`(() => {
+    const paragraph = document.querySelector('.inline-editor-content [data-md-block="paragraph"]');
+    if (!paragraph) throw new Error('Inline paragraph was not rendered.');
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    if (!document.execCommand('insertText', false, 'live edit')) throw new Error('Inline edit command was rejected.');
+  })()`);
+  await wait(250);
+  await clickMode(window, 'Source');
+  const liveEdited = await readUi(window);
+  if (!liveEdited.sourceText.includes('live edit') || !liveEdited.sourceText.includes('# Smoke fixture')) {
+    throw new Error(`Inline source mapping smoke failed: ${JSON.stringify(liveEdited)}`);
+  }
+
   await clickMode(window, 'Source');
   const focused = await window.webContents.executeJavaScript(`(() => {
     const editor = document.querySelector('.cm-content');
@@ -322,7 +341,7 @@ app.whenReady().then(async () => {
     const replace = document.querySelector('.cm-search input[name="replace"]');
     const replaceAll = document.querySelector('.cm-search button[name="replaceAll"]');
     if (!setValue || !search || !replace || !replaceAll) throw new Error('CodeMirror replace controls not found.');
-    setValue.call(search, 'initial text');
+    setValue.call(search, 'live edit');
     search.dispatchEvent(new KeyboardEvent('keyup', { key: 't', bubbles: true }));
     setValue.call(replace, 'replaced text');
     replace.dispatchEvent(new KeyboardEvent('keyup', { key: 't', bubbles: true }));
@@ -331,7 +350,7 @@ app.whenReady().then(async () => {
   })()`);
   await wait(150);
   const replaced = await readUi(window);
-  if (!replaced.sourceText.includes('replaced text') || replaced.sourceText.includes('initial text')) {
+  if (!replaced.sourceText.includes('replaced text') || replaced.sourceText.includes('live edit')) {
     throw new Error(`Find/replace smoke failed: ${JSON.stringify(replaced)}`);
   }
   await window.webContents.executeJavaScript(`document.execCommand('insertText', false, '\\nsmoke edit')`);

@@ -57,7 +57,7 @@
 ## 自动化验证记录（2026-08-10）
 
 - `npm run typecheck`、`npm run lint`、`npm test`（53 项）和 `npm run check:licenses` 通过。
-- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏和快捷键、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程、真实主进程图片复制到 `assets/`、HTML 导出安全结果，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
+- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏和快捷键、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程、真实主进程图片复制到 `assets/`、HTML 导出安全结果，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。
 - `npm run smoke:installer` 在无既有 SoraWriter 安装的 Windows 用户环境中安装并卸载 Squirrel 包，同时检查 `.md/.markdown` 文件关联注册。
@@ -69,7 +69,7 @@
 
 ## 当前实现状态（2026-08-10）
 
-已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、未保存附件临时迁移、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。Live 占位卡片可定位并切回源码，列表/引用编辑保留源标记；CodeMirror 查找/替换、图片附件和 HTML 导出已纳入 Electron 冒烟。自动化发布门槛和 Windows 产物已通过；发布前仍需在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 的安装器、文件关联、中文输入法和无障碍人工冒烟。
+已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、未保存附件临时迁移、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。Live 占位卡片可定位并切回源码，列表/引用编辑保留源标记；Live 源范围映射、CodeMirror 查找/替换、图片附件和 HTML 导出已纳入 Electron 冒烟。自动化发布门槛和 Windows 产物已通过；发布前仍需在干净 Windows 环境执行 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) 的安装器、文件关联、中文输入法和无障碍人工冒烟。
 
 ## 明确不作为 2.0 验收项
 
