@@ -78,7 +78,7 @@ export function useDocumentController() {
 
   useEffect(() => {
     const { document } = snapshot;
-    if (!isUnsaved(snapshot) || !document.sourceText) return undefined;
+    if (!isUnsaved(snapshot)) return undefined;
     const timer = window.setTimeout(() => {
       void window.sora.saveRecoverySnapshot({
         recoveryId: recoveryIdsRef.current.get(document.identity.documentId),

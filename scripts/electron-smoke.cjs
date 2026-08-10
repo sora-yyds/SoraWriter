@@ -427,6 +427,58 @@ app.whenReady().then(async () => {
     throw new Error(`Save flow smoke failed: ${JSON.stringify({ edited, savedSource })}`);
   }
 
+  await window.webContents.executeJavaScript(`(() => {
+    const editor = document.querySelector('.cm-content');
+    if (!editor) throw new Error('Source editor was not available for empty recovery smoke.');
+    editor.focus();
+    document.execCommand('selectAll');
+    document.execCommand('delete');
+  })()`);
+  const emptyEditDeadline = Date.now() + 3_000;
+  let emptied = await readUi(window);
+  while (Date.now() < emptyEditDeadline && emptied.sourceText !== '') {
+    await wait(100);
+    emptied = await readUi(window);
+  }
+  if (emptied.sourceText !== '') {
+    throw new Error(`Empty document edit smoke failed: ${JSON.stringify(emptied)}`);
+  }
+  const emptyRecoveryDeadline = Date.now() + 5_000;
+  let emptyRecovery;
+  let emptyRecoveryFile;
+  while (Date.now() < emptyRecoveryDeadline && !emptyRecovery) {
+    const recoveryDirectory = path.join(smokeUserData, 'recovery');
+    for (const name of fs.readdirSync(recoveryDirectory)) {
+      if (!name.endsWith('.json')) continue;
+      const candidatePath = path.join(recoveryDirectory, name);
+      try {
+        const candidate = JSON.parse(fs.readFileSync(candidatePath, 'utf8'));
+        if (candidate.documentId === fixturePath && candidate.sourceText === '') {
+          emptyRecovery = candidate;
+          emptyRecoveryFile = candidatePath;
+          break;
+        }
+      } catch {
+        // Ignore a snapshot while its atomic write is still in flight.
+      }
+    }
+    if (!emptyRecovery) await wait(100);
+  }
+  if (!emptyRecovery) {
+    throw new Error('Empty source text was not written to a recovery snapshot.');
+  }
+  if (emptyRecoveryFile) fs.unlinkSync(emptyRecoveryFile);
+  app.emit('second-instance', {}, ['electron', fixturePath]);
+  const reopenAfterEmptyDeadline = Date.now() + 5_000;
+  let reopenedAfterEmpty = await readUi(window);
+  while (Date.now() < reopenAfterEmptyDeadline && (reopenedAfterEmpty.documentName !== 'smoke.md' || !reopenedAfterEmpty.sourceText.includes('Smoke fixture'))) {
+    await wait(100);
+    reopenedAfterEmpty = await readUi(window);
+  }
+  if (reopenedAfterEmpty.documentName !== 'smoke.md' || !reopenedAfterEmpty.sourceText.includes('Smoke fixture')) {
+    throw new Error(`Reopen after empty recovery smoke failed: ${JSON.stringify(reopenedAfterEmpty)}`);
+  }
+
   await clickMode(window, 'Source');
   await window.webContents.executeJavaScript(`document.execCommand('insertText', false, '\\nlocal dirty')`);
   const conflictEditDeadline = Date.now() + 3_000;
@@ -597,7 +649,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML source fallback smoke failed: ${JSON.stringify(complexSource)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
