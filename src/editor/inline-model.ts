@@ -68,9 +68,17 @@ function closesRawHtmlBlock(lineText: string): boolean {
   return lineText.includes('-->') || /<\/[A-Za-z][A-Za-z0-9-]*\s*>/.test(lineText);
 }
 
+function findClosingLine(lines: Line[], startIndex: number, marker: string): number | undefined {
+  for (let candidate = startIndex + 1; candidate < lines.length; candidate += 1) {
+    if (lines[candidate]!.text.trim() === marker) return candidate;
+  }
+  return undefined;
+}
+
 export function parseInlineBlocks(sourceText: string): InlineBlock[] {
   const lines = splitLines(sourceText);
   const blocks: InlineBlock[] = [];
+  const firstContentLineIndex = lines.findIndex((line) => Boolean(line.text.trim()));
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]!;
@@ -101,14 +109,26 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
       continue;
     }
 
-    if (line.text.trim() === '---' || /^\s*\$\$/.test(line.text)) {
-      const marker = line.text.trim() === '---' ? '---' : '$$';
-      const blockLines = [line];
-      for (index += 1; index < lines.length; index += 1) {
-        blockLines.push(lines[index]!);
-        if (lines[index]!.text.trim().startsWith(marker)) break;
+    if (line.text.trim() === '---') {
+      const closingIndex = index === firstContentLineIndex ? findClosingLine(lines, index, '---') : undefined;
+      if (closingIndex !== undefined) {
+        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), 'Front Matter'));
+        index = closingIndex;
+      } else {
+        blocks.push(placeholderBlock([line], '复杂 Markdown 块'));
       }
-      blocks.push(placeholderBlock(blockLines, marker === '---' ? 'Front Matter' : '数学公式'));
+      continue;
+    }
+
+    if (/^\s*\$\$/.test(line.text)) {
+      const isSingleLineFormula = /^\s*\$\$.+\$\$\s*$/.test(line.text);
+      const closingIndex = isSingleLineFormula ? index : findClosingLine(lines, index, '$$');
+      if (closingIndex !== undefined) {
+        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), '数学公式'));
+        index = closingIndex;
+      } else {
+        blocks.push(placeholderBlock([line], '数学公式'));
+      }
       continue;
     }
 
@@ -153,7 +173,12 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
     }
 
     if (/^\s*(?:\|)/.test(line.text)) {
-      blocks.push(placeholderBlock([line], '复杂 Markdown 块'));
+      const tableLines = [line];
+      while (index + 1 < lines.length && /^\s*\|/.test(lines[index + 1]!.text)) {
+        index += 1;
+        tableLines.push(lines[index]!);
+      }
+      blocks.push(placeholderBlock(tableLines, '复杂 Markdown 块'));
       continue;
     }
 

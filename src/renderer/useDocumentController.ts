@@ -5,6 +5,7 @@ import {
   versionFingerprintChanged,
   type DocumentSnapshot,
   type SourceDocument,
+  type TransactionOrigin,
   type VersionFingerprint,
 } from '../core/document.js';
 import type { RecoverySnapshot } from '../platform/recovery.js';
@@ -159,8 +160,8 @@ export function useDocumentController() {
     replaceCurrentDocument(createNewDocument(createDocumentId()));
   };
 
-  const openDocumentPath = async (filePath: string): Promise<boolean> => {
-    if (!confirmDiscard()) return false;
+  const openDocumentPath = async (filePath: string, skipConfirm = false): Promise<boolean> => {
+    if (!skipConfirm && !confirmDiscard()) return false;
     try {
       const result = await window.sora.readFile(filePath);
       replaceCurrentDocument({
@@ -175,6 +176,17 @@ export function useDocumentController() {
       const settings = await window.sora.touchRecentFile(result.filePath);
       setRecentFiles(settings.recentFiles);
       return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
+  const openRecentDocumentPath = async (filePath: string): Promise<boolean> => {
+    if (!confirmDiscard()) return false;
+    try {
+      const authorizedPath = await window.sora.authorizeRecentFile(filePath);
+      return await openDocumentPath(authorizedPath, true);
     } catch (error) {
       setOperationError(errorMessage(error));
       return false;
@@ -495,13 +507,68 @@ export function useDocumentController() {
     try {
       const result = await window.sora.chooseAndCopyAttachment(current.identity.filePath, current.identity.documentId);
       if (!result) return;
-      const altText = result.relativePath.split('/').at(-1)?.replace(/\.[^.]+$/, '') ?? 'image';
-      sessionRef.current.applyText(
-        `${sessionRef.current.snapshot.document.sourceText}\n\n![${altText}](${result.relativePath})\n`,
-        'toolbar',
-      );
+      appendImageReference(result.relativePath, 'toolbar');
     } catch (error) {
       setOperationError(errorMessage(error));
+    }
+  };
+
+  const appendImageReference = (relativePath: string, source: TransactionOrigin) => {
+    const altText = relativePath.split('/').at(-1)?.replace(/\.[^.]+$/, '') ?? 'image';
+    sessionRef.current.applyText(
+      `${sessionRef.current.snapshot.document.sourceText}\n\n![${altText}](${relativePath})\n`,
+      source,
+    );
+  };
+
+  const insertImageBytes = async (bytes: Uint8Array, fileName: string, mimeType: string): Promise<boolean> => {
+    const current = sessionRef.current.snapshot.document;
+    try {
+      const result = await window.sora.copyAttachmentBytes(
+        bytes,
+        fileName,
+        mimeType,
+        current.identity.filePath,
+        current.identity.documentId,
+      );
+      appendImageReference(result.relativePath, 'image');
+      return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
+  const insertImageFile = async (file: File): Promise<boolean> => {
+    try {
+      const sourcePath = await window.sora.getDroppedImagePath(file);
+      if (sourcePath) {
+        const current = sessionRef.current.snapshot.document;
+        const result = await window.sora.copyAttachmentFromPath(
+          sourcePath,
+          current.identity.filePath,
+          current.identity.documentId,
+        );
+        appendImageReference(result.relativePath, 'image');
+        return true;
+      }
+
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      return await insertImageBytes(bytes, file.name || 'image', file.type);
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
+  const insertClipboardImage = async (): Promise<boolean> => {
+    try {
+      const image = await window.sora.readClipboardImage();
+      if (!image) return false;
+      return await insertImageBytes(image.bytes, image.fileName, image.mimeType);
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
     }
   };
 
@@ -521,7 +588,10 @@ export function useDocumentController() {
     newDocument,
     openDocument,
     openDroppedFile,
+    insertImageFile,
+    insertClipboardImage,
     openDocumentPath,
+    openRecentDocumentPath,
     saveDocument,
     saveAsDocument,
     reloadExternal,

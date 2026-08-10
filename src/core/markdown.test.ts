@@ -49,6 +49,12 @@ describe('Markdown pipeline', () => {
     expect(result.html).not.toContain('data:text/html');
   });
 
+  it('keeps Windows absolute image paths for the controlled preview resolver', async () => {
+    const result = await renderMarkdown(String.raw`![local](E:\Users\--sora--\Desktop\image.jpg)`);
+    expect(result.html).toContain('<img');
+    expect(result.html).toContain('sorawriter-image:E%3A%5CUsers%5C--sora--%5CDesktop%5Cimage.jpg');
+  });
+
   it('renders KaTeX and records Mermaid blocks without executing them', async () => {
     const result = await renderMarkdown('$x^2$\n\n```mermaid\ngraph TD; A-->B\n```');
 

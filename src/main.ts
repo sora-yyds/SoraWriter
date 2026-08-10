@@ -1,12 +1,16 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron';
 import { appendFileSync, mkdirSync, watch, type FSWatcher } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   copyAttachment,
+  copyAttachmentBytes,
   copyTemporaryAttachment,
+  copyTemporaryAttachmentBytes,
+  isSupportedImagePath,
   migrateTemporaryAttachments,
   readDocumentAttachment,
+  readExternalImage,
   readTemporaryAttachment,
 } from './platform/attachments.js';
 import { normalizeFilePath, readUtf8File, writeFileAtomic } from './platform/filesystem.js';
@@ -29,6 +33,7 @@ let pendingUpdate: UpdateInfo | undefined;
 let updateInstallPending = false;
 
 const authorizedFilePaths = new Set<string>();
+const authorizedImagePaths = new Set<string>();
 const watchedFiles = new Map<string, FSWatcher>();
 
 const authorizeFilePath = (filePath: string): string => {
@@ -41,6 +46,23 @@ const assertAuthorizedFilePath = (filePath: string): string => {
   const normalizedPath = normalizeFilePath(filePath);
   if (!authorizedFilePaths.has(normalizedPath)) {
     throw new Error('The renderer has not been granted access to this file.');
+  }
+  return normalizedPath;
+};
+
+const authorizeImagePath = async (filePath: string): Promise<string | undefined> => {
+  if (!isSupportedImagePath(filePath)) return undefined;
+  const normalizedPath = normalizeFilePath(filePath);
+  const fileStats = await stat(normalizedPath);
+  if (!fileStats.isFile() || fileStats.size > 10 * 1024 * 1024) return undefined;
+  authorizedImagePaths.add(normalizedPath);
+  return normalizedPath;
+};
+
+const assertAuthorizedImagePath = (filePath: string): string => {
+  const normalizedPath = normalizeFilePath(filePath);
+  if (!authorizedImagePaths.has(normalizedPath)) {
+    throw new Error('The image file has not been granted access to this document.');
   }
   return normalizedPath;
 };
@@ -305,6 +327,25 @@ if (squirrelLifecycleHandled) {
       return selectedPath ? authorizeFilePath(selectedPath) : undefined;
     });
 
+    ipcMain.handle('file:authorize-recent', async (_event, filePath: unknown) => {
+      if (typeof filePath !== 'string' || !isMarkdownPath(filePath)) {
+        throw new Error('A recent Markdown file path is required.');
+      }
+      const normalizedPath = normalizeFilePath(filePath);
+      const settings = await loadSettings(app.getPath('userData'));
+      const isRecent = settings.recentFiles.some((recent) => {
+        try {
+          return normalizeFilePath(recent.filePath) === normalizedPath;
+        } catch {
+          return false;
+        }
+      });
+      if (!isRecent) throw new Error('The file is not present in recent files.');
+      const fileStats = await stat(normalizedPath);
+      if (!fileStats.isFile()) throw new Error('The recent path is not a file.');
+      return authorizeFilePath(normalizedPath);
+    });
+
     ipcMain.handle('file:authorize-dropped', async (_event, filePath: unknown) => {
       if (typeof filePath !== 'string' || !isMarkdownPath(filePath)) return undefined;
       try {
@@ -314,6 +355,23 @@ if (squirrelLifecycleHandled) {
       } catch {
         return undefined;
       }
+    });
+
+    ipcMain.handle('file:authorize-dropped-image', async (_event, filePath: unknown) => {
+      if (typeof filePath !== 'string') return undefined;
+      try {
+        return await authorizeImagePath(filePath);
+      } catch {
+        return undefined;
+      }
+    });
+
+    ipcMain.handle('clipboard:read-image', () => {
+      const image = clipboard.readImage();
+      if (image.isEmpty()) return undefined;
+      const bytes = image.toPNG();
+      if (bytes.byteLength > 10 * 1024 * 1024) throw new Error('Clipboard image is too large.');
+      return { bytes, fileName: 'clipboard-image.png', mimeType: 'image/png' };
     });
 
     ipcMain.handle('file:save-dialog', async (_event, defaultPath: unknown, kind: unknown) => {
@@ -417,9 +475,40 @@ if (squirrelLifecycleHandled) {
       });
       const sourcePath = result.canceled ? undefined : result.filePaths[0];
       if (!sourcePath) return undefined;
+      const authorizedSourcePath = await authorizeImagePath(sourcePath);
+      if (!authorizedSourcePath) throw new Error('Only supported local images up to 10 MB can be attached.');
       return normalizedDocumentPath
-        ? copyAttachment(sourcePath, normalizedDocumentPath)
-        : copyTemporaryAttachment(sourcePath, app.getPath('userData'), documentId as string);
+        ? copyAttachment(authorizedSourcePath, normalizedDocumentPath)
+        : copyTemporaryAttachment(authorizedSourcePath, app.getPath('userData'), documentId as string);
+    });
+
+    ipcMain.handle('attachment:copy-path', async (_event, sourcePath: unknown, documentPath: unknown, documentId: unknown) => {
+      if (typeof sourcePath !== 'string') throw new Error('An image source path is required.');
+      const authorizedSourcePath = assertAuthorizedImagePath(sourcePath);
+      const normalizedDocumentPath = typeof documentPath === 'string'
+        ? assertAuthorizedFilePath(documentPath)
+        : undefined;
+      if (!normalizedDocumentPath && typeof documentId !== 'string') {
+        throw new Error('A saved document path or temporary document id is required.');
+      }
+      return normalizedDocumentPath
+        ? copyAttachment(authorizedSourcePath, normalizedDocumentPath)
+        : copyTemporaryAttachment(authorizedSourcePath, app.getPath('userData'), documentId as string);
+    });
+
+    ipcMain.handle('attachment:copy-bytes', async (_event, bytes: unknown, fileName: unknown, mimeType: unknown, documentPath: unknown, documentId: unknown) => {
+      if (!(bytes instanceof Uint8Array) || typeof fileName !== 'string' || typeof mimeType !== 'string') {
+        throw new Error('Image bytes, file name, and MIME type are required.');
+      }
+      const normalizedDocumentPath = typeof documentPath === 'string'
+        ? assertAuthorizedFilePath(documentPath)
+        : undefined;
+      if (!normalizedDocumentPath && typeof documentId !== 'string') {
+        throw new Error('A saved document path or temporary document id is required.');
+      }
+      return normalizedDocumentPath
+        ? copyAttachmentBytes(bytes, fileName, mimeType, normalizedDocumentPath)
+        : copyTemporaryAttachmentBytes(bytes, fileName, mimeType, app.getPath('userData'), documentId as string);
     });
 
     ipcMain.handle('attachment:migrate', async (_event, documentId: unknown, documentPath: unknown) => {
@@ -441,6 +530,15 @@ if (squirrelLifecycleHandled) {
         throw new Error('A temporary document id and relative attachment path are required.');
       }
       return readTemporaryAttachment(app.getPath('userData'), documentId, relativePath);
+    });
+
+    ipcMain.handle('attachment:read-external', async (_event, filePath: unknown) => {
+      if (typeof filePath !== 'string' || !isSupportedImagePath(filePath)) {
+        throw new Error('Only supported local image paths can be previewed.');
+      }
+      const authorizedPath = await authorizeImagePath(filePath);
+      if (!authorizedPath) throw new Error('The image path is not accessible.');
+      return readExternalImage(authorizedPath);
     });
 
     ipcMain.handle('diagnostics:export', () => exportDiagnostics(app.getPath('userData')));

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage } = require('electron');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -46,6 +46,7 @@ async function readUi(window) {
     operationError: document.querySelector('.error-banner')?.textContent?.trim() ?? '',
     hasDeferredPreviewNotice: [...document.querySelectorAll('.preview-notice')].some((node) => node.textContent?.includes('文档较大')),
     hasMarkdownPreview: Boolean(document.querySelector('.markdown-preview')),
+    hasDataImage: Boolean(document.querySelector('.markdown-preview img[src^="data:image/"]')),
     placeholderCount: document.querySelectorAll('[data-md-placeholder]').length,
     placeholderTypes: [...document.querySelectorAll('[data-md-placeholder]')].map((node) => node.getAttribute('data-md-placeholder')),
     hasPlaceholderEditSource: Boolean(document.querySelector('[data-md-placeholder] [data-md-edit-source]')),
@@ -75,7 +76,22 @@ async function sendShortcut(window, key) {
 }
 
 const smokeUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-smoke-userdata-'));
+const startupRecentDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-startup-recent-'));
+const startupRecentPath = path.join(startupRecentDirectory, 'restart-recent.md');
 fs.mkdirSync(path.join(smokeUserData, 'recovery'), { recursive: true });
+fs.writeFileSync(startupRecentPath, '# Restart recent fixture\n\nOpened from persisted recent files.\n', 'utf8');
+fs.writeFileSync(path.join(smokeUserData, 'settings.json'), JSON.stringify({
+  schemaVersion: 4,
+  locale: 'zh-CN',
+  theme: 'system',
+  defaultMode: 'split',
+  autoSaveEnabled: false,
+  recentFiles: [{ filePath: startupRecentPath, lastOpenedAt: Date.now() }],
+  trustedRawHtmlKeys: [],
+  snapshotDebounceMs: 1_500,
+  snapshotMaxPerDocument: 10,
+  snapshotRetentionDays: 7,
+}, null, 2), 'utf8');
 fs.writeFileSync(path.join(smokeUserData, 'recovery', 'smoke-recovery.json'), JSON.stringify({
   recoveryId: 'smoke-recovery',
   documentId: 'smoke-recovery-document',
@@ -145,6 +161,33 @@ app.whenReady().then(async () => {
   }
   if (!updateAvailable.hasUpdateBanner || !updateAvailable.hasInstallUpdateButton) {
     throw new Error(`Verified update UI smoke failed: ${JSON.stringify(updateAvailable)}`);
+  }
+
+  const recentOpenDeadline = Date.now() + 3_000;
+  let recentOpenButtonFound = false;
+  while (Date.now() < recentOpenDeadline && !recentOpenButtonFound) {
+    recentOpenButtonFound = await window.webContents.executeJavaScript(`(() => {
+      return [...document.querySelectorAll('.welcome-recent button, .recent-list button')]
+        .some((button) => button.textContent?.trim() === 'restart-recent.md');
+    })()`);
+    if (!recentOpenButtonFound) await wait(100);
+  }
+  if (!recentOpenButtonFound) throw new Error('Persisted recent file button was not rendered.');
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('.welcome-recent button, .recent-list button')]
+      .find((candidate) => candidate.textContent?.trim() === 'restart-recent.md');
+    if (!button) throw new Error('Persisted recent file button was not found.');
+    button.click();
+  })()`);
+  const recentOpen = await readUi(window);
+  const recentOpenResultDeadline = Date.now() + 3_000;
+  let recentOpened = recentOpen;
+  while (Date.now() < recentOpenResultDeadline && recentOpened.documentName !== 'restart-recent.md') {
+    await wait(100);
+    recentOpened = await readUi(window);
+  }
+  if (recentOpened.documentName !== 'restart-recent.md' || !recentOpened.sourceText.includes('Opened from persisted recent files')) {
+    throw new Error(`Persisted recent file open smoke failed: ${JSON.stringify(recentOpened)}`);
   }
 
   await window.webContents.executeJavaScript(`(() => {
@@ -298,10 +341,12 @@ app.whenReady().then(async () => {
   const fixturePath = path.join(fixtureDirectory, 'smoke.md');
   const lineEndingPath = path.join(fixtureDirectory, 'crlf.md');
   const imageFixturePath = path.join(fixtureDirectory, 'smoke-image.png');
+  const absoluteImageFixturePath = path.join(fixtureDirectory, 'absolute-image.md');
   const exportedHtmlPath = path.join(fixtureDirectory, 'smoke-export.html');
   fs.writeFileSync(fixturePath, '# Smoke fixture\n\ninitial text\n', 'utf8');
   fs.writeFileSync(lineEndingPath, '\uFEFF# CRLF fixture\r\n\r\ninitial text\r\n', 'utf8');
   fs.writeFileSync(imageFixturePath, Buffer.from('smoke-image-bytes'));
+  fs.writeFileSync(absoluteImageFixturePath, `# Absolute image\n\n![local](${imageFixturePath})\n`, 'utf8');
   const originalShowOpenDialog = dialog.showOpenDialog.bind(dialog);
   const originalShowSaveDialog = dialog.showSaveDialog.bind(dialog);
   dialog.showOpenDialog = async (browserWindow, options) => {
@@ -358,6 +403,34 @@ app.whenReady().then(async () => {
   clipboardPasted = await readUi(window);
   if (!clipboardPasted.sourceText.includes('Smoke fixture') || !clipboardPasted.sourceText.includes('initial text')) {
     throw new Error(`Clipboard restore smoke failed: ${JSON.stringify(clipboardPasted)}`);
+  }
+
+  const clipboardImageBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  clipboard.writeImage(nativeImage.createFromBuffer(clipboardImageBytes));
+  const nativeClipboardImage = await window.webContents.executeJavaScript(`window.sora.readClipboardImage().then((image) => ({
+    hasImage: Boolean(image),
+    byteLength: image?.bytes?.byteLength ?? 0,
+  }))`);
+  if (!nativeClipboardImage.hasImage || nativeClipboardImage.byteLength === 0) {
+    throw new Error(`Native clipboard image bridge smoke failed: ${JSON.stringify(nativeClipboardImage)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const editor = document.querySelector('.cm-content');
+    if (!editor) throw new Error('Clipboard image paste target was not available.');
+    const data = new DataTransfer();
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data });
+    editor.dispatchEvent(event);
+  })()`);
+  const imagePasteDeadline = Date.now() + 5_000;
+  let imagePasted = await readUi(window);
+  while (Date.now() < imagePasteDeadline && !/assets\/clipboard-image(?:-\d+)?\.png/.test(imagePasted.sourceText)) {
+    await wait(100);
+    imagePasted = await readUi(window);
+  }
+  const pastedImageMatch = /assets\/clipboard-image(?:-\d+)?\.png/.exec(imagePasted.sourceText);
+  const pastedImagePath = pastedImageMatch ? path.join(fixtureDirectory, pastedImageMatch[0].replaceAll('/', path.sep)) : undefined;
+  if (!pastedImageMatch || !pastedImagePath || !fs.existsSync(pastedImagePath)) {
+    throw new Error(`Clipboard image paste smoke failed: ${JSON.stringify({ imagePasted, pastedImagePath })}`);
   }
 
   app.emit('second-instance', {}, ['electron', lineEndingPath]);
@@ -691,6 +764,17 @@ app.whenReady().then(async () => {
     throw new Error(`Invalid UTF-8 rejection smoke failed: ${JSON.stringify(invalidUtf8)}`);
   }
 
+  app.emit('second-instance', {}, ['electron', absoluteImageFixturePath]);
+  const absoluteImageDeadline = Date.now() + 5_000;
+  let absoluteImageOpened = await readUi(window);
+  while (Date.now() < absoluteImageDeadline && (absoluteImageOpened.documentName !== 'absolute-image.md' || !absoluteImageOpened.hasDataImage)) {
+    await wait(100);
+    absoluteImageOpened = await readUi(window);
+  }
+  if (absoluteImageOpened.documentName !== 'absolute-image.md' || !absoluteImageOpened.hasDataImage) {
+    throw new Error(`Windows absolute image preview smoke failed: ${JSON.stringify(absoluteImageOpened)}`);
+  }
+
   app.emit('second-instance', {}, ['electron', largeFixturePath]);
   const largeOpenDeadline = Date.now() + 15_000;
   let largeOpened = await readUi(window);
@@ -734,7 +818,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML source fallback smoke failed: ${JSON.stringify(complexSource)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, copiedText, clipboardPasted, clipboardCut, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recentOpened, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, nativeClipboardImage, imagePasted, copiedText, clipboardPasted, clipboardCut, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, absoluteImageOpened, largeOpened, complexLive, complexSource }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

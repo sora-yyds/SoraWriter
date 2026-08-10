@@ -24,6 +24,12 @@ export interface SoraAppInfo {
   version: string;
 }
 
+export interface ClipboardImage {
+  bytes: Uint8Array;
+  fileName: string;
+  mimeType: string;
+}
+
 export type SaveFileKind = 'markdown' | 'html' | 'diagnostics';
 
 export type DiagnosticLogLevel = 'info' | 'warn' | 'error';
@@ -37,7 +43,10 @@ export interface SoraBridge {
   getAppInfo(): Promise<SoraAppInfo>;
   openExternal(value: string): Promise<void>;
   openFileDialog(): Promise<string | undefined>;
+  authorizeRecentFile(filePath: string): Promise<string>;
   getDroppedFilePath(file: File): Promise<string | undefined>;
+  getDroppedImagePath(file: File): Promise<string | undefined>;
+  readClipboardImage(): Promise<ClipboardImage | undefined>;
   saveFileDialog(defaultPath?: string, kind?: SaveFileKind): Promise<string | undefined>;
   readFile(filePath: string): Promise<FileReadResult>;
   writeFileAtomic(filePath: string, sourceText: string, hasUtf8Bom?: boolean): Promise<FileWriteResult>;
@@ -57,9 +66,12 @@ export interface SoraBridge {
   onCloseRequest(listener: () => void): () => void;
   respondToClose(allow: boolean): Promise<void>;
   chooseAndCopyAttachment(documentPath?: string, documentId?: string): Promise<AttachmentCopyResult | undefined>;
+  copyAttachmentFromPath(sourcePath: string, documentPath?: string, documentId?: string): Promise<AttachmentCopyResult>;
+  copyAttachmentBytes(bytes: Uint8Array, fileName: string, mimeType: string, documentPath?: string, documentId?: string): Promise<AttachmentCopyResult>;
   migrateTemporaryAttachments(documentId: string, documentPath: string): Promise<void>;
   readDocumentAttachment(documentPath: string, relativePath: string): Promise<AttachmentReadResult>;
   readTemporaryAttachment(documentId: string, relativePath: string): Promise<AttachmentReadResult>;
+  readExternalImage(filePath: string): Promise<AttachmentReadResult>;
   exportDiagnostics(): Promise<string>;
   checkForUpdates(): Promise<UpdateInfo | undefined>;
   installUpdate(version: string): Promise<boolean>;

@@ -8,7 +8,7 @@ export type DocumentStatus =
   | 'recovery-available'
   | 'read-only';
 
-export type TransactionOrigin = 'source' | 'inline' | 'toolbar' | 'recovery' | 'ai';
+export type TransactionOrigin = 'source' | 'inline' | 'toolbar' | 'image' | 'recovery' | 'ai';
 
 export interface SelectionState {
   anchor: number;

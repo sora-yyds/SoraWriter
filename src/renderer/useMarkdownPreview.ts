@@ -55,8 +55,10 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
     };
   }, [options.allowRawHtml, profile.previewStrategy, refreshToken, sourceText]);
 
+  const visibleResult = renderedSourceRef.current === sourceText ? result : undefined;
+
   return {
-    result,
+    result: visibleResult,
     pending,
     error,
     needsRefresh,

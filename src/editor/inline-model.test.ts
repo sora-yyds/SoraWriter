@@ -46,4 +46,35 @@ describe('inline source model', () => {
     expect(applyInlineBlockEdit('- **one**\n> quote', blocks[0]!, 'two')).toBe('- two\n> quote');
     expect(applyInlineBlockEdit('- **one**\n> quote', blocks[1]!, 'updated')).toBe('- **one**\n> updated');
   });
+
+  it('recognizes front matter only at the beginning and limits its source range', () => {
+    const source = '\n---\ntitle: Notes\n---\n\n# Heading\n\n---\n\nBody';
+    const blocks = parseInlineBlocks(source);
+
+    expect(blocks[0]).toMatchObject({
+      kind: 'placeholder',
+      placeholderType: 'Front Matter',
+      sourceText: '---\ntitle: Notes\n---',
+    });
+    expect(blocks[1]).toMatchObject({ kind: 'heading', content: 'Heading' });
+    expect(blocks[2]).toMatchObject({ kind: 'placeholder', placeholderType: '复杂 Markdown 块', sourceText: '---' });
+    expect(blocks[3]).toMatchObject({ kind: 'paragraph', content: 'Body' });
+  });
+
+  it('does not let an unclosed front matter marker consume the document', () => {
+    const blocks = parseInlineBlocks('---\n# Still visible\n\nParagraph');
+    expect(blocks.map((block) => block.kind)).toEqual(['placeholder', 'heading', 'paragraph']);
+    expect(blocks[0]?.placeholderType).toBe('复杂 Markdown 块');
+  });
+
+  it('groups consecutive table rows into one source-only placeholder', () => {
+    const blocks = parseInlineBlocks('| A | B |\n| - | - |\n| 1 | 2 |\n\nAfter');
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]).toMatchObject({
+      kind: 'placeholder',
+      placeholderType: '复杂 Markdown 块',
+      sourceText: '| A | B |\n| - | - |\n| 1 | 2 |',
+    });
+    expect(blocks[1]).toMatchObject({ kind: 'paragraph', content: 'After' });
+  });
 });

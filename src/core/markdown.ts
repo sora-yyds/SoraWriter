@@ -2,7 +2,7 @@ import { toString } from 'mdast-util-to-string';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
-import rehypeSanitize from 'rehype-sanitize';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
@@ -11,7 +11,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
-import type { Code, Heading, Html, Root } from 'mdast';
+import type { Code, Heading, Html, Image, Root } from 'mdast';
 
 export interface OutlineItem {
   id: string;
@@ -47,6 +47,31 @@ export interface MarkdownRenderOptions {
 }
 
 const offsetOf = (value: number | undefined): number => value ?? 0;
+
+const localImageProtocol = 'sorawriter-image';
+const markdownSanitizeSchema = {
+  ...defaultSchema,
+  protocols: {
+    ...defaultSchema.protocols,
+    src: [...(defaultSchema.protocols?.src ?? []), localImageProtocol],
+  },
+};
+
+function protectLocalImagePaths(tree: Root, sourceText: string): void {
+  visit(tree, 'image', (node: Image) => {
+    let localPath = node.url;
+    const startOffset = node.position?.start.offset;
+    const endOffset = node.position?.end.offset;
+    if (startOffset !== undefined && endOffset !== undefined) {
+      const rawImage = sourceText.slice(startOffset, endOffset);
+      const rawMatch = /^!\[[^\]\n]*\]\((?:<([^>\n]+)>|([^)\n]+))/.exec(rawImage);
+      const rawDestination = rawMatch?.[1] ?? rawMatch?.[2];
+      if (rawDestination) localPath = rawDestination.replaceAll('\\\\', '\\');
+    }
+    if (!/^(?:[a-z]:[\\/]|\\\\)/i.test(localPath)) return;
+    node.url = `${localImageProtocol}:${encodeURIComponent(localPath)}`;
+  });
+}
 
 function collectDerivedData(tree: Root, allowRawHtml: boolean) {
   const outline: OutlineItem[] = [];
@@ -124,13 +149,14 @@ export async function renderMarkdown(
   if (allowRawHtml) processor.use(rehypeRaw);
 
   processor
-    .use(rehypeSanitize)
+    .use(rehypeSanitize, markdownSanitizeSchema)
     .use(rehypeKatex)
     .use(rehypeHighlight, { detect: false })
     .use(rehypeStringify);
 
   const tree = processor.parse(sourceText) as Root;
   throwIfAborted();
+  protectLocalImagePaths(tree, sourceText);
   const derived = collectDerivedData(tree, allowRawHtml);
   const transformed = await processor.run(tree);
   throwIfAborted();

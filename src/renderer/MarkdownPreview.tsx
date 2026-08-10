@@ -40,13 +40,27 @@ async function enhancePreview(
   const images = Array.from(container.querySelectorAll<HTMLImageElement>('img[src]'));
   await Promise.all(images.map(async (image) => {
     const source = image.getAttribute('src');
-    if (!source || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(source)) return;
+    if (!source) return;
+    let externalPath: string | undefined;
+    if (source.startsWith('sorawriter-image:')) {
+      try {
+        externalPath = decodeURIComponent(source.slice('sorawriter-image:'.length));
+      } catch {
+        return;
+      }
+    } else if (/^[a-z]:[\\/]|^\\\\/i.test(source)) {
+      externalPath = source;
+    } else if (/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(source)) {
+      return;
+    }
     try {
-      const resolved = documentPath
-        ? await window.sora.readDocumentAttachment(documentPath, source)
-        : documentId
-          ? await window.sora.readTemporaryAttachment(documentId, source)
-          : undefined;
+      const resolved = externalPath
+        ? await window.sora.readExternalImage(externalPath)
+        : documentPath
+          ? await window.sora.readDocumentAttachment(documentPath, source)
+          : documentId
+            ? await window.sora.readTemporaryAttachment(documentId, source)
+            : undefined;
       if (resolved && isActive()) image.src = resolved.dataUrl;
     } catch {
       // Keep the original relative path visible when an attachment cannot be read.

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, readdir, rename, rm, stat, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { normalizeFilePath } from './filesystem.js';
@@ -22,12 +22,30 @@ const mimeTypes: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
+const extensionsByMimeType: Record<string, string> = Object.fromEntries(
+  Object.entries(mimeTypes).map(([extension, mimeType]) => [mimeType, extension]),
+);
+
+const maxAttachmentBytes = 10 * 1024 * 1024;
+
+export function isSupportedImagePath(value: string): boolean {
+  return Boolean(mimeTypes[extname(value).toLowerCase()]);
+}
+
 const safeName = (value: string): string => {
   const parsed = parse(basename(value));
   const stem = parsed.name.replace(/[<>:"/\\|?*]/g, '-').trim() || 'image';
   const extension = extname(parsed.base).replace(/[^a-zA-Z0-9.]/g, '').toLowerCase();
   return `${stem.slice(0, 120)}${extension}`;
 };
+
+function safeImageName(fileName: string, mimeType?: string): string {
+  const named = safeName(fileName);
+  const namedExtension = extname(named).toLowerCase();
+  if (mimeTypes[namedExtension] && (!mimeType || mimeTypes[namedExtension] === mimeType.toLowerCase())) return named;
+  const fallbackExtension = mimeType ? extensionsByMimeType[mimeType.toLowerCase()] : undefined;
+  return `${parse(named).name || 'image'}${fallbackExtension ?? '.png'}`;
+}
 
 async function uniquePath(directory: string, fileName: string): Promise<string> {
   const parsed = parse(fileName);
@@ -96,6 +114,65 @@ export async function copyTemporaryAttachment(
   }
 }
 
+function assertImageBytes(bytes: Uint8Array, fileName: string, mimeType: string): { bytes: Uint8Array; fileName: string } {
+  if (!(bytes instanceof Uint8Array)) throw new Error('Image bytes are required.');
+  if (bytes.byteLength === 0) throw new Error('The image is empty.');
+  if (bytes.byteLength > maxAttachmentBytes) throw new Error('Attachment is too large.');
+  const declaredMimeType = mimeType.trim().toLowerCase().split(';', 1)[0] ?? '';
+  const normalizedMimeType = declaredMimeType || mimeTypes[extname(fileName).toLowerCase()] || '';
+  if (!extensionsByMimeType[normalizedMimeType]) throw new Error('Attachment type is not allowed.');
+  return { bytes, fileName: safeImageName(fileName, normalizedMimeType) };
+}
+
+async function copyAttachmentBytesToDirectory(
+  bytes: Uint8Array,
+  fileName: string,
+  assetsDirectory: string,
+  temporary = false,
+): Promise<AttachmentCopyResult> {
+  await mkdir(assetsDirectory, { recursive: true });
+  const targetPath = await uniquePath(assetsDirectory, fileName);
+  const temporaryPath = join(assetsDirectory, `.${basename(targetPath)}.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporaryPath, bytes);
+    await rename(temporaryPath, targetPath);
+    return {
+      absolutePath: targetPath,
+      relativePath: `assets/${basename(targetPath)}`,
+      ...(temporary ? { temporary: true } : {}),
+    };
+  } finally {
+    await unlink(temporaryPath).catch(() => undefined);
+  }
+}
+
+export async function copyAttachmentBytes(
+  bytes: Uint8Array,
+  fileName: string,
+  mimeType: string,
+  documentInputPath: string,
+): Promise<AttachmentCopyResult> {
+  const validated = assertImageBytes(bytes, fileName, mimeType);
+  const documentPath = normalizeFilePath(documentInputPath);
+  return copyAttachmentBytesToDirectory(validated.bytes, validated.fileName, join(dirname(documentPath), 'assets'));
+}
+
+export async function copyTemporaryAttachmentBytes(
+  bytes: Uint8Array,
+  fileName: string,
+  mimeType: string,
+  userDataPath: string,
+  documentId: string,
+): Promise<AttachmentCopyResult> {
+  const validated = assertImageBytes(bytes, fileName, mimeType);
+  return copyAttachmentBytesToDirectory(
+    validated.bytes,
+    validated.fileName,
+    temporaryAssetsDirectory(userDataPath, documentId),
+    true,
+  );
+}
+
 export async function migrateTemporaryAttachments(
   userDataPath: string,
   documentId: string,
@@ -146,6 +223,15 @@ export async function migrateTemporaryAttachments(
   }
 }
 
+async function readImageFileAt(targetPath: string): Promise<AttachmentReadResult> {
+  const extension = extname(targetPath).toLowerCase();
+  const mimeType = mimeTypes[extension];
+  if (!mimeType) throw new Error('Attachment type is not allowed.');
+  const bytes = await readFile(targetPath);
+  if (bytes.byteLength > maxAttachmentBytes) throw new Error('Attachment is too large to preview.');
+  return { dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}` };
+}
+
 async function readAttachmentAt(assetsDirectory: string, relativeInputPath: string): Promise<AttachmentReadResult> {
   if (isAbsolute(relativeInputPath)) throw new Error('Attachment path must be relative.');
   const targetPath = resolve(dirname(assetsDirectory), relativeInputPath.replaceAll('/', '\\'));
@@ -153,12 +239,12 @@ async function readAttachmentAt(assetsDirectory: string, relativeInputPath: stri
   if (!targetRelativePath || targetRelativePath.startsWith('..') || isAbsolute(targetRelativePath)) {
     throw new Error('Attachment path is outside the document assets directory.');
   }
-  const extension = extname(targetPath).toLowerCase();
-  const mimeType = mimeTypes[extension];
-  if (!mimeType) throw new Error('Attachment type is not allowed.');
-  const bytes = await readFile(targetPath);
-  if (bytes.byteLength > 10 * 1024 * 1024) throw new Error('Attachment is too large to preview.');
-  return { dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}` };
+  return readImageFileAt(targetPath);
+}
+
+export async function readExternalImage(inputPath: string): Promise<AttachmentReadResult> {
+  const targetPath = normalizeFilePath(inputPath);
+  return readImageFileAt(targetPath);
 }
 
 export async function readDocumentAttachment(

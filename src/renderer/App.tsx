@@ -17,6 +17,8 @@ export function App() {
   controllerRef.current = controller;
   const { document, undoDepth, redoDepth } = controller.snapshot;
   const t = controller.t;
+  const isImageFile = (file: File): boolean => file.type.startsWith('image/')
+    || /\.(?:gif|jpe?g|png|svg|webp)$/i.test(file.name);
   const commands = useMemo(() => createCommandRegistry({
     newDocument: () => controllerRef.current.newDocument(),
     openDocument: () => controllerRef.current.openDocument(),
@@ -66,7 +68,7 @@ export function App() {
         <div className="welcome-recent">
           <h2>{t('welcome.recent')}</h2>
           {controller.recentFiles.slice(0, 8).map((recent) => (
-            <button key={recent.filePath} type="button" onClick={() => void controller.openDocumentPath(recent.filePath)}>
+            <button key={recent.filePath} type="button" onClick={() => void controller.openRecentDocumentPath(recent.filePath)}>
               {recent.filePath.split(/[\\/]/).at(-1)}
             </button>
           ))}
@@ -127,7 +129,21 @@ export function App() {
       onDrop={(event) => {
         event.preventDefault();
         const file = event.dataTransfer.files[0];
-        if (file) void controller.openDroppedFile(file);
+        if (!file) return;
+        if (isImageFile(file)) void controller.insertImageFile(file);
+        else void controller.openDroppedFile(file);
+      }}
+      onPasteCapture={(event) => {
+        const item = [...event.clipboardData.items].find((candidate) => candidate.kind === 'file' && candidate.type.startsWith('image/'));
+        const file = item?.getAsFile() ?? [...event.clipboardData.files].find(isImageFile);
+        if (!file) {
+          if ([...event.clipboardData.types].some((type) => type.startsWith('text/'))) return;
+          event.preventDefault();
+          void controller.insertClipboardImage();
+          return;
+        }
+        event.preventDefault();
+        void controller.insertImageFile(file);
       }}
     >
       <header className="topbar">
@@ -296,7 +312,7 @@ export function App() {
                       type="button"
                       key={recent.filePath}
                       title={recent.filePath}
-                      onClick={() => void controller.openDocumentPath(recent.filePath)}
+                      onClick={() => void controller.openRecentDocumentPath(recent.filePath)}
                     >
                       {recent.filePath.split(/[\\/]/).at(-1)}
                     </button>
