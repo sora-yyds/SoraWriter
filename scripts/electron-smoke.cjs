@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -40,6 +40,9 @@ async function readUi(window) {
     hasRawHtmlSandbox: Boolean(document.querySelector('iframe.raw-html-sandbox[sandbox]')),
     hasConflictBanner: Boolean(document.querySelector('.conflict-banner')),
     hasConflictDiff: Boolean(document.querySelector('.conflict-diff')),
+    hasUpdateBanner: Boolean(document.querySelector('.update-banner')),
+    hasInstallUpdateButton: [...document.querySelectorAll('.update-banner button')].some((button) => button.textContent?.includes('下载并安装')),
+    operationError: document.querySelector('.error-banner')?.textContent?.trim() ?? '',
     csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
     requireType: typeof require,
     processType: typeof process,
@@ -73,6 +76,18 @@ app.setPath('userData', smokeUserData);
 
 app.whenReady().then(async () => {
   await import(pathToFileURL(path.resolve(__dirname, '../.vite/build/main.js')).href);
+  ipcMain.removeHandler('updates:check');
+  ipcMain.handle('updates:check', () => ({
+    version: '9.9.9',
+    name: 'SoraWriter Update Smoke',
+    releaseUrl: 'https://github.com/sora-yyds/SoraWriter/releases/tag/v9.9.9',
+    installer: {
+      name: 'SoraWriter-9.9.9 Setup.exe',
+      downloadUrl: 'https://github.com/sora-yyds/SoraWriter/releases/download/v9.9.9/SoraWriter-9.9.9%20Setup.exe',
+      size: 1,
+      sha256: '0'.repeat(64),
+    },
+  }));
   const window = await waitForWindow();
   await wait(250);
 
@@ -102,6 +117,22 @@ app.whenReady().then(async () => {
   const fileMenuLabels = applicationMenu?.items.find((item) => item.label === '文件')?.submenu?.items.map((item) => item.label) ?? [];
   if (!fileMenuLabels.includes('新建') || !fileMenuLabels.includes('打开') || !fileMenuLabels.includes('保存') || !fileMenuLabels.includes('另存为')) {
     throw new Error(`File command menu smoke failed: ${JSON.stringify(fileMenuLabels)}`);
+  }
+  const saveMenuItem = applicationMenu?.items.find((item) => item.label === '文件')?.submenu?.items.find((item) => item.label === '保存');
+  if (saveMenuItem?.accelerator !== 'CmdOrCtrl+S') {
+    throw new Error(`Fixed shortcut menu smoke failed: ${JSON.stringify(saveMenuItem?.accelerator)}`);
+  }
+  const updateMenuItem = applicationMenu?.items.find((item) => item.label === '帮助')?.submenu?.items.find((item) => item.label === '检查更新');
+  if (!updateMenuItem?.click) throw new Error('Update menu command was not registered.');
+  updateMenuItem.click(updateMenuItem, window, undefined);
+  const updateDeadline = Date.now() + 3_000;
+  let updateAvailable = await readUi(window);
+  while (Date.now() < updateDeadline && !updateAvailable.hasUpdateBanner) {
+    await wait(100);
+    updateAvailable = await readUi(window);
+  }
+  if (!updateAvailable.hasUpdateBanner || !updateAvailable.hasInstallUpdateButton) {
+    throw new Error(`Verified update UI smoke failed: ${JSON.stringify(updateAvailable)}`);
   }
 
   await window.webContents.executeJavaScript(`(() => {
@@ -369,7 +400,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

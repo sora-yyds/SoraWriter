@@ -58,7 +58,7 @@
 
 - 本机轮转日志
 - 一键脱敏诊断导出
-- GitHub Release 检查和用户确认式更新
+- GitHub Release 检查、官方安装器 SHA-256 校验和用户确认式安装器接管
 - 解析/渲染防抖、可取消任务和重任务降级
 - 1 MB/10 万行性能基线
 
@@ -76,7 +76,7 @@
 
 ## Current execution note
 
-M5 收尾实现已覆盖许可证治理、1 MB/10 万行性能策略、可取消/延迟预览、Live 常用 inline mark、列表/引用源标记保留、复杂块源码回退、未保存附件临时迁移、关闭保存握手和 Windows CI。M6 已完成自动检查、真实 Electron UI 冒烟（包含 CodeMirror 查找/替换）以及 Squirrel/ZIP 产物生成；共享 core 的 Android 离线验证也已通过。下一步聚焦干净 Windows 安装器与系统交互人工验收，再进入 Android 系统文件访问和外壳技术验证。
+M5 收尾实现已覆盖许可证治理、1 MB/10 万行性能策略、可取消/延迟预览、Live 常用 inline mark、列表/引用源标记保留、复杂块源码回退、未保存附件临时迁移、关闭保存握手和 Windows CI。M6 已完成自动检查、真实 Electron UI 冒烟（包含 CodeMirror 查找/替换、固定快捷键和更新检查 UI）、官方安装器 SHA-256 校验逻辑以及 Squirrel/ZIP 产物生成；共享 core 的 Android 离线验证也已通过。下一步聚焦干净 Windows 安装器与系统交互人工验收，再进入 Android 系统文件访问和外壳技术验证。
 
 ## 延后路线
 

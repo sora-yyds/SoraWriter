@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createCommandRegistry } from './commands.js';
+import { createCommandRegistry, electronAcceleratorForCommand } from './commands.js';
 
 describe('fixed command registry', () => {
   it('maps the fixed save shortcuts without conflating Save As', () => {
@@ -21,6 +21,9 @@ describe('fixed command registry', () => {
     expect(registry.commandForShortcut({ key: 'S', ctrlOrMeta: true, shift: true })).toBe('save-as-document');
     expect(registry.commandForShortcut({ key: 's', ctrlOrMeta: false, shift: false })).toBeUndefined();
     expect(registry.commandForShortcut({ key: 's', ctrlOrMeta: true, shift: false, isComposing: true })).toBeUndefined();
+    expect(registry.commandForShortcut({ key: 'z', ctrlOrMeta: true, shift: false })).toBe('undo');
+    expect(registry.commandForShortcut({ key: 'z', ctrlOrMeta: true, shift: true })).toBe('redo');
+    expect(electronAcceleratorForCommand('save-as-document')).toBe('CmdOrCtrl+Shift+S');
   });
 
   it('executes actions through the registered command id', async () => {

@@ -44,9 +44,15 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   { id: 'export-html', action: 'exportHtml', labelKey: 'toolbar.exportHtml' },
   { id: 'export-diagnostics', action: 'exportDiagnostics', labelKey: 'toolbar.exportDiagnostics' },
   { id: 'check-updates', action: 'checkForUpdates', labelKey: 'toolbar.checkUpdates' },
-  { id: 'undo', action: 'undo', labelKey: 'toolbar.undo' },
-  { id: 'redo', action: 'redo', labelKey: 'toolbar.redo' },
+  { id: 'undo', action: 'undo', labelKey: 'toolbar.undo', shortcut: { key: 'z' } },
+  { id: 'redo', action: 'redo', labelKey: 'toolbar.redo', shortcut: { key: 'z', shift: true } },
 ];
+
+export function electronAcceleratorForCommand(id: CommandId): string | undefined {
+  const shortcut = COMMAND_DEFINITIONS.find((definition) => definition.id === id)?.shortcut;
+  if (!shortcut) return undefined;
+  return `CmdOrCtrl+${shortcut.shift ? 'Shift+' : ''}${shortcut.key.toUpperCase()}`;
+}
 
 export interface ShortcutInput {
   key: string;

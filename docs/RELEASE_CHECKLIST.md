@@ -18,9 +18,9 @@
 - 自动检查、真实 Electron UI 冒烟和 Windows Forge 打包均通过。
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
-- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
-- 安装器 SHA-256：`BB865D47DE7E94E74980E33B4C4D09D2CFCEDA06E64A8A1CDD5806EC32E02EB1`
-- 便携包 SHA-256：`DE5C6BB233672FF4BAD23012FABF3C6DB30148406BD4DEFDB1BA081060F45634`
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
+- 安装器 SHA-256：`6669BCDD04BB8E016933D91EFE9D8D1861B4B7085EC4013E2245CFAA8962EED6`
+- 便携包 SHA-256：`237723F53052AB0F2868AF54ECD3C1AFF04F550EC1BC76F6C8C52DC3EBEF9F41`
 
 ## Windows 冒烟
 
@@ -37,12 +37,12 @@
 - CommonMark/GFM、Front Matter、KaTeX、Mermaid、代码高亮和重复标题大纲通过 fixture。
 - Live 模式中的复杂块占位卡片显示类型/状态/摘要，并可通过“编辑源码”定位到 Source 源范围。
 - 原始 HTML 默认过滤；显式开启时显示文档级警告、经过白名单清洗并放入无脚本 sandbox iframe。
-- 导出 HTML、导出脱敏诊断和检查 GitHub Release 都需要用户显式操作。
+- 导出 HTML、导出脱敏诊断和检查 GitHub Release 都需要用户显式操作；检测到带 SHA-256 digest 的官方安装器后，下载和安装仍需再次确认，下载完成后由安装器接管，不静默替换。
 - 系统/浅色/深色主题、中文输入法组合输入、快捷键和无障碍对比度可用。
 
 ## 发布信任说明
 
-2.0 暂不购买 Windows 商业代码签名证书。安装器和便携包通过 GitHub Releases 提供，首次运行可能出现 SmartScreen 未知发布者提示；发布说明必须明确来源、校验和以及用户确认步骤。更新检查只展示新 Release 并打开官方页面，不在后台静默替换安装文件。
+2.0 暂不购买 Windows 商业代码签名证书。安装器和便携包通过 GitHub Releases 提供，首次运行可能出现 SmartScreen 未知发布者提示；发布说明必须明确来源、校验和以及用户确认步骤。更新检查只接受官方 GitHub Release；带 SHA-256 digest 的安装器可在用户确认后下载、校验并交给安装器启动，未签名版本不在后台静默替换安装文件。
 
 ## Android 技术验证（后续）
 

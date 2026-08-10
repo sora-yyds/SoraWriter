@@ -9,6 +9,7 @@ import {
 import type { RecoverySnapshot } from '../platform/recovery.js';
 import type { RecentFile } from '../platform/settings.js';
 import { renderMarkdown } from '../core/markdown.js';
+import type { UpdateInfo } from '../platform/updater.js';
 import { createTranslator, type Locale } from './i18n.js';
 
 export type EditorMode = 'source' | 'split' | 'live';
@@ -34,7 +35,7 @@ export function useDocumentController() {
   const [snapshotDebounceMs, setSnapshotDebounceMs] = useState(1_500);
   const [snapshotMaxPerDocument, setSnapshotMaxPerDocument] = useState(10);
   const [snapshotRetentionDays, setSnapshotRetentionDays] = useState(7);
-  const [updateInfo, setUpdateInfo] = useState<{ version: string; name: string; releaseUrl: string }>();
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo>();
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
   const [trustedRawHtmlKeys, setTrustedRawHtmlKeys] = useState<string[]>([]);
@@ -411,6 +412,21 @@ export function useDocumentController() {
     }
   };
 
+  const installUpdate = async (): Promise<boolean> => {
+    const selectedUpdate = updateInfo;
+    if (!selectedUpdate?.installer) return false;
+    if (isUnsaved(sessionRef.current.snapshot) && !await saveDocument()) return false;
+    try {
+      const started = await window.sora.installUpdate(selectedUpdate.version);
+      if (!started) return false;
+      setOperationError(undefined);
+      return true;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      return false;
+    }
+  };
+
   const setTheme = async (nextTheme: 'system' | 'light' | 'dark') => {
     setThemeState(nextTheme);
     await window.sora.updateSettings({ theme: nextTheme });
@@ -480,6 +496,7 @@ export function useDocumentController() {
     exportHtml,
     exportDiagnostics,
     checkForUpdates,
+    installUpdate,
     updateInfo,
     clearUpdateInfo: () => setUpdateInfo(undefined),
     allowRawHtml: snapshot.document.status === 'clean'

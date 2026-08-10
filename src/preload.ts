@@ -58,6 +58,7 @@ const bridge: SoraBridge = {
     ipcRenderer.invoke('attachment:read-temp', documentId, relativePath),
   exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export'),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  installUpdate: (version: string) => ipcRenderer.invoke('updates:install', version),
   logDiagnostic: (level: Parameters<SoraBridge['logDiagnostic']>[0], message: string, context?: Record<string, unknown>) =>
     ipcRenderer.invoke('diagnostics:log', level, message, context),
 };

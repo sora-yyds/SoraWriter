@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SourceEditor } from './SourceEditor.js';
 import { InlineEditor } from '../editor/InlineEditor.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
@@ -13,20 +13,22 @@ export function App() {
   const [appInfo, setAppInfo] = useState<{ name: string; version: string }>();
   const [recoveryPreviewId, setRecoveryPreviewId] = useState<string>();
   const controller = useDocumentController();
+  const controllerRef = useRef(controller);
+  controllerRef.current = controller;
   const { document, undoDepth, redoDepth } = controller.snapshot;
   const t = controller.t;
-  const commands = createCommandRegistry({
-    newDocument: controller.newDocument,
-    openDocument: controller.openDocument,
-    saveDocument: controller.saveDocument,
-    saveAsDocument: controller.saveAsDocument,
-    insertImage: controller.insertImage,
-    exportHtml: controller.exportHtml,
-    exportDiagnostics: controller.exportDiagnostics,
-    checkForUpdates: controller.checkForUpdates,
-    undo: controller.undo,
-    redo: controller.redo,
-  });
+  const commands = useMemo(() => createCommandRegistry({
+    newDocument: () => controllerRef.current.newDocument(),
+    openDocument: () => controllerRef.current.openDocument(),
+    saveDocument: () => controllerRef.current.saveDocument(),
+    saveAsDocument: () => controllerRef.current.saveAsDocument(),
+    insertImage: () => controllerRef.current.insertImage(),
+    exportHtml: () => controllerRef.current.exportHtml(),
+    exportDiagnostics: () => controllerRef.current.exportDiagnostics(),
+    checkForUpdates: () => controllerRef.current.checkForUpdates(),
+    undo: () => controllerRef.current.undo(),
+    redo: () => controllerRef.current.redo(),
+  }), []);
   const modeLabels: Record<EditorMode, string> = {
     source: t('mode.source'),
     split: t('mode.split'),
@@ -92,7 +94,7 @@ export function App() {
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [controller]);
+  }, [commands]);
 
   useEffect(() => window.sora.onCommand((commandId) => {
     void commands.execute(commandId);
@@ -255,7 +257,12 @@ export function App() {
       {controller.updateInfo ? (
         <div className="update-banner" role="status">
           <span>{t('update.found', { version: controller.updateInfo.version, name: controller.updateInfo.name })}</span>
-          <button type="button" onClick={() => void window.sora.openExternal(controller.updateInfo!.releaseUrl)}>{t('update.open')}</button>
+          {controller.updateInfo.installer ? (
+            <button type="button" onClick={() => void controller.installUpdate()}>{t('update.install')}</button>
+          ) : null}
+          <button type="button" onClick={() => void window.sora.openExternal(controller.updateInfo!.releaseUrl)}>
+            {controller.updateInfo.installer ? t('update.details') : t('update.open')}
+          </button>
           <button type="button" onClick={controller.clearUpdateInfo}>{t('update.close')}</button>
         </div>
       ) : null}

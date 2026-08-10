@@ -62,5 +62,6 @@ export interface SoraBridge {
   readTemporaryAttachment(documentId: string, relativePath: string): Promise<AttachmentReadResult>;
   exportDiagnostics(): Promise<string>;
   checkForUpdates(): Promise<UpdateInfo | undefined>;
+  installUpdate(version: string): Promise<boolean>;
   logDiagnostic(level: DiagnosticLogLevel, message: string, context?: Record<string, unknown>): Promise<void>;
 }

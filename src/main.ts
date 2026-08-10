@@ -17,13 +17,15 @@ import {
 } from './platform/recovery.js';
 import { isSettingsPatch, loadSettings, revokeRawHtmlDocument, touchRecentFile, trustRawHtmlDocument, updateSettings } from './platform/settings.js';
 import { exportDiagnostics, writeLog } from './platform/logger.js';
-import { checkForUpdates } from './platform/updater.js';
-import type { CommandId } from './ui/commands.js';
+import { checkForUpdates, downloadVerifiedInstaller, type UpdateInfo } from './platform/updater.js';
+import { electronAcceleratorForCommand, type CommandId } from './ui/commands.js';
 
 let mainWindow: BrowserWindow | undefined;
 let pendingOpenPath: string | undefined;
 let closeRequestPending = false;
 let forceClose = false;
+let pendingUpdate: UpdateInfo | undefined;
+let updateInstallPending = false;
 
 const authorizedFilePaths = new Set<string>();
 const watchedFiles = new Map<string, FSWatcher>();
@@ -71,10 +73,10 @@ const createApplicationMenu = (): void => {
     {
       label: '文件',
       submenu: [
-        { label: '新建', click: sendCommand('new-document') },
-        { label: '打开', click: sendCommand('open-document') },
-        { label: '保存', click: sendCommand('save-document') },
-        { label: '另存为', click: sendCommand('save-as-document') },
+        { label: '新建', accelerator: electronAcceleratorForCommand('new-document'), click: sendCommand('new-document') },
+        { label: '打开', accelerator: electronAcceleratorForCommand('open-document'), click: sendCommand('open-document') },
+        { label: '保存', accelerator: electronAcceleratorForCommand('save-document'), click: sendCommand('save-document') },
+        { label: '另存为', accelerator: electronAcceleratorForCommand('save-as-document'), click: sendCommand('save-as-document') },
         { type: 'separator' },
         { label: '导出 HTML', click: sendCommand('export-html') },
         { type: 'separator' },
@@ -84,8 +86,13 @@ const createApplicationMenu = (): void => {
     {
       label: '编辑',
       submenu: [
-        { label: '撤销', click: sendCommand('undo') },
-        { label: '重做', click: sendCommand('redo') },
+        { label: '撤销', accelerator: electronAcceleratorForCommand('undo'), click: sendCommand('undo') },
+        { label: '重做', accelerator: electronAcceleratorForCommand('redo'), click: sendCommand('redo') },
+        { type: 'separator' },
+        { role: 'cut', label: '剪切' },
+        { role: 'copy', label: '复制' },
+        { role: 'paste', label: '粘贴' },
+        { role: 'selectAll', label: '全选' },
         { type: 'separator' },
         { label: '插入图片', click: sendCommand('insert-image') },
       ],
@@ -427,12 +434,69 @@ if (!lockAcquired) {
 
     ipcMain.handle('updates:check', async () => {
       try {
-        return await checkForUpdates(fetch, app.getVersion());
+        pendingUpdate = await checkForUpdates(fetch, app.getVersion());
+        return pendingUpdate;
       } catch (error) {
         await writeLog(app.getPath('userData'), 'warn', 'Update check failed.', {
           error: error instanceof Error ? error.message : String(error),
         });
         throw error;
+      }
+    });
+
+    ipcMain.handle('updates:install', async (_event, version: unknown) => {
+      if (typeof version !== 'string' || pendingUpdate?.version !== version) {
+        throw new Error('The selected update is no longer the verified pending release.');
+      }
+      if (!pendingUpdate.installer) {
+        throw new Error('This release does not provide a SHA-256 verified Windows installer.');
+      }
+      if (updateInstallPending) throw new Error('An update installation is already in progress.');
+      const selectedUpdate = pendingUpdate;
+
+      const settings = await loadSettings(app.getPath('userData'));
+      const isChinese = settings.locale === 'zh-CN';
+      const confirmation = await dialog.showMessageBox(mainWindow!, {
+        type: 'question',
+        title: 'SoraWriter',
+        message: isChinese
+          ? `下载并安装 SoraWriter ${selectedUpdate.version}？`
+          : `Download and install SoraWriter ${selectedUpdate.version}?`,
+        detail: isChinese
+          ? '安装器将从官方 GitHub Release 下载，经 SHA-256 校验后启动。SoraWriter 随后退出，由安装器接管；不会静默替换程序。'
+          : 'The installer will be downloaded from the official GitHub Release, verified with SHA-256, and then launched. SoraWriter will exit and hand control to the installer; no silent replacement is performed.',
+        buttons: isChinese ? ['下载并安装', '取消'] : ['Download and install', 'Cancel'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (confirmation.response !== 0) return false;
+
+      updateInstallPending = true;
+      mainWindow?.setEnabled(false);
+      try {
+        const installerPath = await downloadVerifiedInstaller(
+          selectedUpdate,
+          path.join(app.getPath('userData'), 'updates'),
+        );
+        await writeLog(app.getPath('userData'), 'info', 'Verified update installer downloaded.', {
+          version: selectedUpdate.version,
+        });
+        const launchError = await shell.openPath(installerPath);
+        if (launchError) throw new Error(`The verified update installer could not be opened: ${launchError}`);
+        forceClose = true;
+        app.quit();
+        return true;
+      } catch (error) {
+        mainWindow?.setEnabled(true);
+        mainWindow?.focus();
+        await writeLog(app.getPath('userData'), 'error', 'Update installation failed.', {
+          version: selectedUpdate.version,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      } finally {
+        updateInstallPending = false;
       }
     });
 
