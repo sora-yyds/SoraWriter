@@ -192,7 +192,9 @@ function createInlineContent(sourceText: string, locale: Locale) {
                   ? t('placeholder.math')
                   : block.placeholderType === 'Front Matter'
                     ? t('placeholder.frontMatter')
-                    : t('placeholder.complex'),
+                    : block.placeholderType === '原始 HTML'
+                      ? t('placeholder.rawHtml')
+                      : t('placeholder.complex'),
             }),
             placeholderState: t('placeholder.state'),
             editSourceLabel: t('placeholder.editSource'),

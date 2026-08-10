@@ -46,6 +46,9 @@ async function readUi(window) {
     operationError: document.querySelector('.error-banner')?.textContent?.trim() ?? '',
     hasDeferredPreviewNotice: [...document.querySelectorAll('.preview-notice')].some((node) => node.textContent?.includes('文档较大')),
     hasMarkdownPreview: Boolean(document.querySelector('.markdown-preview')),
+    placeholderCount: document.querySelectorAll('[data-md-placeholder]').length,
+    placeholderTypes: [...document.querySelectorAll('[data-md-placeholder]')].map((node) => node.getAttribute('data-md-placeholder')),
+    hasPlaceholderEditSource: Boolean(document.querySelector('[data-md-placeholder] [data-md-edit-source]')),
     csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
     requireType: typeof require,
     processType: typeof process,
@@ -450,9 +453,34 @@ app.whenReady().then(async () => {
   const rawFixturePath = path.join(fixtureDirectory, 'raw.md');
   const invalidUtf8Path = path.join(fixtureDirectory, 'invalid-utf8.md');
   const largeFixturePath = path.join(fixtureDirectory, 'large.md');
+  const complexFixturePath = path.join(fixtureDirectory, 'complex.md');
   fs.writeFileSync(rawFixturePath, '<div><strong>safe raw block</strong></div><script>window.__blocked = true</script>\n', 'utf8');
   fs.writeFileSync(invalidUtf8Path, Buffer.from([0x23, 0xc3, 0x28]));
   fs.writeFileSync(largeFixturePath, Array.from({ length: 100_000 }, (_, index) => `Line ${index}`).join('\n'), 'utf8');
+  fs.writeFileSync(complexFixturePath, [
+    '---',
+    'title: Complex smoke fixture',
+    '---',
+    '',
+    '# Complex blocks',
+    '',
+    '$$',
+    'x^2',
+    '$$',
+    '',
+    '```mermaid',
+    'graph TD; A-->B',
+    '```',
+    '',
+    '| A | B |',
+    '| - | - |',
+    '| 1 | 2 |',
+    '',
+    '<div class="raw-block">',
+    'raw HTML stays in source mode',
+    '</div>',
+    '',
+  ].join('\n'), 'utf8');
   app.emit('second-instance', {}, ['electron', rawFixturePath]);
   const rawOpenDeadline = Date.now() + 5_000;
   let rawOpened = await readUi(window);
@@ -510,7 +538,39 @@ app.whenReady().then(async () => {
     throw new Error(`Large document preview deferral smoke failed: ${JSON.stringify(largeOpened)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened }));
+  app.emit('second-instance', {}, ['electron', complexFixturePath]);
+  const complexOpenDeadline = Date.now() + 5_000;
+  let complexOpened = await readUi(window);
+  while (Date.now() < complexOpenDeadline && complexOpened.documentName !== 'complex.md') {
+    await wait(100);
+    complexOpened = await readUi(window);
+  }
+  if (complexOpened.documentName !== 'complex.md' || !complexOpened.sourceText.includes('raw HTML stays in source mode')) {
+    throw new Error(`Complex fixture open smoke failed: ${JSON.stringify(complexOpened)}`);
+  }
+  await clickMode(window, 'Live');
+  const complexLiveDeadline = Date.now() + 5_000;
+  let complexLive = await readUi(window);
+  while (Date.now() < complexLiveDeadline && (!complexLive.hasPlaceholderEditSource || !complexLive.placeholderTypes.includes('原始 HTML'))) {
+    await wait(100);
+    complexLive = await readUi(window);
+  }
+  if (!complexLive.hasPlaceholderEditSource || !complexLive.placeholderTypes.includes('原始 HTML')) {
+    throw new Error(`Live raw HTML placeholder smoke failed: ${JSON.stringify(complexLive)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('[data-md-placeholder="原始 HTML"] [data-md-edit-source]');
+    if (!button) throw new Error('Raw HTML source fallback button not found.');
+    button.click();
+  })()`);
+  await wait(150);
+  const complexSource = await readUi(window);
+  if (!complexSource.modeButtons.find((button) => button.label === 'Source' && button.active)
+    || !complexSource.sourceText.includes('raw HTML stays in source mode')) {
+    throw new Error(`Raw HTML source fallback smoke failed: ${JSON.stringify(complexSource)}`);
+  }
+
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened, complexLive, complexSource }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

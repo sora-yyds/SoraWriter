@@ -22,6 +22,14 @@ describe('inline source model', () => {
     expect(blocks[1]?.kind).toBe('paragraph');
   });
 
+  it('keeps raw HTML blocks as source-only placeholders', () => {
+    const blocks = parseInlineBlocks('<div class="notice">\nunsafe content\n</div>\n\n<https://example.com>');
+
+    expect(blocks[0]).toMatchObject({ kind: 'placeholder', placeholderType: '原始 HTML' });
+    expect(blocks[0]?.sourceText).toContain('unsafe content');
+    expect(blocks[1]).toMatchObject({ kind: 'paragraph', content: '<https://example.com>' });
+  });
+
   it('maps safe inline marks and links without rewriting source', () => {
     const source = 'Use **bold**, *italic*, `code`, ~~old~~ and [docs](https://example.com).';
     const segments = parseInlineSegments(source);

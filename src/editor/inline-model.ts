@@ -58,6 +58,16 @@ function placeholderBlock(lines: Line[], placeholderType: string): InlineBlock {
   };
 }
 
+function looksLikeRawHtml(lineText: string): boolean {
+  const trimmed = lineText.trim();
+  return trimmed.startsWith('<!--')
+    || /<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*|\/?)>/.test(trimmed);
+}
+
+function closesRawHtmlBlock(lineText: string): boolean {
+  return lineText.includes('-->') || /<\/[A-Za-z][A-Za-z0-9-]*\s*>/.test(lineText);
+}
+
 export function parseInlineBlocks(sourceText: string): InlineBlock[] {
   const lines = splitLines(sourceText);
   const blocks: InlineBlock[] = [];
@@ -99,6 +109,20 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
         if (lines[index]!.text.trim().startsWith(marker)) break;
       }
       blocks.push(placeholderBlock(blockLines, marker === '---' ? 'Front Matter' : '数学公式'));
+      continue;
+    }
+
+    if (looksLikeRawHtml(line.text)) {
+      const htmlLines = [line];
+      if (!closesRawHtmlBlock(line.text)) {
+        for (index += 1; index < lines.length; index += 1) {
+          const nextLine = lines[index]!;
+          if (!nextLine.text.trim()) break;
+          htmlLines.push(nextLine);
+          if (closesRawHtmlBlock(nextLine.text)) break;
+        }
+      }
+      blocks.push(placeholderBlock(htmlLines, '原始 HTML'));
       continue;
     }
 
