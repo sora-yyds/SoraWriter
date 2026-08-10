@@ -88,7 +88,7 @@
 - Live 追加：原始 HTML 行/块在内联模式中显示“原始 HTML”占位卡片，保留源范围并提供编辑源码入口；HTML 自动链接不会被误判为原始 HTML。
 - 可靠性追加：恢复快照不再把空 `sourceText` 误判为无需恢复；已保存文档被清空后，只要仍是未保存状态就会写入包含空字符串、文档身份和版本指纹的快照。
 - 发布工程追加：安装器冒烟和产物校验统一从 `package.json` 读取产品名/版本，不再硬编码 `2.0.0-dev.0`；`npm run verify:release-artifacts` 输出可直接用于 Release 说明的产物大小与 SHA-256，且已在重新生成的 Windows 产物上通过。
-- 无损编辑追加：SourceEditor 将 CodeMirror 的规范化偏移映射回原始 Markdown 偏移，并在编辑后恢复原有 CRLF/混合换行序列；core 单测和 Electron 冒烟覆盖 BOM、CRLF 与编辑后保存。
+- 无损编辑追加：SourceEditor 将 CodeMirror 的规范化偏移映射回原始 Markdown 偏移，并在编辑、滚动和源码定位时保持该映射；编辑后恢复原有 CRLF/混合换行序列。core 单测和 Electron 冒烟覆盖 BOM、CRLF 与编辑后保存。
 
 ## 下一步
 

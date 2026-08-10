@@ -82,9 +82,9 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
     });
 
     viewRef.current = view;
-    const handleScroll = () => {
+  const handleScroll = () => {
       onViewStateChangeRef.current?.({
-        cursorOffset: view.state.selection.main.head,
+        cursorOffset: normalizedOffsetToRawOffset(view.state.selection.main.head, valueRef.current),
         scrollTop: view.scrollDOM.scrollTop,
       });
     };
