@@ -12,8 +12,14 @@ describe('recovery service', () => {
         documentId: 'doc-1',
         sourceText: '# Draft',
         savedFingerprint: {},
+        cursorOffset: 8,
+        scrollTop: 240,
       });
-      expect((await listRecoverySnapshots(directory))[0]?.sourceText).toBe('# Draft');
+      expect((await listRecoverySnapshots(directory))[0]).toMatchObject({
+        sourceText: '# Draft',
+        cursorOffset: 8,
+        scrollTop: 240,
+      });
       await deleteRecoverySnapshot(directory, snapshot.recoveryId);
       expect(await listRecoverySnapshots(directory)).toHaveLength(0);
     } finally {

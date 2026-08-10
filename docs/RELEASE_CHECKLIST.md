@@ -21,9 +21,9 @@
 - 自动检查、真实 Electron UI 冒烟、打包后应用冒烟、Squirrel 安装器冒烟和 Windows Forge 打包均通过。安装器生命周期会注册 per-user `.md/.markdown` ProgID，并在卸载时安全移除。
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
-- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:recovery` 额外验证非正常退出后的快照 JSON、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 会在无既有安装的前提下安装、查询 `.md/.markdown` 文件关联并卸载；中文 IME 和无障碍仍需人工确认。
-- 安装器 SHA-256：`B4BC4B4E44210282F4CE675DDA20B12A4927E69047522333607E90C10DB26D5A`
-- 便携包 SHA-256：`BDFB966D83EE76FF82BDE3772459C88CB095E7EFA6DE255E66DBA242B19FC246`
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:recovery` 额外验证非正常退出后的快照 JSON、光标/滚动上下文、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 会在无既有安装的前提下安装、查询 `.md/.markdown` 文件关联并卸载；中文 IME 和无障碍仍需人工确认。
+- 安装器 SHA-256：`29650D796C4F960A8E097764452FA0B352CC53133190B550B55462D592320ECD`
+- 便携包 SHA-256：`7186D9B9AAF0DA1C63B62F0DF1DDD1E3005EDC9C2D79710C9104B0BF17E6D52E`
 
 ## Windows 冒烟
 

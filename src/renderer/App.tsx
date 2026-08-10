@@ -312,6 +312,8 @@ export function App() {
               value={document.sourceText}
               onChange={controller.applySourceText}
               selection={controller.sourceSelection}
+              restoreScrollTop={controller.restoreScrollTop}
+              onViewStateChange={controller.updateSourceViewState}
             />
           </section>
         ) : null}

@@ -9,6 +9,7 @@ export interface MobileRecoverySnapshot {
   hasUtf8Bom: boolean;
   cursorStart: number;
   cursorEnd: number;
+  scrollTop: number;
   updatedAt: number;
 }
 
@@ -34,10 +35,11 @@ export function parseMobileRecovery(value: string): MobileRecoverySnapshot | und
       || typeof parsed.hasUtf8Bom !== 'boolean'
       || typeof parsed.cursorStart !== 'number'
       || typeof parsed.cursorEnd !== 'number'
+      || (parsed.scrollTop !== undefined && typeof parsed.scrollTop !== 'number')
       || typeof parsed.updatedAt !== 'number'
       || (parsed.documentUri !== undefined && typeof parsed.documentUri !== 'string')
     ) return undefined;
-    return parsed as MobileRecoverySnapshot;
+    return { ...parsed, scrollTop: parsed.scrollTop ?? 0 } as MobileRecoverySnapshot;
   } catch {
     return undefined;
   }

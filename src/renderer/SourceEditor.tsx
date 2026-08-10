@@ -6,15 +6,19 @@ export interface SourceEditorProps {
   value: string;
   onChange(value: string): void;
   selection?: { from: number; to: number };
+  restoreScrollTop?: number;
+  onViewStateChange?(state: { cursorOffset: number; scrollTop: number }): void;
 }
 
-export function SourceEditor({ value, onChange, selection }: SourceEditorProps) {
+export function SourceEditor({ value, onChange, selection, restoreScrollTop, onViewStateChange }: SourceEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
+  const onViewStateChangeRef = useRef(onViewStateChange);
   const syncingRef = useRef(false);
 
   onChangeRef.current = onChange;
+  onViewStateChangeRef.current = onViewStateChange;
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -26,8 +30,14 @@ export function SourceEditor({ value, onChange, selection }: SourceEditorProps) 
         markdown(),
         EditorView.lineWrapping,
         EditorView.updateListener.of((update) => {
-          if (!update.docChanged || syncingRef.current) return;
-          onChangeRef.current(update.state.doc.toString());
+          if (syncingRef.current) return;
+          if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+          if (update.docChanged || update.selectionSet) {
+            onViewStateChangeRef.current?.({
+              cursorOffset: update.state.selection.main.head,
+              scrollTop: viewRef.current?.scrollDOM.scrollTop ?? 0,
+            });
+          }
         }),
         EditorView.theme({
           '&': {
@@ -61,7 +71,15 @@ export function SourceEditor({ value, onChange, selection }: SourceEditorProps) 
     });
 
     viewRef.current = view;
+    const handleScroll = () => {
+      onViewStateChangeRef.current?.({
+        cursorOffset: view.state.selection.main.head,
+        scrollTop: view.scrollDOM.scrollTop,
+      });
+    };
+    view.scrollDOM.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
+      view.scrollDOM.removeEventListener('scroll', handleScroll);
       view.destroy();
       viewRef.current = null;
     };
@@ -87,6 +105,12 @@ export function SourceEditor({ value, onChange, selection }: SourceEditorProps) 
     });
     view.focus();
   }, [selection]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || restoreScrollTop === undefined) return;
+    view.scrollDOM.scrollTop = Math.max(0, restoreScrollTop);
+  }, [restoreScrollTop]);
 
   return <div className="source-editor" ref={containerRef} />;
 }

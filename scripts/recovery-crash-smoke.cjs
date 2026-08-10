@@ -102,6 +102,9 @@ async function runPhase(phase, userData, fixturePath) {
     if (snapshot.sourceText !== expectedSourceText) {
       throw new Error(`Recovery snapshot was not lossless: ${JSON.stringify(snapshot.sourceText)}`);
     }
+    if (typeof snapshot.cursorOffset !== 'number' || typeof snapshot.scrollTop !== 'number') {
+      throw new Error(`Recovery view state was not persisted: ${JSON.stringify({ cursorOffset: snapshot.cursorOffset, scrollTop: snapshot.scrollTop })}`);
+    }
     fs.writeFileSync(path.join(userData, 'crash-ready.marker'), 'ready\n', 'utf8');
     console.log(JSON.stringify({ phase, step: 'snapshot-written' }));
     process.exit(137);

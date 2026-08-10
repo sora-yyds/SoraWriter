@@ -17,6 +17,7 @@ const recovery = (patch: Partial<MobileRecoverySnapshot> = {}): MobileRecoverySn
   hasUtf8Bom: false,
   cursorStart: 2,
   cursorEnd: 4,
+  scrollTop: 120,
   updatedAt: 1_700_000_000_000,
   ...patch,
 });

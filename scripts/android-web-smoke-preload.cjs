@@ -18,7 +18,14 @@ const bridge = {
   },
   saveSnapshot(snapshotJson) {
     snapshot = snapshotJson;
-    ipcRenderer.send('android-native-call', { method: 'saveSnapshot', byteLength: snapshotJson.length });
+    const parsed = JSON.parse(snapshotJson);
+    ipcRenderer.send('android-native-call', {
+      method: 'saveSnapshot',
+      byteLength: snapshotJson.length,
+      cursorStart: parsed.cursorStart,
+      cursorEnd: parsed.cursorEnd,
+      scrollTop: parsed.scrollTop,
+    });
   },
   loadSnapshot() {
     return snapshot;

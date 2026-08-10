@@ -53,7 +53,10 @@ async function main() {
       setter.call(textarea, '# Android smoke\\n\\n- [x] offline');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await waitFor('Android snapshot bridge call', () => calls.some((call) => call.method === 'saveSnapshot'));
+    const snapshotCall = await waitFor('Android snapshot bridge call', () => calls.find((call) => call.method === 'saveSnapshot'));
+    if (typeof snapshotCall.cursorStart !== 'number' || typeof snapshotCall.cursorEnd !== 'number' || typeof snapshotCall.scrollTop !== 'number') {
+      throw new Error(`Android recovery view state was not persisted: ${JSON.stringify(snapshotCall)}`);
+    }
 
     await window.webContents.executeJavaScript("[...document.querySelectorAll('button')].find((button) => button.textContent === 'Preview')?.click()");
     await waitFor('offline Markdown preview', () => window.webContents.executeJavaScript(
@@ -98,7 +101,7 @@ async function main() {
       "document.querySelector('footer span')?.textContent === '已保存'",
     ));
 
-    process.stdout.write(`${JSON.stringify({ csp, snapshotSaved: true, previewRendered: true, openedUri: openedPayload.uri, savePreservedSource: true })}\n`);
+    process.stdout.write(`${JSON.stringify({ csp, snapshotSaved: true, snapshotViewStateSaved: true, previewRendered: true, openedUri: openedPayload.uri, savePreservedSource: true })}\n`);
   } finally {
     if (window && !window.isDestroyed()) window.destroy();
     ipcMain.removeAllListeners('android-native-call');

@@ -40,6 +40,7 @@ function AndroidValidationApp() {
   const [operationError, setOperationError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [cursor, setCursor] = useState({ start: 0, end: 0 });
+  const [scrollTop, setScrollTop] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => session.subscribe(setSnapshot), [session]);
@@ -50,6 +51,7 @@ function AndroidValidationApp() {
     session.load(createMobileRecoveredDocument(recovery, createDocumentId()), recovery.savedSourceText);
     setDisplayName(recovery.displayName);
     setCursor({ start: recovery.cursorStart, end: recovery.cursorEnd });
+    setScrollTop(recovery.scrollTop);
   }, [session]);
 
   useEffect(() => {
@@ -91,6 +93,7 @@ function AndroidValidationApp() {
         });
         setDisplayName(payload.displayName);
         setCursor({ start: 0, end: 0 });
+        setScrollTop(0);
         setOperationError(undefined);
         setBusy(false);
       },
@@ -136,18 +139,25 @@ function AndroidValidationApp() {
         hasUtf8Bom: snapshot.document.hasUtf8Bom,
         cursorStart: cursor.start,
         cursorEnd: cursor.end,
+        scrollTop,
         updatedAt: Date.now(),
       };
       requireNativeBridge().saveSnapshot(JSON.stringify(recovery));
     }, 1_000);
     return () => window.clearTimeout(timer);
-  }, [cursor.end, cursor.start, displayName, snapshot]);
+  }, [cursor.end, cursor.start, displayName, scrollTop, snapshot]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea || mode !== 'source') return;
     textarea.setSelectionRange(cursor.start, cursor.end);
   }, [cursor.end, cursor.start, mode]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || mode !== 'source') return;
+    textarea.scrollTop = Math.max(0, scrollTop);
+  }, [mode, scrollTop]);
 
   const confirmDiscard = (): boolean =>
     !isMobileDocumentUnsaved(session.snapshot) || window.confirm('当前文档尚未保存。确定放弃更改吗？');
@@ -157,6 +167,7 @@ function AndroidValidationApp() {
     session.load(createNewDocument(createDocumentId()));
     setDisplayName('未命名.md');
     setCursor({ start: 0, end: 0 });
+    setScrollTop(0);
     setMode('source');
     setOperationError(undefined);
     requireNativeBridge().clearSnapshot();
@@ -230,6 +241,7 @@ function AndroidValidationApp() {
               const target = event.currentTarget;
               setCursor({ start: target.selectionStart, end: target.selectionEnd });
             }}
+            onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
           />
         ) : (
           <article className="preview" aria-label="Markdown 预览">

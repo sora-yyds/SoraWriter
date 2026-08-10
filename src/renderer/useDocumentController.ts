@@ -14,6 +14,11 @@ import { createTranslator, type Locale } from './i18n.js';
 
 export type EditorMode = 'source' | 'split' | 'live';
 
+export interface SourceViewState {
+  cursorOffset: number;
+  scrollTop: number;
+}
+
 const createDocumentId = (): string => globalThis.crypto.randomUUID();
 
 const isUnsaved = (snapshot: DocumentSnapshot): boolean =>
@@ -42,6 +47,8 @@ export function useDocumentController() {
   const [externalConflict, setExternalConflict] = useState<{ sourceText?: string; fingerprint?: VersionFingerprint; deleted: boolean }>();
   const [showConflictDiff, setShowConflictDiff] = useState(false);
   const [sourceSelection, setSourceSelection] = useState<{ from: number; to: number }>();
+  const [sourceViewState, setSourceViewState] = useState<SourceViewState>({ cursorOffset: 0, scrollTop: 0 });
+  const [restoreScrollTop, setRestoreScrollTop] = useState<number>();
   const recoveryIdsRef = useRef(new Map<string, string>());
   const allowUnloadRef = useRef(false);
   const t = createTranslator(locale);
@@ -79,13 +86,15 @@ export function useDocumentController() {
         filePath: document.identity.filePath,
         sourceText: document.sourceText,
         savedFingerprint: document.version,
+        cursorOffset: sourceViewState.cursorOffset,
+        scrollTop: sourceViewState.scrollTop,
       }).then((savedSnapshot) => {
         recoveryIdsRef.current.set(document.identity.documentId, savedSnapshot.recoveryId);
       }).catch((error) => setOperationError(errorMessage(error)));
     }, snapshotDebounceMs);
 
     return () => window.clearTimeout(timer);
-  }, [snapshot.document.identity.documentId, snapshot.document.identity.filePath, snapshot.document.sourceText, snapshot.document.status, snapshot.document.version, snapshotDebounceMs]);
+  }, [snapshot.document.identity.documentId, snapshot.document.identity.filePath, snapshot.document.sourceText, snapshot.document.status, snapshot.document.version, snapshotDebounceMs, sourceViewState.cursorOffset, sourceViewState.scrollTop]);
 
   useEffect(() => {
     const filePath = snapshot.document.identity.filePath;
@@ -133,6 +142,9 @@ export function useDocumentController() {
 
   const replaceCurrentDocument = (document: SourceDocument) => {
     sessionRef.current.load(document);
+    setSourceSelection(undefined);
+    setSourceViewState({ cursorOffset: 0, scrollTop: 0 });
+    setRestoreScrollTop(undefined);
     setExternalConflict(undefined);
     setShowConflictDiff(false);
     setOperationError(undefined);
@@ -305,7 +317,14 @@ export function useDocumentController() {
 
   const editSourceRange = (from: number, to: number) => {
     setSourceSelection({ from, to });
+    setRestoreScrollTop(undefined);
     setMode('source');
+  };
+
+  const updateSourceViewState = (next: SourceViewState) => {
+    setSourceViewState((current) => current.cursorOffset === next.cursorOffset && current.scrollTop === next.scrollTop
+      ? current
+      : next);
   };
 
   const setAutoSaveEnabled = async (enabled: boolean) => {
@@ -448,6 +467,11 @@ export function useDocumentController() {
       : undefined;
     sessionRef.current.recoverAsNew(recovery.sourceText, recoveredDocumentId);
     recoveryIdsRef.current.set(sessionRef.current.snapshot.document.identity.documentId, recovery.recoveryId);
+    const cursorOffset = Math.max(0, Math.min(recovery.cursorOffset ?? 0, recovery.sourceText.length));
+    const scrollTop = typeof recovery.scrollTop === 'number' ? Math.max(0, recovery.scrollTop) : undefined;
+    setSourceSelection({ from: cursorOffset, to: cursorOffset });
+    setSourceViewState({ cursorOffset, scrollTop: scrollTop ?? 0 });
+    setRestoreScrollTop(scrollTop);
     setMode('source');
     setOperationError(undefined);
   };
@@ -485,6 +509,8 @@ export function useDocumentController() {
     setLocale,
     t,
     sourceSelection,
+    restoreScrollTop,
+    updateSourceViewState,
     editSourceRange,
     operationError,
     clearOperationError: () => setOperationError(undefined),

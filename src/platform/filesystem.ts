@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
-import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { TextDecoder } from 'node:util';
 import type { VersionFingerprint } from '../core/document.js';
 import type { FileReadResult, FileWriteResult } from './contracts.js';
@@ -88,7 +88,13 @@ export async function writeFileAtomic(
   }
 
   try {
-    await writeFile(temporaryPath, bytes, { flag: 'wx' });
+    const temporaryFile = await open(temporaryPath, 'wx');
+    try {
+      await temporaryFile.writeFile(bytes);
+      await temporaryFile.sync();
+    } finally {
+      await temporaryFile.close();
+    }
     await rename(temporaryPath, filePath);
     return { filePath, fingerprint: await readFingerprint(filePath, bytes) };
   } finally {
