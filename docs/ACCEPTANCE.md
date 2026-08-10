@@ -64,6 +64,7 @@
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。
 - `npm run smoke:installer` 在无既有 SoraWriter 安装的 Windows 用户环境中安装并卸载 Squirrel 包，同时检查 `.md/.markdown` 文件关联注册。
+- `npm run verify:release-artifacts` 从 `package.json` 动态解析版本，检查安装器、便携包和打包 EXE 存在且输出大小与 SHA-256，避免版本升级后冒烟脚本继续使用旧文件名。
 - `npm run validate:android-core` 通过，确认 `src/core` 不依赖 React、Electron、Node 文件系统/进程模块或浏览器 DOM，并通过 core 离线单测。
 - `npm run validate:android-shell` 通过，构建 Android 本地 WebView Source/Preview、SAF 文件桥和私有快照，运行 Android Lint 并生成 debug APK；真实设备生命周期不作为 Windows 2.0 发布门槛。
 - Electron 冒烟覆盖原始 HTML 默认信任提示，以及明确开启后生成 `sandbox` iframe 的路径。

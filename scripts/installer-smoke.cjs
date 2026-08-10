@@ -2,6 +2,7 @@
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { resolveReleaseArtifacts } = require('./release-artifacts.cjs');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -49,8 +50,7 @@ function registryText(key) {
 
 async function main() {
   if (process.platform !== 'win32') throw new Error('Installer smoke must run on Windows.');
-  const repositoryRoot = path.resolve(__dirname, '..');
-  const setupPath = path.join(repositoryRoot, 'out', 'make', 'squirrel.windows', 'x64', 'SoraWriter-2.0.0-dev.0 Setup.exe');
+  const { installer: setupPath, version } = resolveReleaseArtifacts();
   if (!fs.existsSync(setupPath)) throw new Error(`Installer not found: ${setupPath}`);
 
   const localAppData = process.env.LOCALAPPDATA;
@@ -75,7 +75,7 @@ async function main() {
     if (!markdownRegistry.includes('SoraWriter')) {
       throw new Error('Squirrel installation did not register SoraWriter Markdown file associations.');
     }
-    result = { installRoot, installedExe, fileAssociationsRegistered: true };
+    result = { version, setupPath, installRoot, installedExe, fileAssociationsRegistered: true };
   } catch (error) {
     installError = error;
   }

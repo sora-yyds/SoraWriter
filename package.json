@@ -13,6 +13,7 @@
     "smoke:recovery": "node scripts/recovery-crash-smoke.cjs",
     "smoke:packaged": "node scripts/packaged-smoke.cjs",
     "smoke:installer": "node scripts/installer-smoke.cjs",
+    "verify:release-artifacts": "node scripts/verify-release-artifacts.cjs",
     "smoke:android-web": "electron scripts/android-web-smoke.cjs",
     "validate:android-core": "node scripts/validate-core-portability.mjs && vitest run src/core",
     "build:android-web": "vite build --config vite.android.config.ts",

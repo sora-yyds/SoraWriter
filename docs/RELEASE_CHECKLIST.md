@@ -14,6 +14,7 @@
 - `npm run smoke:recovery`
 - `npm run smoke:packaged`（直接运行 `out/SoraWriter-win32-x64/SoraWriter.exe`，验证命令行打开和单实例复用）
 - `npm run smoke:installer`（在确认没有现有 SoraWriter 安装时，安装/检查文件关联/卸载本地 Squirrel 包）
+- `npm run verify:release-artifacts`（从 `package.json` 动态解析版本，检查安装器、便携包和打包 EXE 的存在、大小和 SHA-256）
 - `npm run make`（生成 Squirrel 安装器和 ZIP 便携包）
 
 ### 2026-08-10 本地验证记录
@@ -21,9 +22,10 @@
 - 自动检查、真实 Electron UI 冒烟、打包后应用冒烟、Squirrel 安装器冒烟和 Windows Forge 打包均通过。安装器生命周期会注册 per-user `.md/.markdown` ProgID，并在卸载时安全移除。
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
-- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、固定命令工具栏/快捷键、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、1 MB/10 万行文档延迟预览保护、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:recovery` 额外验证非正常退出后的快照 JSON、光标/滚动上下文、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 会在无既有安装的前提下安装、查询 `.md/.markdown` 文件关联并卸载；真实中文 IME 和无障碍仍需人工确认。
-- 安装器 SHA-256：`9287478A26709C42A10031BF5FD1674896238A434F2E9FA40D4C86F686044976`
-- 便携包 SHA-256：`2CDDB88F2010498E8F21A0C52278DDB81E9D90DCACEA9A16CD26CE0EFFDED97A`
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、固定命令工具栏/快捷键、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、1 MB/10 万行文档延迟预览保护、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:recovery` 额外验证非正常退出后的快照 JSON、光标/滚动上下文、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 会在无既有安装的前提下安装、查询 `.md/.markdown` 文件关联并卸载；`verify:release-artifacts` 会从 `package.json` 动态解析版本并检查产物的存在、大小和 SHA-256；真实中文 IME 和无障碍仍需人工确认。
+- 打包 EXE SHA-256：`8B3E7DF2C018253EA6E506C8617A0EFC7260215FCC51B056212AF37A62035AC7`
+- 安装器 SHA-256：`CC39F74F8C8FE19A4022A8393C13A13D22AEDD71F5D2F5771B1A0D9C30555162`
+- 便携包 SHA-256：`7BF9753C2BFCE238244B8B3D7CA91C554EF342BF90E5E68D89A93FEA2C625F15`
 
 ## Windows 冒烟
 

@@ -40,6 +40,7 @@
   - `npm run smoke:electron`（真实 Electron 主进程，Source/Live/Split、欢迎页和大纲）
   - `npm run smoke:recovery`（两阶段 Electron 非正常退出、快照精确文本/光标/滚动上下文、预览和恢复）
   - `npm run smoke:packaged`、`npm run smoke:installer`（打包 EXE、Squirrel 安装/卸载和文件关联）
+  - `npm run verify:release-artifacts`（动态解析版本并校验安装器、便携包和打包 EXE 的大小与 SHA-256）
   - `npm run make`（Squirrel 安装器和 ZIP 便携包）
 
 ## 当前未完成
@@ -66,7 +67,7 @@
 - M5 收尾补强：未保存文档插入图片时写入应用私有临时附件目录，首次保存前以校验后原子迁移到文档旁 `assets/`；恢复草稿沿用临时文档身份，避免附件引用失效。
 - M5 收尾补强：Live 占位卡片显示类型、状态与摘要，提供“编辑源码”入口并按稳定源范围切回 Source；列表/引用编辑保留原始 Markdown 标记。
 - 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。
-- 发布候选验证：2026-08-10 已通过类型检查、Lint、58 项 Vitest、许可证检查、`npm run package`、`npm run smoke:packaged`、`npm run smoke:installer` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`，最新 SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
+- 发布候选验证：2026-08-10 已通过类型检查、Lint、58 项 Vitest、许可证检查、`npm run package`、`npm run smoke:packaged`、`npm run smoke:installer`、`npm run verify:release-artifacts` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`，最新 SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
 - 性能验证：1 MB / 10 万行基线会自动进入 deferred 预览策略，避免输入时阻塞；10,000 行代表性文档的实时 Markdown 渲染仍在 5 秒烟测预算内。
 - UI 冒烟：`scripts/electron-smoke.cjs` 在真实 Electron 窗口中验证品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、固定命令工具栏/快捷键、组合输入期间快捷键保护、原生菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、1 MB/10 万行文档延迟预览保护、主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝并保留当前文档、外部冲突差异流程，以及临时 fixture 的源码编辑和 Ctrl+S 写回；`scripts/packaged-smoke.cjs` 直接验证打包 EXE 的命令行打开、最近文件持久化和单实例复用；`scripts/installer-smoke.cjs` 负责 Squirrel 安装/卸载与文件关联自动检查。
 - 可靠性冒烟：`scripts/recovery-crash-smoke.cjs` 以独立 Electron 子进程写入编辑后的原子恢复快照，再以非正常退出结束；第二个进程精确校验快照 JSON、光标偏移、滚动位置、恢复预览和恢复后的源码，确认文本顺序与换行保持不变。
@@ -86,6 +87,7 @@
 - 可靠性追加：关闭请求通过最新 controller ref 读取当前语言和状态，Electron 冒烟覆盖 English 下的保存/放弃提示；大型文档在延迟预览期间清除旧文档 HTML，避免显示与当前 sourceText 不一致的陈旧预览。
 - Live 追加：原始 HTML 行/块在内联模式中显示“原始 HTML”占位卡片，保留源范围并提供编辑源码入口；HTML 自动链接不会被误判为原始 HTML。
 - 可靠性追加：恢复快照不再把空 `sourceText` 误判为无需恢复；已保存文档被清空后，只要仍是未保存状态就会写入包含空字符串、文档身份和版本指纹的快照。
+- 发布工程追加：安装器冒烟和产物校验统一从 `package.json` 读取产品名/版本，不再硬编码 `2.0.0-dev.0`；`npm run verify:release-artifacts` 输出可直接用于 Release 说明的产物大小与 SHA-256，且已在重新生成的 Windows 产物上通过。
 
 ## 下一步
 
