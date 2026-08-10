@@ -33,11 +33,12 @@
 - 已通过：
   - `npm run typecheck`
   - `npm run lint`
-  - `npm test`（51 项）
+  - `npm test`（53 项）
   - `npm run package`
   - `npm run check:licenses`
   - `npm run validate:android-shell`（Android WebView 资源、Lint 和 debug APK）
   - `npm run smoke:electron`（真实 Electron 主进程，Source/Live/Split、欢迎页和大纲）
+  - `npm run smoke:packaged`、`npm run smoke:installer`（打包 EXE、Squirrel 安装/卸载和文件关联）
   - `npm run make`（Squirrel 安装器和 ZIP 便携包）
 
 ## 当前未完成
