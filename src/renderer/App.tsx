@@ -4,15 +4,29 @@ import { InlineEditor } from '../editor/InlineEditor.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { useMarkdownPreview } from './useMarkdownPreview.js';
 import { type EditorMode, useDocumentController } from './useDocumentController.js';
+import { createCommandRegistry } from '../ui/commands.js';
 
 const displayName = (filePath: string | undefined, fallback: string): string =>
   filePath?.split(/[\\/]/).at(-1) ?? fallback;
 
 export function App() {
   const [appInfo, setAppInfo] = useState<{ name: string; version: string }>();
+  const [recoveryPreviewId, setRecoveryPreviewId] = useState<string>();
   const controller = useDocumentController();
   const { document, undoDepth, redoDepth } = controller.snapshot;
   const t = controller.t;
+  const commands = createCommandRegistry({
+    newDocument: controller.newDocument,
+    openDocument: controller.openDocument,
+    saveDocument: controller.saveDocument,
+    saveAsDocument: controller.saveAsDocument,
+    insertImage: controller.insertImage,
+    exportHtml: controller.exportHtml,
+    exportDiagnostics: controller.exportDiagnostics,
+    checkForUpdates: controller.checkForUpdates,
+    undo: controller.undo,
+    redo: controller.redo,
+  });
   const modeLabels: Record<EditorMode, string> = {
     source: t('mode.source'),
     split: t('mode.split'),
@@ -66,18 +80,23 @@ export function App() {
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return;
-      if (!(event.ctrlKey || event.metaKey)) return;
-      const key = event.key.toLowerCase();
-      if (!['s', 'n', 'o'].includes(key)) return;
+      const commandId = commands.commandForShortcut({
+        key: event.key,
+        ctrlOrMeta: event.ctrlKey || event.metaKey,
+        shift: event.shiftKey,
+        isComposing: event.isComposing,
+      });
+      if (!commandId) return;
       event.preventDefault();
-      if (key === 's' && event.shiftKey) void controller.saveAsDocument();
-      else if (key === 's') void controller.saveDocument();
-      else if (key === 'n') controller.newDocument();
-      else void controller.openDocument();
+      void commands.execute(commandId);
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
   }, [controller]);
+
+  useEffect(() => window.sora.onCommand((commandId) => {
+    void commands.execute(commandId);
+  }), [commands]);
 
   useEffect(() => {
     const handleError = (event: ErrorEvent) => {
@@ -115,16 +134,17 @@ export function App() {
           <span>{displayName(document.identity.filePath, t('document.untitled'))}</span>
         </div>
         <nav className="toolbar" aria-label={t('toolbar.aria')}>
-          <button type="button" onClick={controller.newDocument}>{t('toolbar.new')}</button>
-          <button type="button" onClick={() => void controller.openDocument()}>{t('toolbar.open')}</button>
-          <button type="button" onClick={() => void controller.saveDocument()}>{t('toolbar.save')}</button>
-          <button type="button" onClick={() => void controller.insertImage()}>{t('toolbar.insertImage')}</button>
-          <button type="button" onClick={() => void controller.exportHtml()}>{t('toolbar.exportHtml')}</button>
-          <button type="button" onClick={() => void controller.exportDiagnostics()}>{t('toolbar.exportDiagnostics')}</button>
-          <button type="button" onClick={() => void controller.checkForUpdates()}>{t('toolbar.checkUpdates')}</button>
+          <button type="button" onClick={() => void commands.execute('new-document')}>{t('toolbar.new')}</button>
+          <button type="button" onClick={() => void commands.execute('open-document')}>{t('toolbar.open')}</button>
+          <button type="button" onClick={() => void commands.execute('save-document')}>{t('toolbar.save')}</button>
+          <button type="button" onClick={() => void commands.execute('save-as-document')}>{t('toolbar.saveAs')}</button>
+          <button type="button" onClick={() => void commands.execute('insert-image')}>{t('toolbar.insertImage')}</button>
+          <button type="button" onClick={() => void commands.execute('export-html')}>{t('toolbar.exportHtml')}</button>
+          <button type="button" onClick={() => void commands.execute('export-diagnostics')}>{t('toolbar.exportDiagnostics')}</button>
+          <button type="button" onClick={() => void commands.execute('check-updates')}>{t('toolbar.checkUpdates')}</button>
           <span className="toolbar-divider" />
-          <button type="button" disabled={undoDepth === 0} onClick={controller.undo}>{t('toolbar.undo')}</button>
-          <button type="button" disabled={redoDepth === 0} onClick={controller.redo}>{t('toolbar.redo')}</button>
+          <button type="button" disabled={undoDepth === 0} onClick={() => void commands.execute('undo')}>{t('toolbar.undo')}</button>
+          <button type="button" disabled={redoDepth === 0} onClick={() => void commands.execute('redo')}>{t('toolbar.redo')}</button>
         </nav>
         <div className="mode-switch" role="group" aria-label={t('mode.aria')}>
           {(Object.keys(modeLabels) as EditorMode[]).map((mode) => (
@@ -147,12 +167,59 @@ export function App() {
         </div>
       ) : null}
 
-      {controller.recoverySnapshots[0] ? (
-        <div className="recovery-banner" role="status">
-          <span>{t('recovery.found', { time: new Date(controller.recoverySnapshots[0].updatedAt).toLocaleString(controller.locale) })}</span>
-          <button type="button" onClick={() => controller.restoreRecovery(controller.recoverySnapshots[0]!)}>{t('recovery.restore')}</button>
-          <button type="button" onClick={() => void controller.deleteRecovery(controller.recoverySnapshots[0]!.recoveryId)}>{t('recovery.discard')}</button>
-        </div>
+      {controller.recoverySnapshots.length ? (
+        <section className="recovery-panel" aria-label={t('recovery.title')}>
+          <div className="recovery-panel-heading">
+            <strong>{t('recovery.title')}</strong>
+            <span>{t('recovery.found', { time: new Date(controller.recoverySnapshots[0]!.updatedAt).toLocaleString(controller.locale) })}</span>
+          </div>
+          <div className="recovery-list">
+            {controller.recoverySnapshots.map((recovery) => {
+              const name = recovery.filePath?.split(/[\\/]/).at(-1) ?? recovery.documentId;
+              const isPreviewing = recoveryPreviewId === recovery.recoveryId;
+              return (
+                <article className="recovery-item" key={recovery.recoveryId}>
+                  <div className="recovery-item-meta">
+                    <strong>{t('recovery.document', { name })}</strong>
+                    <span>{t('recovery.updated', { time: new Date(recovery.updatedAt).toLocaleString(controller.locale) })}</span>
+                  </div>
+                  <div className="recovery-item-actions">
+                    <button
+                      type="button"
+                      data-recovery-action="preview"
+                      onClick={() => setRecoveryPreviewId(isPreviewing ? undefined : recovery.recoveryId)}
+                    >
+                      {isPreviewing ? t('recovery.closePreview') : t('recovery.preview')}
+                    </button>
+                    <button
+                      type="button"
+                      data-recovery-action="restore"
+                      onClick={() => {
+                        setRecoveryPreviewId(undefined);
+                        controller.restoreRecovery(recovery);
+                      }}
+                    >
+                      {t('recovery.restore')}
+                    </button>
+                    <button
+                      type="button"
+                      data-recovery-action="discard"
+                      onClick={() => {
+                        setRecoveryPreviewId(undefined);
+                        void controller.deleteRecovery(recovery.recoveryId);
+                      }}
+                    >
+                      {t('recovery.discard')}
+                    </button>
+                  </div>
+                  {isPreviewing ? (
+                    <pre className="recovery-preview" aria-label={t('recovery.preview')}>{recovery.sourceText}</pre>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        </section>
       ) : null}
 
       {document.status === 'external-conflict' ? (

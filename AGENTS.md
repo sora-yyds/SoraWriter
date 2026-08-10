@@ -14,7 +14,7 @@
 - SoraWriter 2.0 重写已获确认，当前分支为 `codex/sorawriter-2.0`。
 - 旧版本已在 `legacy-v1.1.0` 标签中保留；不要把旧实现当作新架构基础。
 - 工作区中旧项目文件的删除是用户有意进行的重写起点。除非用户明确要求，不要恢复旧文件或使用旧单体 `renderer.js`。
-- 当前阶段是 M6 发布候选收尾：Source/Live/Split、安全预览、附件、恢复冲突、HTML 导出、主题、脱敏诊断、版本检查、许可证治理、性能降级、关闭握手、Live inline mark、中文优先/English 备用消息目录、CodeMirror 查找/替换 Electron UI smoke、Windows 安装器/便携包和 `validate:android-core` 已建立；自动检查与共享 core Android 验证已通过，剩余工作是干净 Windows 安装器与系统交互人工验收，以及 Android 外壳技术验证。
+- 当前阶段是 M6 发布候选收尾：Source/Live/Split、安全预览、附件、恢复列表/预览/恢复/丢弃、恢复冲突、HTML 导出、主题、脱敏诊断、版本检查、许可证治理、性能降级、关闭握手、Live inline mark、中文优先/English 备用消息目录、固定应用菜单/命令注册表、CodeMirror 查找/替换 Electron UI smoke、Windows 安装器/便携包和 `validate:android-core` 已建立；自动检查与共享 core Android 验证已通过，剩余工作是干净 Windows 安装器与系统交互人工验收，以及 Android 外壳技术验证。
 - 最新实施摘要见 [`docs/STATUS.md`](docs/STATUS.md) 和 [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md)。
 
 ## 不可违反的产品与工程不变量
@@ -24,6 +24,7 @@
 - 2.0 以 Windows 为主发布目标；Android 在核心稳定后再做技术验证，不承诺同期完整内联体验。
 - 默认本地优先、无账号、无云同步、无协作、无默认遥测；AI 不是 2.0 发布条件。
 - 默认保护原文件：自动快照始终运行，覆盖式自动保存必须由用户主动开启。
+- settings/recent JSON 的读改写必须串行化，避免 Windows 原子 rename 竞争造成设置丢失或 EPERM。
 - 渲染层必须无 Node 权限；使用 `contextIsolation=true`、`nodeIntegration=false`、严格 CSP、窄类型化 IPC 和 HTML/协议白名单。
 - 复杂语法在内联模式中显示占位并回退源码，不得通过重新序列化悄悄破坏原始 Markdown。
 - 依赖许可证、AGPL、NOTICE 和敏感日志脱敏属于发布要求，不是后补工作。

@@ -432,8 +432,13 @@ export function useDocumentController() {
   };
 
   const deleteRecovery = async (recoveryId: string) => {
-    await window.sora.deleteRecoverySnapshot(recoveryId);
-    setRecoverySnapshots(await window.sora.listRecoverySnapshots());
+    try {
+      await window.sora.deleteRecoverySnapshot(recoveryId);
+      setRecoverySnapshots(await window.sora.listRecoverySnapshots());
+      setOperationError(undefined);
+    } catch (error) {
+      setOperationError(errorMessage(error));
+    }
   };
 
   const insertImage = async () => {

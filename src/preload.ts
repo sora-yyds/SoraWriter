@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { SoraBridge } from './platform/contracts.js';
+import type { CommandId } from './ui/commands.js';
 
 const bridge: SoraBridge = {
   getAppInfo: (): Promise<{ name: string; version: string }> => ipcRenderer.invoke('app:get-info'),
@@ -35,6 +36,11 @@ const bridge: SoraBridge = {
     const handler = (_event: Electron.IpcRendererEvent, filePath: string) => listener(filePath);
     ipcRenderer.on('file:open-request', handler);
     return () => ipcRenderer.removeListener('file:open-request', handler);
+  },
+  onCommand: (listener: Parameters<SoraBridge['onCommand']>[0]) => {
+    const handler = (_event: Electron.IpcRendererEvent, command: CommandId) => listener(command);
+    ipcRenderer.on('app:command', handler);
+    return () => ipcRenderer.removeListener('app:command', handler);
   },
   onCloseRequest: (listener: Parameters<SoraBridge['onCloseRequest']>[0]) => {
     const handler = () => listener();

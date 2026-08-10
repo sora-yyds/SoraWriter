@@ -48,4 +48,23 @@ describe('settings service', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('serializes concurrent read-modify-write updates for Windows atomic renames', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-settings-concurrent-'));
+    try {
+      await Promise.all([
+        updateSettings(directory, { locale: 'en-US' }),
+        updateSettings(directory, { theme: 'dark' }),
+        updateSettings(directory, { defaultMode: 'live' }),
+      ]);
+
+      await expect(loadSettings(directory)).resolves.toMatchObject({
+        locale: 'en-US',
+        theme: 'dark',
+        defaultMode: 'live',
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

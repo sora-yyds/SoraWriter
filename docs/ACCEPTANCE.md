@@ -54,8 +54,8 @@
 
 ## 自动化验证记录（2026-08-10）
 
-- `npm run typecheck`、`npm run lint`、`npm test`（36 项）和 `npm run check:licenses` 通过。
-- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
+- `npm run typecheck`、`npm run lint`、`npm test`（39 项）和 `npm run check:licenses` 通过。
+- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run validate:android-core` 通过，确认 `src/core` 不依赖 React、Electron、Node 文件系统/进程模块或浏览器 DOM，并通过 core 离线单测。
 - Electron 冒烟覆盖原始 HTML 默认信任提示，以及明确开启后生成 `sandbox` iframe 的路径。

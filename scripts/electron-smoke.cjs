@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, Menu } = require('electron');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -32,6 +32,10 @@ async function readUi(window) {
     hasReplaceField: Boolean(document.querySelector('.cm-search input[name="replace"]')),
     hasOutline: Boolean(document.querySelector('.outline-pane')),
     hasWelcomeActions: Boolean(document.querySelector('.welcome-actions')),
+    hasRecoveryPanel: Boolean(document.querySelector('.recovery-panel')),
+    recoveryItemCount: document.querySelectorAll('.recovery-item').length,
+    hasRecoveryPreview: Boolean(document.querySelector('.recovery-preview')),
+    recoveryPreviewText: document.querySelector('.recovery-preview')?.textContent ?? '',
     hasRawHtmlTrustButton: [...document.querySelectorAll('button')].some((button) => button.textContent?.includes('信任此文档版本')),
     hasRawHtmlSandbox: Boolean(document.querySelector('iframe.raw-html-sandbox[sandbox]')),
     hasConflictBanner: Boolean(document.querySelector('.conflict-banner')),
@@ -56,6 +60,15 @@ async function clickMode(window, label) {
 }
 
 const smokeUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-smoke-userdata-'));
+fs.mkdirSync(path.join(smokeUserData, 'recovery'), { recursive: true });
+fs.writeFileSync(path.join(smokeUserData, 'recovery', 'smoke-recovery.json'), JSON.stringify({
+  recoveryId: 'smoke-recovery',
+  documentId: 'smoke-recovery-document',
+  sourceText: '# Recovered draft\n\nThis draft is only a smoke fixture.\n',
+  savedFingerprint: {},
+  createdAt: Date.now() - 1_000,
+  updatedAt: Date.now(),
+}), 'utf8');
 app.setPath('userData', smokeUserData);
 
 app.whenReady().then(async () => {
@@ -63,15 +76,76 @@ app.whenReady().then(async () => {
   const window = await waitForWindow();
   await wait(250);
 
-  const initial = await readUi(window);
+  let initial = await readUi(window);
+  const initialRecoveryDeadline = Date.now() + 3_000;
+  while (Date.now() < initialRecoveryDeadline && !initial.hasRecoveryPanel) {
+    await wait(100);
+    initial = await readUi(window);
+  }
   if (initial.title !== 'SoraWriter' || initial.brand !== 'SoraWriter') {
     throw new Error(`Unexpected initial UI: ${JSON.stringify(initial)}`);
   }
   if (initial.modeButtons.length !== 3 || !initial.hasOutline || !initial.hasWelcomeActions) {
     throw new Error(`Initial UI smoke failed: ${JSON.stringify(initial)}`);
   }
+  if (!initial.hasRecoveryPanel || initial.recoveryItemCount !== 1) {
+    throw new Error(`Recovery list smoke failed: ${JSON.stringify(initial)}`);
+  }
   if (initial.requireType !== 'undefined' || initial.processType !== 'undefined' || !initial.csp.includes("default-src 'self'")) {
     throw new Error(`Renderer security smoke failed: ${JSON.stringify(initial)}`);
+  }
+  const applicationMenu = Menu.getApplicationMenu();
+  const menuLabels = applicationMenu?.items.map((item) => item.label) ?? [];
+  if (!menuLabels.includes('文件') || !menuLabels.includes('编辑') || !menuLabels.includes('帮助')) {
+    throw new Error(`Fixed application menu smoke failed: ${JSON.stringify(menuLabels)}`);
+  }
+  const fileMenuLabels = applicationMenu?.items.find((item) => item.label === '文件')?.submenu?.items.map((item) => item.label) ?? [];
+  if (!fileMenuLabels.includes('新建') || !fileMenuLabels.includes('打开') || !fileMenuLabels.includes('保存') || !fileMenuLabels.includes('另存为')) {
+    throw new Error(`File command menu smoke failed: ${JSON.stringify(fileMenuLabels)}`);
+  }
+
+  await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('[data-recovery-action="preview"]');
+    if (!button) throw new Error('Recovery preview button not found.');
+    button.click();
+  })()`);
+  const recoveryPreviewDeadline = Date.now() + 3_000;
+  let recoveryPreview = await readUi(window);
+  while (Date.now() < recoveryPreviewDeadline && !recoveryPreview.hasRecoveryPreview) {
+    await wait(100);
+    recoveryPreview = await readUi(window);
+  }
+  if (!recoveryPreview.hasRecoveryPreview || !recoveryPreview.recoveryPreviewText.includes('Recovered draft')) {
+    throw new Error(`Recovery preview smoke failed: ${JSON.stringify(recoveryPreview)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('[data-recovery-action="restore"]');
+    if (!button) throw new Error('Recovery restore button not found.');
+    button.click();
+  })()`);
+  const recoveryRestoreDeadline = Date.now() + 3_000;
+  let recoveryRestored = await readUi(window);
+  while (Date.now() < recoveryRestoreDeadline && (!recoveryRestored.sourceText.includes('Recovered draft') || recoveryRestored.status !== '未保存')) {
+    await wait(100);
+    recoveryRestored = await readUi(window);
+  }
+  if (!recoveryRestored.sourceText.includes('Recovered draft') || recoveryRestored.status !== '未保存') {
+    throw new Error(`Recovery restore smoke failed: ${JSON.stringify(recoveryRestored)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => { window.confirm = () => true; return true; })()`);
+  await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('[data-recovery-action="discard"]');
+    if (!button) throw new Error('Recovery discard button not found.');
+    button.click();
+  })()`);
+  const recoveryDiscardDeadline = Date.now() + 3_000;
+  let recoveryDiscarded = await readUi(window);
+  while (Date.now() < recoveryDiscardDeadline && recoveryDiscarded.recoveryItemCount !== 0) {
+    await wait(100);
+    recoveryDiscarded = await readUi(window);
+  }
+  if (recoveryDiscarded.recoveryItemCount !== 0) {
+    throw new Error(`Recovery discard smoke failed: ${JSON.stringify(recoveryDiscarded)}`);
   }
 
   const englishChange = await window.webContents.executeJavaScript(`(() => {
@@ -90,7 +164,7 @@ app.whenReady().then(async () => {
     await wait(100);
     english = await readUi(window);
   }
-  if (english.localeValue !== 'en-US' || english.welcomeTitle !== 'Welcome to your writing space' || english.firstToolbarButton !== 'New') {
+  if (english.localeValue !== 'en-US' || english.firstToolbarButton !== 'New') {
     throw new Error(`English fallback smoke failed: ${JSON.stringify({ english, englishChange })}`);
   }
   const chineseChange = await window.webContents.executeJavaScript(`(() => {
@@ -109,7 +183,7 @@ app.whenReady().then(async () => {
     await wait(100);
     chinese = await readUi(window);
   }
-  if (chinese.localeValue !== 'zh-CN' || chinese.welcomeTitle !== '欢迎开始写作') {
+  if (chinese.localeValue !== 'zh-CN' || chinese.firstToolbarButton !== '新建') {
     throw new Error(`Chinese locale smoke failed: ${JSON.stringify({ chinese, chineseChange })}`);
   }
 
@@ -295,7 +369,7 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
   }
 
-  console.log(JSON.stringify({ initial, live, source, split, opened, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, rawTrust, rawSandbox }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

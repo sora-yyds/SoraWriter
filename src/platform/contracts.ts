@@ -3,6 +3,7 @@ import type { AttachmentCopyResult, AttachmentReadResult } from './attachments.j
 import type { RecoverySnapshot, RecoverySnapshotInput } from './recovery.js';
 import type { AppSettings, SettingsPatch } from './settings.js';
 import type { UpdateInfo } from './updater.js';
+import type { CommandId } from '../ui/commands.js';
 
 export interface FileReadResult {
   filePath: string;
@@ -52,6 +53,7 @@ export interface SoraBridge {
   unwatchFile(filePath: string): Promise<void>;
   onFileChanged(listener: (event: FileChangeEvent) => void): () => void;
   onOpenFileRequest(listener: (filePath: string) => void): () => void;
+  onCommand(listener: (command: CommandId) => void): () => void;
   onCloseRequest(listener: () => void): () => void;
   respondToClose(allow: boolean): Promise<void>;
   chooseAndCopyAttachment(documentPath?: string, documentId?: string): Promise<AttachmentCopyResult | undefined>;

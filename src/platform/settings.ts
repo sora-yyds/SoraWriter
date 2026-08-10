@@ -40,6 +40,18 @@ export function isSettingsPatch(value: unknown): value is SettingsPatch {
 }
 
 const settingsFileName = 'settings.json';
+const settingsWriteQueues = new Map<string, Promise<void>>();
+
+function enqueueSettingsWrite<T>(userDataPath: string, operation: () => Promise<T>): Promise<T> {
+  const key = join(userDataPath, settingsFileName);
+  const previous = settingsWriteQueues.get(key) ?? Promise.resolve();
+  const current = previous.then(operation, operation);
+  const queued = current.then(() => undefined, () => undefined);
+  settingsWriteQueues.set(key, queued);
+  return current.finally(() => {
+    if (settingsWriteQueues.get(key) === queued) settingsWriteQueues.delete(key);
+  });
+}
 
 export function defaultSettings(): AppSettings {
   return {
@@ -100,16 +112,24 @@ function migrateSettings(value: unknown): AppSettings {
 }
 
 export async function trustRawHtmlDocument(userDataPath: string, key: string): Promise<AppSettings> {
-  const settings = await loadSettings(userDataPath);
-  const trustedRawHtmlKeys = [key, ...settings.trustedRawHtmlKeys.filter((value) => value !== key)].slice(0, 100);
-  return saveAndReturn(userDataPath, { ...settings, trustedRawHtmlKeys });
+  return enqueueSettingsWrite(userDataPath, async () => {
+    const settings = await loadSettings(userDataPath);
+    const trustedRawHtmlKeys = [key, ...settings.trustedRawHtmlKeys.filter((value) => value !== key)].slice(0, 100);
+    const nextSettings = migrateSettings({ ...settings, trustedRawHtmlKeys });
+    await writeSettingsFile(userDataPath, nextSettings);
+    return nextSettings;
+  });
 }
 
 export async function revokeRawHtmlDocument(userDataPath: string, key: string): Promise<AppSettings> {
-  const settings = await loadSettings(userDataPath);
-  return saveAndReturn(userDataPath, {
-    ...settings,
-    trustedRawHtmlKeys: settings.trustedRawHtmlKeys.filter((value) => value !== key),
+  return enqueueSettingsWrite(userDataPath, async () => {
+    const settings = await loadSettings(userDataPath);
+    const nextSettings = migrateSettings({
+      ...settings,
+      trustedRawHtmlKeys: settings.trustedRawHtmlKeys.filter((value) => value !== key),
+    });
+    await writeSettingsFile(userDataPath, nextSettings);
+    return nextSettings;
   });
 }
 
@@ -124,28 +144,34 @@ export async function loadSettings(userDataPath: string): Promise<AppSettings> {
 }
 
 export async function saveSettings(userDataPath: string, settings: AppSettings): Promise<void> {
-  const filePath = join(userDataPath, settingsFileName);
-  await writeFileAtomic(filePath, `${JSON.stringify(migrateSettings(settings), null, 2)}\n`);
+  await enqueueSettingsWrite(userDataPath, async () => {
+    await writeSettingsFile(userDataPath, migrateSettings(settings));
+  });
 }
 
 export async function touchRecentFile(userDataPath: string, filePath: string): Promise<AppSettings> {
-  const settings = await loadSettings(userDataPath);
-  const recentFiles = [
-    { filePath, lastOpenedAt: Date.now() },
-    ...settings.recentFiles.filter((item) => item.filePath !== filePath),
-  ].slice(0, 20);
-  const nextSettings = { ...settings, recentFiles };
-  await saveSettings(userDataPath, nextSettings);
-  return nextSettings;
+  return enqueueSettingsWrite(userDataPath, async () => {
+    const settings = await loadSettings(userDataPath);
+    const recentFiles = [
+      { filePath, lastOpenedAt: Date.now() },
+      ...settings.recentFiles.filter((item) => item.filePath !== filePath),
+    ].slice(0, 20);
+    const nextSettings = migrateSettings({ ...settings, recentFiles });
+    await writeSettingsFile(userDataPath, nextSettings);
+    return nextSettings;
+  });
 }
 
 export async function updateSettings(userDataPath: string, patch: SettingsPatch): Promise<AppSettings> {
-  const settings = await loadSettings(userDataPath);
-  return saveAndReturn(userDataPath, { ...settings, ...patch });
+  return enqueueSettingsWrite(userDataPath, async () => {
+    const settings = await loadSettings(userDataPath);
+    const nextSettings = migrateSettings({ ...settings, ...patch });
+    await writeSettingsFile(userDataPath, nextSettings);
+    return nextSettings;
+  });
 }
 
-async function saveAndReturn(userDataPath: string, settings: AppSettings): Promise<AppSettings> {
-  const nextSettings = migrateSettings(settings);
-  await saveSettings(userDataPath, nextSettings);
-  return nextSettings;
+async function writeSettingsFile(userDataPath: string, settings: AppSettings): Promise<void> {
+  const filePath = join(userDataPath, settingsFileName);
+  await writeFileAtomic(filePath, `${JSON.stringify(settings, null, 2)}\n`);
 }

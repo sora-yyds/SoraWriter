@@ -11,6 +11,9 @@
   --accent: #4a6cf7;
   --danger: #b42318;
   --danger-background: #fef3f2;
+  --recovery-background: #fff8e1;
+  --recovery-foreground: #795900;
+  --recovery-border: rgb(121 89 0 / 24%);
   --editor-font: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
   font-family: Inter, "Segoe UI", system-ui, sans-serif;
   background: var(--app-background);
@@ -127,18 +130,61 @@ button:disabled {
   color: var(--danger);
 }
 
-.recovery-banner {
+.recovery-panel {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--recovery-background);
+  color: var(--recovery-foreground);
+}
+
+.recovery-panel-heading,
+.recovery-item,
+.recovery-item-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
-  background: #fff8e1;
-  color: #795900;
 }
 
-.recovery-banner span {
+.recovery-panel-heading span,
+.recovery-item-meta span {
   flex: 1;
+}
+
+.recovery-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.recovery-item {
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-top: 1px solid var(--recovery-border);
+}
+
+.recovery-item-meta {
+  display: grid;
+  min-width: 240px;
+  flex: 1;
+  gap: 2px;
+}
+
+.recovery-item-meta span {
+  color: var(--recovery-foreground);
+  font-size: 0.78rem;
+  opacity: 0.78;
+}
+
+.recovery-preview {
+  width: 100%;
+  max-height: 220px;
+  margin: 4px 0 0;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--recovery-border);
+  background: rgb(255 255 255 / 50%);
+  color: var(--editor-foreground);
+  white-space: pre-wrap;
 }
 
 .update-banner {
@@ -550,6 +596,9 @@ button:disabled {
     --active-line: rgb(110 136 255 / 12%);
     --danger: #ffb4ab;
     --danger-background: #5c1b18;
+    --recovery-background: #3d351a;
+    --recovery-foreground: #f9dc6b;
+    --recovery-border: rgb(249 220 107 / 28%);
   }
 }
 
@@ -565,6 +614,9 @@ button:disabled {
   --active-line: rgb(74 108 247 / 7%);
   --danger: #b42318;
   --danger-background: #fef3f2;
+  --recovery-background: #fff8e1;
+  --recovery-foreground: #795900;
+  --recovery-border: rgb(121 89 0 / 24%);
 }
 
 :root[data-theme='dark'] {
@@ -579,4 +631,7 @@ button:disabled {
   --active-line: rgb(110 136 255 / 12%);
   --danger: #ffb4ab;
   --danger-background: #5c1b18;
+  --recovery-background: #3d351a;
+  --recovery-foreground: #f9dc6b;
+  --recovery-border: rgb(249 220 107 / 28%);
 }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import { appendFileSync, mkdirSync, watch, type FSWatcher } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import {
 import { isSettingsPatch, loadSettings, revokeRawHtmlDocument, touchRecentFile, trustRawHtmlDocument, updateSettings } from './platform/settings.js';
 import { exportDiagnostics, writeLog } from './platform/logger.js';
 import { checkForUpdates } from './platform/updater.js';
+import type { CommandId } from './ui/commands.js';
 
 let mainWindow: BrowserWindow | undefined;
 let pendingOpenPath: string | undefined;
@@ -60,6 +61,43 @@ const isAllowedExternalUrl = (value: string): boolean => {
   } catch {
     return false;
   }
+};
+
+const createApplicationMenu = (): void => {
+  const sendCommand = (command: CommandId) => () => {
+    mainWindow?.webContents.send('app:command', command);
+  };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: '文件',
+      submenu: [
+        { label: '新建', click: sendCommand('new-document') },
+        { label: '打开', click: sendCommand('open-document') },
+        { label: '保存', click: sendCommand('save-document') },
+        { label: '另存为', click: sendCommand('save-as-document') },
+        { type: 'separator' },
+        { label: '导出 HTML', click: sendCommand('export-html') },
+        { type: 'separator' },
+        { role: 'quit', label: '退出' },
+      ],
+    },
+    {
+      label: '编辑',
+      submenu: [
+        { label: '撤销', click: sendCommand('undo') },
+        { label: '重做', click: sendCommand('redo') },
+        { type: 'separator' },
+        { label: '插入图片', click: sendCommand('insert-image') },
+      ],
+    },
+    {
+      label: '帮助',
+      submenu: [
+        { label: '检查更新', click: sendCommand('check-updates') },
+        { label: '导出诊断', click: sendCommand('export-diagnostics') },
+      ],
+    },
+  ]));
 };
 
 const errorDescription = (value: unknown): string => {
@@ -406,6 +444,7 @@ if (!lockAcquired) {
     });
 
     mainWindow = createWindow();
+    createApplicationMenu();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
