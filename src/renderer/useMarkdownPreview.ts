@@ -9,6 +9,7 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
   const [error, setError] = useState<string>();
   const [refreshToken, setRefreshToken] = useState(0);
   const previousSourceRef = useRef<string | undefined>(undefined);
+  const renderedSourceRef = useRef<string | undefined>(undefined);
   const lastRefreshTokenRef = useRef(0);
   const profile = useMemo(() => getDocumentPerformanceProfile(sourceText), [sourceText]);
 
@@ -22,6 +23,9 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
     if (deferLargeRefresh) {
       setNeedsRefresh(true);
       setPending(false);
+      // Never show a previous document's HTML while a large document is waiting
+      // for an explicit refresh. Source mode remains available as the truth.
+      if (renderedSourceRef.current !== sourceText) setResult(undefined);
       return undefined;
     }
 
@@ -34,6 +38,7 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
     const timer = window.setTimeout(() => {
       void renderMarkdown(sourceText, { allowRawHtml: options.allowRawHtml, signal: abortController.signal }).then((nextResult) => {
         if (cancelled) return;
+        renderedSourceRef.current = sourceText;
         setResult(nextResult);
         setPending(false);
       }).catch((renderError: unknown) => {

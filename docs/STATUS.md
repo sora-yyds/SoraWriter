@@ -68,7 +68,7 @@
 - 发布修复：Electron Forge 的 Vite 主进程/Preload 产物保持 CommonJS，与根包模块解析保持一致，避免 Windows 启动时出现 `require is not defined`。
 - 发布候选验证：2026-08-10 已通过类型检查、Lint、56 项 Vitest、许可证检查、`npm run package`、`npm run smoke:packaged`、`npm run smoke:installer` 和 `npm run make`；产物为 `out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe` 与 `out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`，最新 SHA-256 见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。
 - 性能验证：1 MB / 10 万行基线会自动进入 deferred 预览策略，避免输入时阻塞；10,000 行代表性文档的实时 Markdown 渲染仍在 5 秒烟测预算内。
-- UI 冒烟：`scripts/electron-smoke.cjs` 在真实 Electron 窗口中验证品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、原生菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、中文/英文切换、CodeMirror 查找/替换、主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝并保留当前文档、外部冲突差异流程，以及临时 fixture 的源码编辑和 Ctrl+S 写回；`scripts/packaged-smoke.cjs` 直接验证打包 EXE 的命令行打开、最近文件持久化和单实例复用；`scripts/installer-smoke.cjs` 负责 Squirrel 安装/卸载与文件关联自动检查。
+- UI 冒烟：`scripts/electron-smoke.cjs` 在真实 Electron 窗口中验证品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏/快捷键、原生菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、1 MB/10 万行文档延迟预览保护、主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝并保留当前文档、外部冲突差异流程，以及临时 fixture 的源码编辑和 Ctrl+S 写回；`scripts/packaged-smoke.cjs` 直接验证打包 EXE 的命令行打开、最近文件持久化和单实例复用；`scripts/installer-smoke.cjs` 负责 Squirrel 安装/卸载与文件关联自动检查。
 - 可靠性冒烟：`scripts/recovery-crash-smoke.cjs` 以独立 Electron 子进程写入编辑后的原子恢复快照，再以非正常退出结束；第二个进程精确校验快照 JSON、光标偏移、滚动位置、恢复预览和恢复后的源码，确认文本顺序与换行保持不变。
 - 无损文本保护：文件服务使用 fatal UTF-8 解码，并在写入前拒绝无法无损编码的 Unicode，避免非法字节或替换字符污染 Markdown 真相。
 - 安全预览：显式信任原始 HTML 后，应用先完成清洗、附件解析和 Mermaid 派生，再放入无脚本 `sandbox` iframe；默认仍使用主渲染区的严格清洗 HTML。
@@ -82,6 +82,7 @@
 - 诊断追加：结构化本机日志按 1 MB、最多 5 份轮转，导出覆盖当前与轮转日志并再次脱敏。
 - 可靠性追加：设置 JSON 的读改写操作按 userData 路径串行化，避免语言/模式等快速连续变更在 Windows 上竞争原子 rename。
 - 发布候选人工清单见 [`docs/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)。更新器已实现官方 Release 资产识别、SHA-256 校验、显式确认和安装器接管；没有可验证 digest 时仅提供 Release 详情入口。
+- 可靠性追加：关闭请求通过最新 controller ref 读取当前语言和状态，Electron 冒烟覆盖 English 下的保存/放弃提示；大型文档在延迟预览期间清除旧文档 HTML，避免显示与当前 sourceText 不一致的陈旧预览。
 
 ## 下一步
 

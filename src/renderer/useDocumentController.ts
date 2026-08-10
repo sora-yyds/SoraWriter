@@ -388,8 +388,11 @@ export function useDocumentController() {
     await window.sora.respondToClose(allowClose);
   };
 
+  const handleCloseRequestRef = useRef(handleCloseRequest);
+  handleCloseRequestRef.current = handleCloseRequest;
+
   useEffect(() => window.sora.onCloseRequest(() => {
-    void handleCloseRequest();
+    void handleCloseRequestRef.current();
   }), []);
 
   const exportHtml = async (): Promise<boolean> => {

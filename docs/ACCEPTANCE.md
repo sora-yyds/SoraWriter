@@ -59,7 +59,7 @@
 
 - `npm run typecheck`、`npm run lint`、`npm test`（56 项）和 `npm run check:licenses` 通过。
 - 性能自动化验证确认 1 MB / 约 10 万行文档进入 deferred 预览策略，避免持续输入时同步执行重渲染；10,000 行代表性文档的实时渲染在 5 秒预算内完成。
-- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏和快捷键、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程、真实主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝且保留当前文档，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
+- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏和快捷键、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、中文/英文切换、当前语言下的关闭保存/放弃提示、CodeMirror 查找/替换、外部冲突差异流程、真实主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝且保留当前文档、1 MB/10 万行文档的延迟预览保护，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
 - `npm run smoke:recovery` 通过两阶段 Electron 进程测试：第一阶段在编辑后等待原子快照并以非正常退出结束，第二阶段精确比对磁盘快照、恢复预览和恢复后的源码（包含换行与顺序），并确认快照包含光标偏移和滚动位置。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。

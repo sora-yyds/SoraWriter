@@ -44,6 +44,8 @@ async function readUi(window) {
     hasUpdateBanner: Boolean(document.querySelector('.update-banner')),
     hasInstallUpdateButton: [...document.querySelectorAll('.update-banner button')].some((button) => button.textContent?.includes('下载并安装')),
     operationError: document.querySelector('.error-banner')?.textContent?.trim() ?? '',
+    hasDeferredPreviewNotice: [...document.querySelectorAll('.preview-notice')].some((node) => node.textContent?.includes('文档较大')),
+    hasMarkdownPreview: Boolean(document.querySelector('.markdown-preview')),
     csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
     requireType: typeof require,
     processType: typeof process,
@@ -199,6 +201,25 @@ app.whenReady().then(async () => {
   if (english.localeValue !== 'en-US' || english.firstToolbarButton !== 'New') {
     throw new Error(`English fallback smoke failed: ${JSON.stringify({ english, englishChange })}`);
   }
+  await window.webContents.executeJavaScript(`(() => {
+    window.__sorawriterClosePrompts = [];
+    window.confirm = (message) => {
+      window.__sorawriterClosePrompts.push(String(message));
+      return false;
+    };
+  })()`);
+  window.webContents.send('app:close-request');
+  const closePromptDeadline = Date.now() + 3_000;
+  let englishClosePrompts = await window.webContents.executeJavaScript('window.__sorawriterClosePrompts ?? []');
+  while (Date.now() < closePromptDeadline && englishClosePrompts.length < 2) {
+    await wait(100);
+    englishClosePrompts = await window.webContents.executeJavaScript('window.__sorawriterClosePrompts ?? []');
+  }
+  if (!englishClosePrompts.some((prompt) => prompt.includes('Choose OK to save'))
+    || !englishClosePrompts.some((prompt) => prompt.includes('Discard unsaved changes'))) {
+    throw new Error(`Close prompt did not use the active English locale: ${JSON.stringify(englishClosePrompts)}`);
+  }
+  await window.webContents.executeJavaScript('(() => { window.confirm = () => true; return true; })()');
   const chineseChange = await window.webContents.executeJavaScript(`(() => {
     const select = document.querySelector('.locale-control select');
     if (!select) throw new Error('Locale selector not found when restoring Chinese.');
@@ -428,8 +449,10 @@ app.whenReady().then(async () => {
 
   const rawFixturePath = path.join(fixtureDirectory, 'raw.md');
   const invalidUtf8Path = path.join(fixtureDirectory, 'invalid-utf8.md');
+  const largeFixturePath = path.join(fixtureDirectory, 'large.md');
   fs.writeFileSync(rawFixturePath, '<div><strong>safe raw block</strong></div><script>window.__blocked = true</script>\n', 'utf8');
   fs.writeFileSync(invalidUtf8Path, Buffer.from([0x23, 0xc3, 0x28]));
+  fs.writeFileSync(largeFixturePath, Array.from({ length: 100_000 }, (_, index) => `Line ${index}`).join('\n'), 'utf8');
   app.emit('second-instance', {}, ['electron', rawFixturePath]);
   const rawOpenDeadline = Date.now() + 5_000;
   let rawOpened = await readUi(window);
@@ -476,7 +499,18 @@ app.whenReady().then(async () => {
     throw new Error(`Invalid UTF-8 rejection smoke failed: ${JSON.stringify(invalidUtf8)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8 }));
+  app.emit('second-instance', {}, ['electron', largeFixturePath]);
+  const largeOpenDeadline = Date.now() + 15_000;
+  let largeOpened = await readUi(window);
+  while (Date.now() < largeOpenDeadline && largeOpened.documentName !== 'large.md') {
+    await wait(150);
+    largeOpened = await readUi(window);
+  }
+  if (largeOpened.documentName !== 'large.md' || !largeOpened.hasDeferredPreviewNotice || largeOpened.hasMarkdownPreview) {
+    throw new Error(`Large document preview deferral smoke failed: ${JSON.stringify(largeOpened)}`);
+  }
+
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, largeOpened }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
