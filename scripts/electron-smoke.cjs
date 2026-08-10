@@ -427,7 +427,9 @@ app.whenReady().then(async () => {
   }
 
   const rawFixturePath = path.join(fixtureDirectory, 'raw.md');
+  const invalidUtf8Path = path.join(fixtureDirectory, 'invalid-utf8.md');
   fs.writeFileSync(rawFixturePath, '<div><strong>safe raw block</strong></div><script>window.__blocked = true</script>\n', 'utf8');
+  fs.writeFileSync(invalidUtf8Path, Buffer.from([0x23, 0xc3, 0x28]));
   app.emit('second-instance', {}, ['electron', rawFixturePath]);
   const rawOpenDeadline = Date.now() + 5_000;
   let rawOpened = await readUi(window);
@@ -463,7 +465,18 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
   }
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox }));
+  app.emit('second-instance', {}, ['electron', invalidUtf8Path]);
+  const invalidUtf8Deadline = Date.now() + 5_000;
+  let invalidUtf8 = await readUi(window);
+  while (Date.now() < invalidUtf8Deadline && !invalidUtf8.operationError.includes('UTF-8')) {
+    await wait(100);
+    invalidUtf8 = await readUi(window);
+  }
+  if (!invalidUtf8.operationError.includes('UTF-8') || invalidUtf8.documentName !== 'raw.md') {
+    throw new Error(`Invalid UTF-8 rejection smoke failed: ${JSON.stringify(invalidUtf8)}`);
+  }
+
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recoveryPreview, recoveryRestored, recoveryDiscarded, live, source, split, opened, attachmentInserted, searchUi, replaced, edited, savedSource, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8 }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

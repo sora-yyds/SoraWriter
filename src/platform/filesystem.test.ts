@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -44,5 +44,22 @@ describe('filesystem service', () => {
     const result = await readUtf8File(filePath);
     expect(result.hasUtf8Bom).toBe(true);
     expect(result.sourceText).toBe('hello');
+  });
+
+  it('rejects malformed UTF-8 instead of silently replacing bytes', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-'));
+    temporaryDirectories.push(directory);
+    const filePath = join(directory, 'invalid.md');
+    await writeFile(filePath, Buffer.from([0x23, 0xc3, 0x28]));
+
+    await expect(readUtf8File(filePath)).rejects.toMatchObject({ name: 'InvalidUtf8Error' });
+  });
+
+  it('rejects unpaired Unicode surrogates before writing lossy UTF-8', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-'));
+    temporaryDirectories.push(directory);
+    const filePath = join(directory, 'invalid-unicode.md');
+
+    await expect(writeFileAtomic(filePath, '\uD800')).rejects.toMatchObject({ name: 'InvalidUtf8Error' });
   });
 });

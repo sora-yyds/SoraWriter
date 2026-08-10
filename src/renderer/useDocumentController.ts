@@ -45,7 +45,12 @@ export function useDocumentController() {
   const recoveryIdsRef = useRef(new Map<string, string>());
   const allowUnloadRef = useRef(false);
   const t = createTranslator(locale);
-  const errorMessage = (error: unknown): string => error instanceof Error ? error.message : t('error.unknown');
+  const errorMessage = (error: unknown): string => {
+    if (error instanceof Error && (error.name === 'InvalidUtf8Error' || error.message.includes('valid UTF-8 text'))) {
+      return t('error.invalidUtf8');
+    }
+    return error instanceof Error ? error.message : t('error.unknown');
+  };
 
   useEffect(() => sessionRef.current.subscribe(setSnapshot), []);
 
