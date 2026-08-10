@@ -8,6 +8,7 @@
 4. [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)：测试场景和 2.0 发布门槛。
 5. [`docs/DECISIONS.md`](docs/DECISIONS.md)：重要决策及其理由。
 6. [`docs/STATUS.md`](docs/STATUS.md)：已完成内容、验证结果和下一步。
+7. [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)、[`docs/SHORTCUTS.md`](docs/SHORTCUTS.md)、[`docs/LIMITATIONS.md`](docs/LIMITATIONS.md)：面向用户的操作、固定快捷键和发布限制。
 
 ## 当前状态
 

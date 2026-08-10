@@ -28,6 +28,7 @@
 - 建立 HTML 导出、系统/浅色/深色主题持久化和 GitHub Release 版本检查。
 - 建立消息目录和语言设置：简体中文默认、English 备用，语言选择持久化到 schema v4 settings。
 - 建立本机诊断日志、Renderer 错误入口和敏感信息脱敏导出。
+- 建立使用指南、固定快捷键、已知限制和带自动/人工证据状态的验收清单。
 - 建立 Vitest core、文件服务测试。
 - 已通过：
   - `npm run typecheck`

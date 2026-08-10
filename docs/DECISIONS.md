@@ -20,10 +20,11 @@
 | ADR-014 | 设置和最近文件使用带 schema 的 JSON | 单文件阶段不引入 SQLite 复杂度 | 已确认 |
 | ADR-015 | 旧版本保留 `legacy-v1.1.0`，2.0 另起重写 | 保留历史参考，不让旧架构约束新实现 | 已确认 |
 | ADR-016 | Electron Forge 的 main/preload 产物按 CommonJS 加载，根 `package.json` 不声明 `type: module` | Forge Vite 默认生成 CommonJS 主进程；声明 ESM 会在 Windows 启动时触发 `require is not defined` | 已确认 |
+| ADR-017 | Android 第一阶段采用原生 WebView + Storage Access Framework 技术验证外壳 | 最大化复用纯 TypeScript core，同时让系统文件授权、离线 CSP 和应用私有快照边界可被真实设备验证；不把完整 Live 模式带入 Windows 2.0 | 已确认 |
 
 ## 尚未决定但不阻塞 2.0
 
-- Android 外壳：Capacitor、Tauri 2 或其他方案。
+- Android 完整编辑器外壳和发布渠道（当前技术验证使用原生 WebView + Storage Access Framework）。
 - AI 的具体 Provider 和本地模型支持。
 - 完整工作区、标签页和 SQLite 索引。
 - Windows 商业签名、商店发布、静默更新和回滚。
