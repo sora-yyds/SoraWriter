@@ -18,9 +18,7 @@ const defaultRegistryClient: RegistryClient = {
       const raw = execFileSync('reg.exe', ['QUERY', key, '/ve'], { encoding: 'buffer' }) as Buffer;
       const utf16Output = raw.toString('utf16le').replace(/^\uFEFF/, '');
       const utf8Output = raw.toString('utf8');
-      if (utf16Output.includes(progId) || utf8Output.includes(progId)) return progId;
-      const output = utf16Output.includes('(Default)') ? utf16Output : utf8Output;
-      return parseRegistryDefaultOutput(output);
+      return parseRegistryDefaultOutput(utf16Output) ?? parseRegistryDefaultOutput(utf8Output);
     } catch {
       return undefined;
     }
@@ -31,10 +29,13 @@ const extensionKey = (extension: string): string => `${classesRoot}\\${extension
 const progIdKey = (): string => `${classesRoot}\\${progId}`;
 
 export function parseRegistryDefaultOutput(output: string): string | undefined {
-  const line = output.split(/\r?\n/).find((candidate) => candidate.includes('(Default)'));
+  const line = output.split(/\r?\n/).find((candidate) => /\bREG_[A-Z0-9_]+\b/.test(candidate));
   if (!line) return undefined;
-  const typeIndex = line.indexOf('REG_');
-  return typeIndex >= 0 ? line.slice(typeIndex).trim().split(/\s+/).slice(1).join(' ').trim() || undefined : undefined;
+  const typeMatch = /\bREG_[A-Z0-9_]+\b/.exec(line);
+  if (!typeMatch) return undefined;
+  const value = line.slice((typeMatch.index ?? 0) + typeMatch[0].length).trim();
+  // reg.exe localizes its “value not set” marker, but always wraps it in parentheses.
+  return !value || /^\([^\r\n]*\)$/.test(value) ? undefined : value;
 }
 
 function addValue(client: RegistryClient, key: string, valueName: string | undefined, type: 'REG_SZ' | 'REG_NONE', value: string): void {

@@ -47,6 +47,9 @@ describe('Windows Markdown file associations', () => {
 
   it('parses registry default values from reg.exe output', () => {
     expect(parseRegistryDefaultOutput('\r\n    (Default)    REG_SZ    SoraWriter.Markdown\r\n')).toBe('SoraWriter.Markdown');
+    expect(parseRegistryDefaultOutput('\r\n    (Default)    REG_SZ    (value not set)\r\n')).toBeUndefined();
+    expect(parseRegistryDefaultOutput('\r\n    (默认)    REG_SZ    Other.Markdown\r\n')).toBe('Other.Markdown');
+    expect(parseRegistryDefaultOutput('\r\n    (默认)    REG_SZ    (数值未设置)\r\n')).toBeUndefined();
     expect(parseRegistryDefaultOutput('HKEY_CURRENT_USER\\Software\\Classes\\.md\r\n')).toBeUndefined();
   });
 });
