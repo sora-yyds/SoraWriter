@@ -19,8 +19,8 @@
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0-dev.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0-dev.0.zip`
 - `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、恢复列表/只读预览/恢复/丢弃、固定命令工具栏、Source → Live → Source → Split、中文/英文切换、CodeMirror 查找/替换、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；安装器安装/卸载、文件关联、中文 IME 和无障碍仍需人工确认。
-- 安装器 SHA-256：`69EDFF1507DE5EB09F5764FF196765A1B106B7F416807A42B20A058496453226`
-- 便携包 SHA-256：`442E102561EB5B5134868869CD0EDD68CB89DBB02D263DD2ABC73BC0228DB9B0`
+- 安装器 SHA-256：`BB865D47DE7E94E74980E33B4C4D09D2CFCEDA06E64A8A1CDD5806EC32E02EB1`
+- 便携包 SHA-256：`DE5C6BB233672FF4BAD23012FABF3C6DB30148406BD4DEFDB1BA081060F45634`
 
 ## Windows 冒烟
 
