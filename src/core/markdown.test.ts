@@ -12,6 +12,14 @@ describe('Markdown pipeline', () => {
     expect(result.html).toContain(`id="user-content-${result.outline[0]?.id}"`);
   });
 
+  it('records the first rendered source offset after YAML Front Matter', async () => {
+    const source = '---\ntitle: Test\ntags:\n  - markdown\n---\n\n# Visible';
+    const result = await renderMarkdown(source);
+
+    expect(result.contentStartOffset).toBe(source.indexOf('# Visible'));
+    expect(result.html).not.toContain('title: Test');
+  });
+
   it('maps GFM task checkboxes to exact lossless source markers', async () => {
     const source = '- [ ] first\r\n  - [X] nested\r\n- ordinary [x] text';
     const result = await renderMarkdown(source);

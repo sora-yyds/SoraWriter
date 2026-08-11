@@ -111,6 +111,9 @@ async function enhancePreview(
 export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh, onToggleTaskItem, t, locale }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const onToggleTaskItemRef = useRef(onToggleTaskItem);
+  const renderedDocumentIdRef = useRef<string | undefined>(undefined);
+  const renderedHtmlRef = useRef<string | undefined>(undefined);
+  const enhancementCompleteRef = useRef(false);
   const [sandboxSrcDoc, setSandboxSrcDoc] = useState<string>();
   onToggleTaskItemRef.current = onToggleTaskItem;
 
@@ -119,21 +122,22 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
     if (!container) return undefined;
     if (allowRawHtml || !result) {
       container.replaceChildren();
+      renderedDocumentIdRef.current = undefined;
+      renderedHtmlRef.current = undefined;
+      enhancementCompleteRef.current = false;
       return undefined;
     }
     let active = true;
-    // Commit the sanitized HTML synchronously for every result/identity pair.
-    // React can otherwise retain a DOM node that was enhanced for the previous
-    // document while the new asynchronous image/diagram work is pending.
-    container.innerHTML = result.html;
-    const taskInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
-    taskInputs.forEach((input, index) => {
-      const task = result.taskItems[index];
-      if (!task || !onToggleTaskItemRef.current) return;
-      input.disabled = false;
-      input.checked = task.checked;
-      input.dataset.taskIndex = String(index);
-    });
+    const configureTaskInputs = (root: HTMLElement) => {
+      const taskInputs = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+      taskInputs.forEach((input, index) => {
+        const task = result.taskItems[index];
+        if (!task || !onToggleTaskItemRef.current) return;
+        input.disabled = false;
+        input.checked = task.checked;
+        input.dataset.taskIndex = String(index);
+      });
+    };
     const handleTaskChange = (event: Event) => {
       const input = event.target;
       if (!(input instanceof HTMLInputElement) || input.type !== 'checkbox') return;
@@ -142,7 +146,41 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
       if (!task || !onToggleTaskItemRef.current?.(task, input.checked)) input.checked = task?.checked ?? false;
     };
     container.addEventListener('change', handleTaskChange);
-    void enhancePreview(container, documentPath, documentId, () => active);
+    const sameDocument = renderedDocumentIdRef.current === documentId && container.childNodes.length > 0;
+    if (sameDocument && renderedHtmlRef.current === result.html && enhancementCompleteRef.current) {
+      configureTaskInputs(container);
+      return () => {
+        active = false;
+        container.removeEventListener('change', handleTaskChange);
+      };
+    }
+
+    const prepared = globalThis.document.createElement('div');
+    prepared.innerHTML = result.html;
+    configureTaskInputs(prepared);
+    const commitPrepared = () => {
+      if (!active) return;
+      const scrollContainer = container.closest<HTMLElement>('.preview-pane');
+      const scrollTop = scrollContainer?.scrollTop;
+      container.replaceChildren(...Array.from(prepared.childNodes));
+      configureTaskInputs(container);
+      renderedDocumentIdRef.current = documentId;
+      renderedHtmlRef.current = result.html;
+      enhancementCompleteRef.current = true;
+      if (scrollContainer && scrollTop !== undefined) scrollContainer.scrollTop = scrollTop;
+    };
+
+    if (!sameDocument) {
+      enhancementCompleteRef.current = false;
+      commitPrepared();
+      enhancementCompleteRef.current = false;
+      void enhancePreview(container, documentPath, documentId, () => active).then(() => {
+        if (active) enhancementCompleteRef.current = true;
+      });
+    } else {
+      enhancementCompleteRef.current = false;
+      void enhancePreview(prepared, documentPath, documentId, () => active).then(commitPrepared);
+    }
     return () => {
       active = false;
       container.removeEventListener('change', handleTaskChange);

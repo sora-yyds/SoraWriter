@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeMinimalTextChange,
   normalizedOffsetToRawOffset,
   normalizeLineEndings,
   rawOffsetToNormalizedOffset,
@@ -7,6 +8,15 @@ import {
 } from './source-text.js';
 
 describe('source text line ending preservation', () => {
+  it('reduces an external source transaction to the smallest CodeMirror change', () => {
+    expect(computeMinimalTextChange('- [ ] task\nnext', '- [x] task\nnext')).toEqual({
+      from: 3,
+      to: 4,
+      insert: 'x',
+    });
+    expect(computeMinimalTextChange('same', 'same')).toBeUndefined();
+  });
+
   it('normalizes editor text without changing raw source offsets', () => {
     const sourceText = 'one\r\ntwo\r\nthree';
 

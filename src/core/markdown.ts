@@ -45,6 +45,7 @@ export interface MarkdownDiagnostic {
 
 export interface MarkdownRenderResult {
   html: string;
+  contentStartOffset: number;
   outline: OutlineItem[];
   mermaidBlocks: MermaidBlock[];
   taskItems: MarkdownTaskItem[];
@@ -93,6 +94,10 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean, sourceText: strin
   const mermaidBlocks: MermaidBlock[] = [];
   const taskItems: MarkdownTaskItem[] = [];
   const diagnostics: MarkdownDiagnostic[] = [];
+  const firstRenderableNode = tree.children.find((node) => node.type !== 'yaml'
+    && node.type !== 'definition'
+    && (allowRawHtml || node.type !== 'html'));
+  const contentStartOffset = firstRenderableNode?.position?.start.offset ?? sourceText.length;
 
   visit(tree, 'heading', (node: Heading, index) => {
     const startOffset = offsetOf(node.position?.start.offset);
@@ -156,7 +161,7 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean, sourceText: strin
     });
   }
 
-  return { outline, mermaidBlocks, taskItems, diagnostics };
+  return { contentStartOffset, outline, mermaidBlocks, taskItems, diagnostics };
 }
 
 export function updateTaskItemMarker(

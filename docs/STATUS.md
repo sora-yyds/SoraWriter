@@ -36,7 +36,7 @@
 - 已通过：
   - `npm run typecheck`
   - `npm run lint`
-  - `npm test`（79 项）
+  - `npm test`（84 项）
   - `npm run package`
   - `npm run check:licenses`
   - `npm run validate:android-shell`（Android WebView 资源、Lint 和 debug APK）
@@ -99,7 +99,7 @@
 
 ## 下一步
 
-本轮预览滚动与窗口状态回归的自动化已完成，等待维护者进行 Windows 人工核验；Android 真实设备验证按当前发布范围延期，后续再继续移动端技术验证。
+本轮预览滚动、渲染抖动和 Split 锚点同步回归的自动化已完成，等待维护者进行 Windows 人工核验；Android 真实设备验证按当前发布范围延期，后续再继续移动端技术验证。
 
 ## 2026-08-11 用户回归与人工验收
 
@@ -135,4 +135,11 @@
 - 同一文档更新源码时，预览管线会在新结果完成前保留上一帧已清洗 HTML，不再因容器高度短暂归零而把滚动位置钳制到顶部；切换文档、改变原始 HTML 信任状态和大型文档等待手动刷新时仍清空旧结果。
 - Live 中的代码块、数学、Mermaid、复杂表格、Front Matter 和原始 HTML 占位属于 2.0 的无损设计边界：Live 只编辑可安全映射回原始 Markdown 的语法，完整渲染继续由 Split 预览承担。
 - settings schema 升至 v5，保存用户调整后的窗口普通位置、尺寸和最大化状态；首次启动按主屏工作区 70% 居中，多显示器移除或离屏状态会回退主屏安全布局。
-- `npm run smoke:rendering` 已覆盖同文档刷新前后滚动位置保持；窗口单测、`smoke:settings` 和 `smoke:electron` 已覆盖首次布局、保存、恢复与显示器回退。本轮类型检查、Lint、79 项单测、Windows 打包和相关 Electron 冒烟均通过，等待维护者人工核验。
+- `npm run smoke:rendering` 已覆盖同文档刷新前后滚动位置保持；窗口单测、`smoke:settings` 和 `smoke:electron` 已覆盖首次布局、保存、恢复与显示器回退。本轮类型检查、Lint、84 项单测、Windows 打包和相关 Electron 冒烟均通过，等待维护者人工核验。
+
+## 2026-08-11 Split 滚动与预览抖动回归修复
+
+- SourceEditor 对外部 source transaction 使用最小文本差异更新；任务复选框只改动一个 marker 字符时不再整篇替换 CodeMirror 文档，也不会把源码滚动位置重置到顶部。
+- MarkdownPreview 对同一文档的后续渲染在离屏容器完成图片读取和 Mermaid SVG 增强后原子提交，并在提交前后保留预览滚动位置；因此不会出现增强节点先被拆除、页面高度暂时塌缩再恢复的抖动。
+- Markdown 渲染结果记录 `contentStartOffset`，Split 同步使用 Front Matter 后首个可渲染块与标题稳定 ID 的源码/预览锚点分段映射；无锚点文档继续使用比例回退。
+- `npm run smoke:rendering` 现已稳定断言：任务点击 `430 → 430`、Front Matter 首标题对齐误差约 1px、刷新期间预览高度保持 `8289 → 8289`；本轮 84 项单测、类型检查、Lint、许可证检查、Windows 打包和渲染冒烟均通过，等待维护者人工核验。

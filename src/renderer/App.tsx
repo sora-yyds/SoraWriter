@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import faviconUrl from '../../assets/favicon.png';
-import { SourceEditor } from './SourceEditor.js';
+import { SourceEditor, type SourceEditorHandle } from './SourceEditor.js';
 import { InlineEditor } from '../editor/InlineEditor.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { SelectDropdown } from './SelectDropdown.js';
@@ -10,6 +10,7 @@ import { type EditorMode, useDocumentController } from './useDocumentController.
 import { createCommandRegistry, type CommandId } from '../ui/commands.js';
 import type { Locale, Translator } from './i18n.js';
 import type { OutlineItem } from '../core/markdown.js';
+import { previewToSourceScroll, sourceToPreviewScroll, type ScrollAnchor } from './scroll-sync.js';
 
 const displayName = (filePath: string | undefined, fallback: string): string =>
   filePath?.split(/[\\/]/).at(-1) ?? fallback;
@@ -203,6 +204,7 @@ export function App() {
   const controllerRef = useRef(controller);
   const editorPaneRef = useRef<HTMLElement>(null);
   const previewPaneRef = useRef<HTMLElement>(null);
+  const sourceEditorRef = useRef<SourceEditorHandle>(null);
   controllerRef.current = controller;
   const { document, undoDepth, redoDepth } = controller.snapshot;
   const t = controller.t;
@@ -303,6 +305,8 @@ export function App() {
     allowRawHtml: controller.allowRawHtml,
     identityKey: document.identity.documentId,
   });
+  const previewResultRef = useRef(previewResult);
+  previewResultRef.current = previewResult;
 
   const navigateToOutlineItem = (item: OutlineItem) => {
     const previewPane = previewPaneRef.current;
@@ -351,7 +355,8 @@ export function App() {
     if (controller.mode !== 'split') return undefined;
     let cleanup: (() => void) | undefined;
     const timer = window.setTimeout(() => {
-      const sourceScroller = editorPaneRef.current?.querySelector<HTMLElement>('.cm-scroller');
+      const sourceScroller = sourceEditorRef.current?.getScroller()
+        ?? editorPaneRef.current?.querySelector<HTMLElement>('.cm-scroller');
       const previewScroller = previewPaneRef.current;
       if (!sourceScroller || !previewScroller) return;
       let activeDriver: 'source' | 'preview' | undefined;
@@ -362,13 +367,37 @@ export function App() {
           if (activeDriver === driver) activeDriver = undefined;
         });
       };
+      const createAnchors = (): ScrollAnchor[] => {
+        const result = previewResultRef.current;
+        const sourceEditor = sourceEditorRef.current;
+        const previewRoot = previewScroller.querySelector<HTMLElement>('.markdown-preview');
+        const firstPreviewBlock = previewRoot?.firstElementChild;
+        if (!result || !sourceEditor || !(firstPreviewBlock instanceof HTMLElement)) return [];
+        const firstSourceTop = sourceEditor.getScrollTopForOffset(result.contentStartOffset);
+        if (firstSourceTop === undefined) return [];
+        const previewBounds = previewScroller.getBoundingClientRect();
+        const firstPreviewTop = previewScroller.scrollTop
+          + firstPreviewBlock.getBoundingClientRect().top
+          - previewBounds.top;
+        const anchors: ScrollAnchor[] = [{ sourceTop: firstSourceTop, previewTop: 0 }];
+        for (const item of result.outline) {
+          const sourceTop = sourceEditor.getScrollTopForOffset(item.startOffset);
+          const target = globalThis.document.getElementById(`user-content-${item.id}`);
+          if (sourceTop === undefined || !(target instanceof HTMLElement) || !previewScroller.contains(target)) continue;
+          const targetTop = previewScroller.scrollTop + target.getBoundingClientRect().top - previewBounds.top;
+          anchors.push({ sourceTop, previewTop: Math.max(0, targetTop - firstPreviewTop) });
+        }
+        return anchors;
+      };
       const synchronize = (driver: HTMLElement, follower: HTMLElement, driverName: 'source' | 'preview') => {
         if (activeDriver && activeDriver !== driverName) return;
         activeDriver = driverName;
-        const driverRange = Math.max(0, driver.scrollHeight - driver.clientHeight);
-        const followerRange = Math.max(0, follower.scrollHeight - follower.clientHeight);
-        const ratio = driverRange > 0 ? driver.scrollTop / driverRange : 0;
-        follower.scrollTop = ratio * followerRange;
+        const sourceRange = Math.max(0, sourceScroller.scrollHeight - sourceScroller.clientHeight);
+        const previewRange = Math.max(0, previewScroller.scrollHeight - previewScroller.clientHeight);
+        const anchors = createAnchors();
+        follower.scrollTop = driverName === 'source'
+          ? sourceToPreviewScroll(driver.scrollTop, sourceRange, previewRange, anchors)
+          : previewToSourceScroll(driver.scrollTop, sourceRange, previewRange, anchors);
         unlockAfterFrame(driverName);
       };
       const onSourceScroll = () => synchronize(sourceScroller, previewScroller, 'source');
@@ -673,6 +702,7 @@ export function App() {
         {controller.mode !== 'live' ? (
           <section ref={editorPaneRef} className="editor-pane" aria-label={t('source.aria')}>
             <SourceEditor
+              ref={sourceEditorRef}
               value={document.sourceText}
               onChange={controller.applySourceText}
               selection={controller.sourceSelection}

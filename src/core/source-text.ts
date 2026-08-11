@@ -2,6 +2,27 @@ export function normalizeLineEndings(sourceText: string): string {
   return sourceText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 }
 
+export interface MinimalTextChange {
+  from: number;
+  to: number;
+  insert: string;
+}
+
+export function computeMinimalTextChange(currentText: string, nextText: string): MinimalTextChange | undefined {
+  if (currentText === nextText) return undefined;
+  const sharedLimit = Math.min(currentText.length, nextText.length);
+  let from = 0;
+  while (from < sharedLimit && currentText[from] === nextText[from]) from += 1;
+
+  let currentEnd = currentText.length;
+  let nextEnd = nextText.length;
+  while (currentEnd > from && nextEnd > from && currentText[currentEnd - 1] === nextText[nextEnd - 1]) {
+    currentEnd -= 1;
+    nextEnd -= 1;
+  }
+  return { from, to: currentEnd, insert: nextText.slice(from, nextEnd) };
+}
+
 export function rawOffsetToNormalizedOffset(rawOffset: number, rawSourceText: string): number {
   const clampedOffset = Math.max(0, Math.min(rawOffset, rawSourceText.length));
   return normalizeLineEndings(rawSourceText.slice(0, clampedOffset)).length;

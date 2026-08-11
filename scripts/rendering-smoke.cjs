@@ -46,7 +46,24 @@ fs.writeFileSync(path.join(parentAssetsDirectory, 'wide.svg'), '<svg xmlns="http
 
 const fixturePath = path.join(fixtureDirectory, 'rendering.md');
 fs.writeFileSync(fixturePath, [
+  '---',
+  'title: "Rendering fixture"',
+  'author: "SoraWriter smoke"',
+  'date: 2026-08-11',
+  'tags:',
+  '',
+  '* markdown',
+  '* gfm',
+  '* katex',
+  '* mermaid',
+  '* test',
+  '  draft: false',
+  '',
+  '---',
+  '',
   '# Rendering fixture',
+  '',
+  ...Array.from({ length: 8 }, (_, index) => `Intro paragraph ${index + 1}. ${'Scrollable context. '.repeat(6)}`),
   '',
   '- [ ] Preview editable task',
   '- [x] Preview completed task',
@@ -214,6 +231,19 @@ app.whenReady().then(async () => {
   }
   if (!initial.rawBlockedNotice || initial.rawHtmlRenderedByDefault) problems.push('default raw HTML safety state was not represented correctly');
 
+  const taskToggle = await window.webContents.executeJavaScript(`(() => {
+    const preview = document.querySelector('.preview-pane');
+    const checkbox = document.querySelector('.markdown-preview input[type="checkbox"]');
+    if (!(preview instanceof HTMLElement) || !(checkbox instanceof HTMLInputElement)) throw new Error('Preview task checkbox was not found.');
+    const item = checkbox.closest('li');
+    if (!(item instanceof HTMLElement)) throw new Error('Preview task item was not found.');
+    preview.scrollTop = Math.max(1, item.offsetTop - preview.clientHeight * 0.35);
+    preview.dispatchEvent(new Event('scroll'));
+    return { before: preview.scrollTop };
+  })()`);
+  await wait(150);
+  taskToggle.before = await window.webContents.executeJavaScript(`document.querySelector('.preview-pane')?.scrollTop ?? -1`);
+  taskToggle.sourceBefore = await window.webContents.executeJavaScript(`document.querySelector('.cm-scroller')?.scrollTop ?? -1`);
   await window.webContents.executeJavaScript(`(() => {
     const checkbox = document.querySelector('.markdown-preview input[type="checkbox"]');
     if (!(checkbox instanceof HTMLInputElement)) throw new Error('Preview task checkbox was not found.');
@@ -223,11 +253,13 @@ app.whenReady().then(async () => {
     ...document.querySelectorAll('.cm-line')
   ].some((line) => line.textContent?.includes('- [x] Preview editable task'))`);
   await waitFor(window, `document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === true`);
-  const taskToggle = await window.webContents.executeJavaScript(`(() => ({
+  Object.assign(taskToggle, await window.webContents.executeJavaScript(`(() => ({
     sourceUpdated: [...document.querySelectorAll('.cm-line')]
       .some((line) => line.textContent?.includes('- [x] Preview editable task')),
     previewChecked: document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === true,
-  }))()`);
+    after: document.querySelector('.preview-pane')?.scrollTop ?? -1,
+    sourceAfter: document.querySelector('.cm-scroller')?.scrollTop ?? -1,
+  }))()`));
   await window.webContents.executeJavaScript(`(() => {
     const undo = document.querySelector('button[title="Undo"]');
     if (!(undo instanceof HTMLButtonElement)) throw new Error('Undo button was not found.');
@@ -242,6 +274,9 @@ app.whenReady().then(async () => {
   ].some((line) => line.textContent?.includes('- [ ] Preview editable task'))`);
   if (!taskToggle.sourceUpdated || !taskToggle.previewChecked || !taskToggle.undoRestored) {
     problems.push(`preview task toggle did not use the undoable source transaction (${JSON.stringify(taskToggle)})`);
+  }
+  if (taskToggle.before <= 0 || Math.abs(taskToggle.after - taskToggle.before) > 2) {
+    problems.push(`preview task toggle did not preserve its scroll position (${JSON.stringify(taskToggle)})`);
   }
 
   await window.webContents.executeJavaScript(`(() => {
@@ -293,28 +328,115 @@ app.whenReady().then(async () => {
   previewToSource.sourceTop = await window.webContents.executeJavaScript(`document.querySelector('.cm-scroller')?.scrollTop ?? -1`);
   if (previewToSource.previewTop <= 0 || previewToSource.sourceTop <= 0) problems.push(`preview-to-source synchronized scrolling is missing (${JSON.stringify(previewToSource)})`);
 
+  const frontMatterAlignment = await window.webContents.executeJavaScript(`(() => {
+    const source = document.querySelector('.cm-scroller');
+    const preview = document.querySelector('.preview-pane');
+    const previewHeading = document.querySelector('.markdown-preview h1');
+    if (!(source instanceof HTMLElement) || !(preview instanceof HTMLElement) || !(previewHeading instanceof HTMLElement)) {
+      throw new Error('Front Matter alignment containers were not found.');
+    }
+    source.scrollTop = 0;
+    preview.scrollTop = 0;
+    const expectedHeadingTop = previewHeading.getBoundingClientRect().top - preview.getBoundingClientRect().top;
+    source.dispatchEvent(new Event('scroll'));
+    return { expectedHeadingTop };
+  })()`);
+  await wait(150);
+  frontMatterAlignment.sourceTop = await window.webContents.executeJavaScript(`(() => {
+    const source = document.querySelector('.cm-scroller');
+    if (!(source instanceof HTMLElement)) throw new Error('Source scroll container was not found.');
+    const sourceHeading = [...document.querySelectorAll('.cm-line')]
+      .find((line) => line.textContent?.trim() === '# Rendering fixture');
+    if (!(sourceHeading instanceof HTMLElement)) throw new Error('Source heading after Front Matter was not found.');
+    source.scrollTop = sourceHeading.offsetTop;
+    source.dispatchEvent(new Event('scroll'));
+    return source.scrollTop;
+  })()`);
+  await wait(150);
+  Object.assign(frontMatterAlignment, await window.webContents.executeJavaScript(`(() => {
+    const preview = document.querySelector('.preview-pane');
+    const previewHeading = document.querySelector('.markdown-preview h1');
+    return {
+      previewTop: preview?.scrollTop ?? -1,
+      actualHeadingTop: preview && previewHeading
+        ? previewHeading.getBoundingClientRect().top - preview.getBoundingClientRect().top
+        : -1,
+    };
+  })()`));
+  if (frontMatterAlignment.sourceTop <= 0
+    || Math.abs(frontMatterAlignment.actualHeadingTop - frontMatterAlignment.expectedHeadingTop) > 3) {
+    problems.push(`Front Matter caused source-to-preview scroll drift (${JSON.stringify(frontMatterAlignment)})`);
+  }
+
+  await window.webContents.executeJavaScript(`(() => {
+    const source = document.querySelector('.cm-scroller');
+    if (!(source instanceof HTMLElement)) throw new Error('Source scroll container was not found.');
+    source.scrollTop = (source.scrollHeight - source.clientHeight) * 0.55;
+    source.dispatchEvent(new Event('scroll'));
+  })()`);
+  await wait(150);
   const previewRefreshScroll = await window.webContents.executeJavaScript(`(() => {
+    const source = document.querySelector('.cm-scroller');
     const preview = document.querySelector('.preview-pane');
     const editor = document.querySelector('.cm-content');
-    if (!(preview instanceof HTMLElement) || !(editor instanceof HTMLElement)) throw new Error('Split edit containers were not found.');
-    preview.scrollTop = (preview.scrollHeight - preview.clientHeight) * 0.45;
+    if (!(source instanceof HTMLElement) || !(preview instanceof HTMLElement) || !(editor instanceof HTMLElement)) throw new Error('Split edit containers were not found.');
+    const sourceBounds = source.getBoundingClientRect();
+    const targetLine = [...document.querySelectorAll('.cm-line')]
+      .find((line) => {
+        const bounds = line.getBoundingClientRect();
+        return line.textContent?.startsWith('Paragraph text.')
+          && bounds.top >= sourceBounds.top
+          && bounds.bottom <= sourceBounds.bottom;
+      });
+    const textNode = targetLine?.firstChild;
+    if (!(targetLine instanceof HTMLElement) || !(textNode instanceof Text)) throw new Error('Stable source edit target was not found.');
+    window.__previewEditOriginal = targetLine.textContent;
+    window.__previewEditExpected = targetLine.textContent + ' ';
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.setStart(textNode, textNode.textContent?.length ?? 0);
+    range.collapse(true);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
     const before = preview.scrollTop;
+    const samples = [];
+    const sample = () => samples.push({ scrollHeight: preview.scrollHeight, scrollTop: preview.scrollTop });
+    sample();
+    const observer = new MutationObserver(sample);
+    observer.observe(preview, { attributes: true, childList: true, subtree: true });
+    window.__stopPreviewMotionSampling = () => {
+      observer.disconnect();
+      sample();
+      return samples;
+    };
     editor.focus();
     if (!document.execCommand('insertText', false, ' ')) throw new Error('Source edit command was rejected.');
     return { before };
   })()`);
-  await waitFor(window, `document.querySelector('.cm-line')?.textContent?.startsWith(' ') === true`);
+  await waitFor(window, `[...document.querySelectorAll('.cm-line')].some((line) => line.textContent === window.__previewEditExpected)`);
   await wait(700);
-  previewRefreshScroll.after = await window.webContents.executeJavaScript(`document.querySelector('.preview-pane')?.scrollTop ?? -1`);
+  Object.assign(previewRefreshScroll, await window.webContents.executeJavaScript(`(() => {
+    const samples = window.__stopPreviewMotionSampling?.() ?? [];
+    const heights = samples.map((sample) => sample.scrollHeight);
+    return {
+      after: document.querySelector('.preview-pane')?.scrollTop ?? -1,
+      samples: samples.length,
+      minimumHeight: heights.length ? Math.min(...heights) : -1,
+      maximumHeight: heights.length ? Math.max(...heights) : -1,
+    };
+  })()`));
   if (previewRefreshScroll.before <= 0 || Math.abs(previewRefreshScroll.after - previewRefreshScroll.before) > 2) {
     problems.push(`preview refresh did not preserve its scroll position (${JSON.stringify(previewRefreshScroll)})`);
+  }
+  if (previewRefreshScroll.samples < 2
+    || previewRefreshScroll.maximumHeight - previewRefreshScroll.minimumHeight > 3) {
+    problems.push(`preview refresh caused a visible layout collapse (${JSON.stringify(previewRefreshScroll)})`);
   }
   await window.webContents.executeJavaScript(`(() => {
     const undo = document.querySelector('button[title="Undo"]');
     if (!(undo instanceof HTMLButtonElement)) throw new Error('Undo button was not found after preview refresh edit.');
     undo.click();
   })()`);
-  await waitFor(window, `document.querySelector('.cm-line')?.textContent?.startsWith(' ') === false`);
   await wait(300);
 
   await window.webContents.executeJavaScript(`(() => {
@@ -338,7 +460,7 @@ app.whenReady().then(async () => {
   }
 
   if (problems.length) throw new Error(`Rendering smoke failed:\n- ${problems.join('\n- ')}\nInitial state: ${JSON.stringify(initial)}`);
-  console.log(JSON.stringify({ initial, taskToggle, outlineJump, sourceToPreview, previewToSource, previewRefreshScroll, trustedRawHtml }));
+  console.log(JSON.stringify({ initial, taskToggle, outlineJump, sourceToPreview, previewToSource, frontMatterAlignment, previewRefreshScroll, trustedRawHtml }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

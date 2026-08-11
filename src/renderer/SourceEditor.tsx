@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { markdown } from '@codemirror/lang-markdown';
 import { basicSetup, EditorView } from 'codemirror';
 import {
   normalizeLineEndings,
+  computeMinimalTextChange,
   normalizedOffsetToRawOffset,
   rawOffsetToNormalizedOffset,
   restoreLineEndings,
@@ -16,7 +17,12 @@ export interface SourceEditorProps {
   onViewStateChange?(state: { cursorOffset: number; scrollTop: number }): void;
 }
 
-export function SourceEditor({ value, onChange, selection, restoreScrollTop, onViewStateChange }: SourceEditorProps) {
+export interface SourceEditorHandle {
+  getScroller(): HTMLElement | undefined;
+  getScrollTopForOffset(rawOffset: number): number | undefined;
+}
+
+export const SourceEditor = forwardRef<SourceEditorHandle, SourceEditorProps>(function SourceEditor({ value, onChange, selection, restoreScrollTop, onViewStateChange }, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -27,6 +33,17 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
 
   onChangeRef.current = onChange;
   onViewStateChangeRef.current = onViewStateChange;
+
+  useImperativeHandle(ref, () => ({
+    getScroller: () => viewRef.current?.scrollDOM,
+    getScrollTopForOffset: (rawOffset) => {
+      const view = viewRef.current;
+      if (!view) return undefined;
+      const offset = rawOffsetToNormalizedOffset(rawOffset, valueRef.current);
+      const block = view.lineBlockAt(Math.max(0, Math.min(offset, view.state.doc.length)));
+      return block.top + view.documentPadding.top;
+    },
+  }), []);
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -100,8 +117,11 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
     const view = viewRef.current;
     if (!view || normalizeLineEndings(view.state.doc.toString()) === normalizeLineEndings(value)) return;
 
+    const nextText = normalizeLineEndings(value);
+    const change = computeMinimalTextChange(view.state.doc.toString(), nextText);
+    if (!change) return;
     syncingRef.current = true;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+    view.dispatch({ changes: change });
     syncingRef.current = false;
   }, [value]);
 
@@ -124,4 +144,4 @@ export function SourceEditor({ value, onChange, selection, restoreScrollTop, onV
   }, [restoreScrollTop]);
 
   return <div className="source-editor" ref={containerRef} />;
-}
+});
