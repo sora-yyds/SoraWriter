@@ -40,6 +40,17 @@ describe('Markdown pipeline', () => {
     expect(result.diagnostics.some((diagnostic) => diagnostic.kind === 'raw-html-enabled')).toBe(true);
   });
 
+  it('keeps safe disclosure HTML while removing executable attributes', async () => {
+    const result = await renderMarkdown('<details open onclick="alert(1)"><summary>More</summary><p>Safe body</p></details>', {
+      allowRawHtml: true,
+    });
+
+    expect(result.html).toContain('<details open>');
+    expect(result.html).toContain('<summary>More</summary>');
+    expect(result.html).toContain('<p>Safe body</p>');
+    expect(result.html).not.toContain('onclick');
+  });
+
   it('keeps safe links and removes unsafe URL protocols', async () => {
     const result = await renderMarkdown('[safe](https://example.com) [mail](mailto:test@example.com) [bad](javascript:alert(1)) [data](data:text/html,blocked)');
 
@@ -62,6 +73,13 @@ describe('Markdown pipeline', () => {
     expect(result.mermaidBlocks).toHaveLength(1);
     expect(result.mermaidBlocks[0]?.source).toContain('graph TD');
     expect(result.html).toContain('language-mermaid');
+  });
+
+  it('recognizes fenced code languages and emits highlighted syntax tokens', async () => {
+    const result = await renderMarkdown('```javascript\nconst answer = 42;\n```');
+
+    expect(result.html).toContain('data-language="javascript"');
+    expect(result.html).toContain('class="hljs-keyword"');
   });
 
   it('honors cancellation before doing preview work', async () => {

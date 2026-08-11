@@ -10,10 +10,12 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
   const [refreshToken, setRefreshToken] = useState(0);
   const previousSourceRef = useRef<string | undefined>(undefined);
   const renderedSourceRef = useRef<string | undefined>(undefined);
+  const renderedRawHtmlRef = useRef<boolean | undefined>(undefined);
   const lastRefreshTokenRef = useRef(0);
   const profile = useMemo(() => getDocumentPerformanceProfile(sourceText), [sourceText]);
 
   useEffect(() => {
+    const allowRawHtml = options.allowRawHtml ?? false;
     const sourceChanged = previousSourceRef.current !== sourceText;
     const firstRender = previousSourceRef.current === undefined;
     previousSourceRef.current = sourceText;
@@ -25,7 +27,7 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
       setPending(false);
       // Never show a previous document's HTML while a large document is waiting
       // for an explicit refresh. Source mode remains available as the truth.
-      if (renderedSourceRef.current !== sourceText) setResult(undefined);
+      if (renderedSourceRef.current !== sourceText || renderedRawHtmlRef.current !== allowRawHtml) setResult(undefined);
       return undefined;
     }
 
@@ -34,11 +36,15 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
     setError(undefined);
     let cancelled = false;
     setPending(true);
+    if (renderedSourceRef.current !== sourceText || renderedRawHtmlRef.current !== allowRawHtml) {
+      setResult(undefined);
+    }
     const abortController = new AbortController();
     const timer = window.setTimeout(() => {
-      void renderMarkdown(sourceText, { allowRawHtml: options.allowRawHtml, signal: abortController.signal }).then((nextResult) => {
+      void renderMarkdown(sourceText, { allowRawHtml, signal: abortController.signal }).then((nextResult) => {
         if (cancelled) return;
         renderedSourceRef.current = sourceText;
+        renderedRawHtmlRef.current = allowRawHtml;
         setResult(nextResult);
         setPending(false);
       }).catch((renderError: unknown) => {
@@ -55,7 +61,10 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
     };
   }, [options.allowRawHtml, profile.previewStrategy, refreshToken, sourceText]);
 
-  const visibleResult = renderedSourceRef.current === sourceText ? result : undefined;
+  const visibleResult = renderedSourceRef.current === sourceText
+    && renderedRawHtmlRef.current === (options.allowRawHtml ?? false)
+    ? result
+    : undefined;
 
   return {
     result: visibleResult,

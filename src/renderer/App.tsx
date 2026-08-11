@@ -9,6 +9,7 @@ import { useMarkdownPreview } from './useMarkdownPreview.js';
 import { type EditorMode, useDocumentController } from './useDocumentController.js';
 import { createCommandRegistry, type CommandId } from '../ui/commands.js';
 import type { Locale, Translator } from './i18n.js';
+import type { OutlineItem } from '../core/markdown.js';
 
 const displayName = (filePath: string | undefined, fallback: string): string =>
   filePath?.split(/[\\/]/).at(-1) ?? fallback;
@@ -200,6 +201,8 @@ export function App() {
   const [isMaximized, setIsMaximized] = useState(false);
   const controller = useDocumentController();
   const controllerRef = useRef(controller);
+  const editorPaneRef = useRef<HTMLElement>(null);
+  const previewPaneRef = useRef<HTMLElement>(null);
   controllerRef.current = controller;
   const { document, undoDepth, redoDepth } = controller.snapshot;
   const t = controller.t;
@@ -298,6 +301,21 @@ export function App() {
     refresh: refreshPreview,
   } = useMarkdownPreview(document.sourceText, { allowRawHtml: controller.allowRawHtml });
 
+  const navigateToOutlineItem = (item: OutlineItem) => {
+    const previewPane = previewPaneRef.current;
+    const target = globalThis.document.getElementById(`user-content-${item.id}`);
+    if (!previewPane || !target || !previewPane.contains(target)) {
+      controller.editSourceRange(item.startOffset, item.endOffset);
+      return;
+    }
+    const targetTop = previewPane.scrollTop
+      + target.getBoundingClientRect().top
+      - previewPane.getBoundingClientRect().top
+      - 16;
+    const maximum = Math.max(0, previewPane.scrollHeight - previewPane.clientHeight);
+    previewPane.scrollTo({ top: Math.max(0, Math.min(maximum, targetTop)), behavior: 'smooth' });
+  };
+
   const welcomePage = document.status === 'new' && document.sourceText.length === 0 ? (
     <div className="welcome-page">
       <p className="eyebrow">{t('welcome.eyebrow')}</p>
@@ -325,6 +343,46 @@ export function App() {
   }, []);
 
   useEffect(() => window.sora.onWindowStateChange(setIsMaximized), []);
+
+  useEffect(() => {
+    if (controller.mode !== 'split') return undefined;
+    let cleanup: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+      const sourceScroller = editorPaneRef.current?.querySelector<HTMLElement>('.cm-scroller');
+      const previewScroller = previewPaneRef.current;
+      if (!sourceScroller || !previewScroller) return;
+      let activeDriver: 'source' | 'preview' | undefined;
+      let unlockFrame = 0;
+      const unlockAfterFrame = (driver: 'source' | 'preview') => {
+        window.cancelAnimationFrame(unlockFrame);
+        unlockFrame = window.requestAnimationFrame(() => {
+          if (activeDriver === driver) activeDriver = undefined;
+        });
+      };
+      const synchronize = (driver: HTMLElement, follower: HTMLElement, driverName: 'source' | 'preview') => {
+        if (activeDriver && activeDriver !== driverName) return;
+        activeDriver = driverName;
+        const driverRange = Math.max(0, driver.scrollHeight - driver.clientHeight);
+        const followerRange = Math.max(0, follower.scrollHeight - follower.clientHeight);
+        const ratio = driverRange > 0 ? driver.scrollTop / driverRange : 0;
+        follower.scrollTop = ratio * followerRange;
+        unlockAfterFrame(driverName);
+      };
+      const onSourceScroll = () => synchronize(sourceScroller, previewScroller, 'source');
+      const onPreviewScroll = () => synchronize(previewScroller, sourceScroller, 'preview');
+      sourceScroller.addEventListener('scroll', onSourceScroll, { passive: true });
+      previewScroller.addEventListener('scroll', onPreviewScroll, { passive: true });
+      cleanup = () => {
+        window.cancelAnimationFrame(unlockFrame);
+        sourceScroller.removeEventListener('scroll', onSourceScroll);
+        previewScroller.removeEventListener('scroll', onPreviewScroll);
+      };
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      cleanup?.();
+    };
+  }, [controller.mode, document.identity.documentId]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -581,9 +639,7 @@ export function App() {
                 <li key={item.id} style={{ paddingLeft: `${Math.max(0, item.depth - 1) * 10}px` }}>
                   <button
                     type="button"
-                    onClick={() => globalThis.document
-                      .querySelector(`#user-content-${item.id}`)
-                      ?.scrollIntoView({ behavior: 'smooth' })}
+                    onClick={() => navigateToOutlineItem(item)}
                   >
                     {item.text || t('outline.untitled')}
                   </button>
@@ -612,7 +668,7 @@ export function App() {
           )}
         </aside>
         {controller.mode !== 'live' ? (
-          <section className="editor-pane" aria-label={t('source.aria')}>
+          <section ref={editorPaneRef} className="editor-pane" aria-label={t('source.aria')}>
             <SourceEditor
               value={document.sourceText}
               onChange={controller.applySourceText}
@@ -624,7 +680,7 @@ export function App() {
         ) : null}
 
         {controller.mode !== 'source' ? (
-          <section className="preview-pane" aria-label={controller.mode === 'live' ? t('inline.aria') : t('preview.aria')}>
+          <section ref={previewPaneRef} className="preview-pane" aria-label={controller.mode === 'live' ? t('inline.aria') : t('preview.aria')}>
             {controller.mode === 'live' ? (
               <InlineEditor
                 sourceText={document.sourceText}

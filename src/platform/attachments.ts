@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep as pathSeparator } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { normalizeFilePath } from './filesystem.js';
 
@@ -232,12 +232,18 @@ async function readImageFileAt(targetPath: string): Promise<AttachmentReadResult
   return { dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}` };
 }
 
-async function readAttachmentAt(assetsDirectory: string, relativeInputPath: string): Promise<AttachmentReadResult> {
-  if (isAbsolute(relativeInputPath)) throw new Error('Attachment path must be relative.');
-  const targetPath = resolve(dirname(assetsDirectory), relativeInputPath.replaceAll('/', '\\'));
-  const targetRelativePath = relative(assetsDirectory, targetPath);
-  if (!targetRelativePath || targetRelativePath.startsWith('..') || isAbsolute(targetRelativePath)) {
-    throw new Error('Attachment path is outside the document assets directory.');
+async function readAttachmentAt(baseDirectory: string, relativeInputPath: string): Promise<AttachmentReadResult> {
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(relativeInputPath);
+  } catch {
+    throw new Error('Attachment path is not valid URL encoding.');
+  }
+  if (isAbsolute(decodedPath)) throw new Error('Attachment path must be relative.');
+  const targetPath = resolve(baseDirectory, decodedPath.replace(/[\\/]/g, pathSeparator));
+  const targetRelativePath = relative(baseDirectory, targetPath);
+  if (!targetRelativePath || targetRelativePath === '..' || targetRelativePath.startsWith(`..${pathSeparator}`) || isAbsolute(targetRelativePath)) {
+    throw new Error('Attachment path is outside the document directory.');
   }
   return readImageFileAt(targetPath);
 }
@@ -252,8 +258,7 @@ export async function readDocumentAttachment(
   relativeInputPath: string,
 ): Promise<AttachmentReadResult> {
   const documentPath = normalizeFilePath(documentInputPath);
-  const assetsDirectory = resolve(dirname(documentPath), 'assets');
-  return readAttachmentAt(assetsDirectory, relativeInputPath);
+  return readAttachmentAt(dirname(documentPath), relativeInputPath);
 }
 
 export async function readTemporaryAttachment(
@@ -261,5 +266,5 @@ export async function readTemporaryAttachment(
   documentId: string,
   relativeInputPath: string,
 ): Promise<AttachmentReadResult> {
-  return readAttachmentAt(temporaryAssetsDirectory(userDataPath, documentId), relativeInputPath);
+  return readAttachmentAt(dirname(temporaryAssetsDirectory(userDataPath, documentId)), relativeInputPath);
 }

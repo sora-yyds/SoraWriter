@@ -66,5 +66,6 @@ describe('theme contrast', () => {
   it('disables renderer network connections in the document CSP', async () => {
     const styles = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
     expect(styles).toContain("connect-src 'none'");
+    expect(styles).toMatch(/img-src[^;]*http:[^;]*https:/);
   });
 });

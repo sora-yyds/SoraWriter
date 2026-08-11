@@ -15,6 +15,12 @@
   --recovery-background: #fff8e1;
   --recovery-foreground: #795900;
   --recovery-border: rgb(121 89 0 / 24%);
+  --syntax-comment: #57606a;
+  --syntax-keyword: #6f42c1;
+  --syntax-string: #116329;
+  --syntax-number: #0550ae;
+  --syntax-title: #8250df;
+  --syntax-variable: #953800;
   --editor-font: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
   font-family: Inter, "Segoe UI", system-ui, sans-serif;
   background: var(--app-background);
@@ -488,6 +494,7 @@ button:disabled {
 }
 
 .markdown-preview pre {
+  position: relative;
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -498,9 +505,66 @@ button:disabled {
   line-height: 1.55;
 }
 
+.markdown-preview pre:has(> code[data-language]) {
+  padding-top: 30px;
+}
+
+.markdown-preview pre > code[data-language]::before {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  color: var(--muted);
+  content: attr(data-language);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .markdown-preview code {
   font-family: var(--editor-font);
 }
+
+.markdown-preview pre > code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--editor-foreground);
+  tab-size: 2;
+  white-space: pre;
+}
+
+.markdown-preview :is(.hljs-comment, .hljs-quote) {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.markdown-preview :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-meta .hljs-keyword) {
+  color: var(--syntax-keyword);
+  font-weight: 600;
+}
+
+.markdown-preview :is(.hljs-string, .hljs-regexp, .hljs-attribute, .hljs-symbol, .hljs-bullet, .hljs-addition) {
+  color: var(--syntax-string);
+}
+
+.markdown-preview :is(.hljs-number, .hljs-literal, .hljs-link) {
+  color: var(--syntax-number);
+}
+
+.markdown-preview :is(.hljs-title, .hljs-section, .hljs-selector-id, .hljs-selector-class) {
+  color: var(--syntax-title);
+  font-weight: 600;
+}
+
+.markdown-preview :is(.hljs-variable, .hljs-template-variable, .hljs-built_in, .hljs-type, .hljs-params, .hljs-deletion) {
+  color: var(--syntax-variable);
+}
+
+.markdown-preview .hljs-emphasis { font-style: italic; }
+.markdown-preview .hljs-strong { font-weight: 700; }
 
 .mermaid-render {
   overflow: auto;
@@ -602,6 +666,12 @@ button:disabled {
     --recovery-background: #3d351a;
     --recovery-foreground: #f9dc6b;
     --recovery-border: rgb(249 220 107 / 28%);
+    --syntax-comment: #9aa4b2;
+    --syntax-keyword: #d2a8ff;
+    --syntax-string: #a7d7a9;
+    --syntax-number: #79c0ff;
+    --syntax-title: #ffa657;
+    --syntax-variable: #ff9b94;
   }
 }
 
@@ -622,6 +692,12 @@ button:disabled {
   --recovery-background: #fff8e1;
   --recovery-foreground: #795900;
   --recovery-border: rgb(121 89 0 / 24%);
+  --syntax-comment: #57606a;
+  --syntax-keyword: #6f42c1;
+  --syntax-string: #116329;
+  --syntax-number: #0550ae;
+  --syntax-title: #8250df;
+  --syntax-variable: #953800;
 }
 
 :root[data-theme='dark'] {
@@ -641,6 +717,12 @@ button:disabled {
   --recovery-background: #3d351a;
   --recovery-foreground: #f9dc6b;
   --recovery-border: rgb(249 220 107 / 28%);
+  --syntax-comment: #9aa4b2;
+  --syntax-keyword: #d2a8ff;
+  --syntax-string: #a7d7a9;
+  --syntax-number: #79c0ff;
+  --syntax-title: #ffa657;
+  --syntax-variable: #ff9b94;
 }
 
 /* ─── Prototype-aligned desktop shell ──────────────────────────────── */

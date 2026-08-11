@@ -1,0 +1,237 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { app, BrowserWindow } = require('electron');
+
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function waitForWindow(timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const window = BrowserWindow.getAllWindows().find((candidate) => !candidate.isDestroyed());
+    if (window) return window;
+    await wait(100);
+  }
+  throw new Error('SoraWriter did not create a BrowserWindow within the rendering smoke timeout.');
+}
+
+async function waitFor(window, expression, timeoutMs = 8_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await window.webContents.executeJavaScript(expression)) return;
+    await wait(100);
+  }
+  throw new Error(`Timed out waiting for rendering fixture: ${expression}`);
+}
+
+const smokeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-rendering-smoke-'));
+const userDataPath = path.join(smokeRoot, 'user-data');
+const fixtureDirectory = path.join(smokeRoot, 'fixture');
+const assetsDirectory = path.join(fixtureDirectory, 'assets');
+fs.mkdirSync(userDataPath, { recursive: true });
+fs.mkdirSync(assetsDirectory, { recursive: true });
+
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+const siblingImagePath = path.join(fixtureDirectory, 'sibling.png');
+const assetImagePath = path.join(assetsDirectory, 'asset.png');
+const absoluteImagePath = path.join(fixtureDirectory, 'absolute.png');
+fs.writeFileSync(siblingImagePath, pixel);
+fs.writeFileSync(assetImagePath, pixel);
+fs.writeFileSync(absoluteImagePath, pixel);
+
+const fixturePath = path.join(fixtureDirectory, 'rendering.md');
+fs.writeFileSync(fixturePath, [
+  '# Rendering fixture',
+  '',
+  '```javascript',
+  'const answer = 42;',
+  '```',
+  '',
+  'Inline math: $E = mc^2$.',
+  '',
+  '$$',
+  '\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',
+  '$$',
+  '',
+  '```mermaid',
+  'flowchart TD',
+  '  A[开始] --> B{Markdown 支持 Mermaid?}',
+  '  B -->|是| C[渲染流程图]',
+  '  B -->|否| D[显示 Mermaid 源代码]',
+  '```',
+  '',
+  '```mermaid',
+  'sequenceDiagram',
+  '  participant User',
+  '  participant Editor',
+  '  User->>Editor: 输入 Markdown',
+  '  Editor-->>User: 显示渲染结果',
+  '```',
+  '',
+  '```mermaid',
+  'classDiagram',
+  '  class MarkdownDocument {',
+  '    +String title',
+  '    +render()',
+  '  }',
+  '```',
+  '',
+  '```mermaid',
+  'stateDiagram-v2',
+  '  [*] --> Draft',
+  '  Draft --> Published',
+  '```',
+  '',
+  '```mermaid',
+  'pie title Markdown 功能占比',
+  '  "CommonMark" : 60',
+  '  "Mermaid" : 40',
+  '```',
+  '',
+  '![sibling](./sibling.png)',
+  '',
+  '![asset](assets/asset.png)',
+  '',
+  `![absolute](${absoluteImagePath.replaceAll('\\\\', '\\\\')})`,
+  '',
+  '<details><summary>Safe raw HTML</summary><p>Raw body</p></details>',
+  '',
+  ...Array.from({ length: 35 }, (_, index) => `## Section ${index + 1}\n\n${'Paragraph text. '.repeat(8)}`),
+].join('\n'), 'utf8');
+
+fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({
+  schemaVersion: 4,
+  locale: 'en-US',
+  theme: 'light',
+  defaultMode: 'split',
+  autoSaveEnabled: false,
+  recentFiles: [],
+  trustedRawHtmlKeys: [],
+  snapshotDebounceMs: 1_500,
+  snapshotMaxPerDocument: 10,
+  snapshotRetentionDays: 7,
+}, null, 2), 'utf8');
+
+app.setPath('userData', userDataPath);
+
+app.whenReady().then(async () => {
+  await import(pathToFileURL(path.resolve(__dirname, '../.vite/build/main.js')).href);
+  const window = await waitForWindow();
+  await waitFor(window, `Boolean(document.querySelector('.brand'))`);
+  app.emit('second-instance', {}, ['electron', fixturePath]);
+  await waitFor(window, `document.querySelector('.brand span')?.textContent?.trim() === 'rendering.md'`);
+  await waitFor(window, `Boolean(document.querySelector('.markdown-preview'))`);
+  await wait(1_000);
+
+  const initial = await window.webContents.executeJavaScript(`(() => ({
+    highlighted: Boolean(document.querySelector('pre code.hljs .hljs-keyword')),
+    highlightCss: [...document.styleSheets].some((sheet) => {
+      try { return [...sheet.cssRules].some((rule) => rule.cssText.includes('.hljs-keyword')); } catch { return false; }
+    }),
+    katex: document.querySelectorAll('.katex').length,
+    katexCss: [...document.styleSheets].some((sheet) => {
+      try { return [...sheet.cssRules].some((rule) => rule.cssText.includes('.katex .katex-mathml')); } catch { return false; }
+    }),
+    mermaidSvg: document.querySelectorAll('.mermaid-render svg').length,
+    mermaidFailures: document.querySelectorAll('.mermaid-render-failed').length,
+    sourceMermaidBlocks: document.querySelectorAll('pre > code.language-mermaid').length,
+    siblingImage: document.querySelector('img[alt="sibling"]')?.getAttribute('src') ?? '',
+    assetImage: document.querySelector('img[alt="asset"]')?.getAttribute('src') ?? '',
+    absoluteImage: document.querySelector('img[alt="absolute"]')?.getAttribute('src') ?? '',
+    rawBlockedNotice: [...document.querySelectorAll('.preview-notice')].some((node) => node.textContent?.includes('Raw HTML was filtered')),
+    rawHtmlRenderedByDefault: Boolean(document.querySelector('.markdown-preview details')),
+    rootScrollTop: document.scrollingElement?.scrollTop ?? -1,
+    titlebarTop: document.querySelector('.titlebar')?.getBoundingClientRect().top ?? -1,
+  }))()`);
+
+  const problems = [];
+  if (!initial.highlighted) problems.push('highlight markup was not generated');
+  if (!initial.highlightCss) problems.push('highlight.js theme CSS was not loaded');
+  if (initial.katex < 2) problems.push('KaTeX markup was not generated');
+  if (!initial.katexCss) problems.push('KaTeX layout CSS was not loaded');
+  if (initial.mermaidSvg !== 5 || initial.sourceMermaidBlocks !== 0 || initial.mermaidFailures !== 0) {
+    problems.push(`Mermaid was not enhanced on initial open (${JSON.stringify({ svg: initial.mermaidSvg, source: initial.sourceMermaidBlocks, failed: initial.mermaidFailures })})`);
+  }
+  if (!initial.siblingImage.startsWith('data:image/')) problems.push('sibling relative image was not resolved on initial open');
+  if (!initial.assetImage.startsWith('data:image/')) problems.push('assets relative image was not resolved on initial open');
+  if (!initial.absoluteImage.startsWith('data:image/')) problems.push('absolute image was not resolved on initial open');
+  if (!initial.rawBlockedNotice || initial.rawHtmlRenderedByDefault) problems.push('default raw HTML safety state was not represented correctly');
+
+  await window.webContents.executeJavaScript(`(() => {
+    window.__outlineUsedNativeScroll = false;
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...args) {
+      window.__outlineUsedNativeScroll = true;
+      return originalScrollIntoView.apply(this, args);
+    };
+    const button = [...document.querySelectorAll('.outline-pane button')].at(-1);
+    if (!(button instanceof HTMLElement)) throw new Error('Last outline item was not found.');
+    button.click();
+  })()`);
+  await wait(700);
+  const outlineJump = await window.webContents.executeJavaScript(`(() => ({
+    rootScrollTop: document.scrollingElement?.scrollTop ?? -1,
+    bodyScrollTop: document.body.scrollTop,
+    titlebarTop: document.querySelector('.titlebar')?.getBoundingClientRect().top ?? -1,
+    previewScrollTop: document.querySelector('.preview-pane')?.scrollTop ?? -1,
+    usedNativeScroll: window.__outlineUsedNativeScroll === true,
+  }))()`);
+  if (outlineJump.usedNativeScroll || outlineJump.rootScrollTop !== 0 || outlineJump.bodyScrollTop !== 0 || outlineJump.titlebarTop < 0 || outlineJump.previewScrollTop <= 0) {
+    problems.push(`outline jump scrolled the application shell (${JSON.stringify(outlineJump)})`);
+  }
+
+  const sourceToPreview = await window.webContents.executeJavaScript(`(() => {
+    const source = document.querySelector('.cm-scroller');
+    const preview = document.querySelector('.preview-pane');
+    if (!(source instanceof HTMLElement) || !(preview instanceof HTMLElement)) throw new Error('Split scroll containers were not found.');
+    preview.scrollTop = 0;
+    source.scrollTop = (source.scrollHeight - source.clientHeight) * 0.6;
+    source.dispatchEvent(new Event('scroll'));
+    return { sourceTop: source.scrollTop, previewTop: preview.scrollTop };
+  })()`);
+  await wait(150);
+  sourceToPreview.previewTop = await window.webContents.executeJavaScript(`document.querySelector('.preview-pane')?.scrollTop ?? -1`);
+  if (sourceToPreview.sourceTop <= 0 || sourceToPreview.previewTop <= 0) problems.push(`source-to-preview synchronized scrolling is missing (${JSON.stringify(sourceToPreview)})`);
+
+  const previewToSource = await window.webContents.executeJavaScript(`(() => {
+    const source = document.querySelector('.cm-scroller');
+    const preview = document.querySelector('.preview-pane');
+    if (!(source instanceof HTMLElement) || !(preview instanceof HTMLElement)) throw new Error('Split scroll containers were not found.');
+    source.scrollTop = 0;
+    preview.scrollTop = (preview.scrollHeight - preview.clientHeight) * 0.35;
+    preview.dispatchEvent(new Event('scroll'));
+    return { sourceTop: source.scrollTop, previewTop: preview.scrollTop };
+  })()`);
+  await wait(150);
+  previewToSource.sourceTop = await window.webContents.executeJavaScript(`document.querySelector('.cm-scroller')?.scrollTop ?? -1`);
+  if (previewToSource.previewTop <= 0 || previewToSource.sourceTop <= 0) problems.push(`preview-to-source synchronized scrolling is missing (${JSON.stringify(previewToSource)})`);
+
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('.preview-notice button')]
+      .find((candidate) => candidate.textContent?.includes('Trust raw HTML'));
+    if (!(button instanceof HTMLElement)) throw new Error('Raw HTML trust action was not found.');
+    button.click();
+  })()`);
+  await waitFor(window, `(document.querySelector('iframe.raw-html-sandbox')?.getAttribute('srcdoc') ?? '').includes('<details')`);
+  const trustedRawHtml = await window.webContents.executeJavaScript(`(() => {
+    const frame = document.querySelector('iframe.raw-html-sandbox');
+    const source = frame?.getAttribute('srcdoc') ?? '';
+    return {
+      hasDetails: source.includes('<details>') && source.includes('<summary>Safe raw HTML</summary>'),
+      hasScript: /<script[\\s>]/i.test(source),
+      sandbox: frame?.getAttribute('sandbox') ?? null,
+    };
+  })()`);
+  if (!trustedRawHtml.hasDetails || trustedRawHtml.hasScript || trustedRawHtml.sandbox !== '') {
+    problems.push(`trusted raw HTML sandbox output is invalid (${JSON.stringify(trustedRawHtml)})`);
+  }
+
+  if (problems.length) throw new Error(`Rendering smoke failed:\n- ${problems.join('\n- ')}\nInitial state: ${JSON.stringify(initial)}`);
+  console.log(JSON.stringify({ initial, outlineJump, sourceToPreview, previewToSource, trustedRawHtml }));
+  app.exit(0);
+}).catch((error) => {
+  console.error(error instanceof Error ? error.stack ?? error.message : String(error));
+  app.exit(1);
+});

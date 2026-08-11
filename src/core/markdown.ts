@@ -12,6 +12,7 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 import type { Code, Heading, Html, Image, Root } from 'mdast';
+import type { Element, Root as HastRoot } from 'hast';
 
 export interface OutlineItem {
   id: string;
@@ -51,6 +52,11 @@ const offsetOf = (value: number | undefined): number => value ?? 0;
 const localImageProtocol = 'sorawriter-image';
 const markdownSanitizeSchema = {
   ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), 'details', 'summary'],
+  attributes: {
+    ...defaultSchema.attributes,
+    details: [...(defaultSchema.attributes?.details ?? []), 'open'],
+  },
   protocols: {
     ...defaultSchema.protocols,
     src: [...(defaultSchema.protocols?.src ?? []), localImageProtocol],
@@ -126,6 +132,23 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean) {
   return { outline, mermaidBlocks, diagnostics };
 }
 
+function annotateCodeLanguages() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (node: Element) => {
+      if (node.tagName !== 'code') return;
+      const className = node.properties?.className as unknown;
+      const classNames: string[] = Array.isArray(className)
+        ? className.map(String)
+        : typeof className === 'string'
+          ? className.split(/\s+/)
+          : [];
+      const languageClass = classNames.find((value) => value.startsWith('language-'));
+      if (!languageClass) return;
+      node.properties = { ...node.properties, dataLanguage: languageClass.slice('language-'.length) };
+    });
+  };
+}
+
 export async function renderMarkdown(
   sourceText: string,
   options: MarkdownRenderOptions = {},
@@ -152,6 +175,7 @@ export async function renderMarkdown(
     .use(rehypeSanitize, markdownSanitizeSchema)
     .use(rehypeKatex)
     .use(rehypeHighlight, { detect: false })
+    .use(annotateCodeLanguages)
     .use(rehypeStringify);
 
   const tree = processor.parse(sourceText) as Root;

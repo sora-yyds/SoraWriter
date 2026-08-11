@@ -35,8 +35,11 @@ describe('attachment service', () => {
       const assetsDirectory = join(directory, 'assets');
       await import('node:fs/promises').then(({ mkdir }) => mkdir(assetsDirectory));
       await writeFile(join(assetsDirectory, 'pixel.png'), 'image-bytes');
+      await writeFile(join(directory, 'sibling.png'), 'sibling-bytes');
       const result = await readDocumentAttachment(documentPath, 'assets/pixel.png');
       expect(result.dataUrl).toBe(`data:image/png;base64,${Buffer.from('image-bytes').toString('base64')}`);
+      const sibling = await readDocumentAttachment(documentPath, './sibling.png');
+      expect(sibling.dataUrl).toBe(`data:image/png;base64,${Buffer.from('sibling-bytes').toString('base64')}`);
       await expect(readDocumentAttachment(documentPath, '../notes.md')).rejects.toThrow('outside');
     } finally {
       await rm(directory, { recursive: true, force: true });

@@ -110,3 +110,14 @@ Windows 2.0 发布候选的自动化与维护者人工验收已完成。Android 
 - 本轮安装器脚本按保护逻辑检测到当前用户已有 `SoraWriter` 安装而未覆盖；维护者已完成人工安装/卸载与文件关联验收，打包版冒烟和产物哈希校验已通过。
 - 维护者已确认 Windows 安装/卸载、文件关联、文件管理器双击/拖拽、保存后重启打开、图片复制/粘贴/拖放、Source/Live/Split、复杂块源码回退、恢复、冲突、中文 IME、主题、键盘操作和无障碍对比度均无问题。
 - Android 真实设备验证暂不执行，保留自动化 core/WebView/SAF 证据并延期。
+
+## 2026-08-11 综合渲染回归修复
+
+- 大纲定位不再调用会滚动全部祖先的 `scrollIntoView`，而是只计算并设置 `.preview-pane` 内的目标位置；应用根页面、标题栏和状态栏保持固定。
+- Split 的 CodeMirror 滚动容器和预览滚动容器按各自可滚动范围比例双向同步，并使用单帧互斥锁避免程序化滚动递归触发。
+- 桌面入口加载 KaTeX 布局样式；代码块按 fenced language 生成可见语言标签，并使用浅色/深色主题变量显示 highlight.js token。
+- 图片解析支持文档目录内的 `./同目录图片` 与 `assets/`，仍拒绝目录穿越；Windows 绝对图片走受控 IPC，HTTP(S) 网络图片仅通过 CSP 的图片协议白名单加载。
+- 首次打开的预览增强按文档身份/渲染结果重新提交安全 HTML；本地图片与 Mermaid 独立并行，图片读取失败或延迟不再阻塞五类 Mermaid 图表。
+- 原始 HTML 仍默认过滤；显式信任后，`details/summary` 等安全结构可进入经过白名单清洗的无脚本 sandbox，事件属性和脚本继续移除。
+- 新增 `npm run smoke:rendering`，在真实 Electron 窗口中覆盖首次打开、代码高亮、KaTeX、五类 Mermaid、三种本地图片、大纲根滚动保护、Split 双向同步和原始 HTML sandbox。
+- 已通过 `npm run typecheck`、`npm run lint`、73 项 `npm test`、`npm run package`、`npm run smoke:rendering`、`npm run smoke:electron`、`npm run smoke:settings`、`npm run smoke:recovery` 和 `npm run validate:android-shell`。当前只剩使用维护者测试文档进行 Windows 视觉核验；Android 真实设备仍按既定范围延期。

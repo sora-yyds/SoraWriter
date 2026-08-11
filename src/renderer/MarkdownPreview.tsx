@@ -31,7 +31,9 @@ const sandboxDocument = (html: string, title: string, locale: Locale): string =>
   <body>${html}</body>
 </html>`;
 
-async function enhancePreview(
+let mermaidRenderSequence = 0;
+
+async function resolvePreviewImages(
   container: HTMLElement,
   documentPath: string | undefined,
   documentId: string | undefined,
@@ -67,6 +69,9 @@ async function enhancePreview(
     }
   }));
 
+}
+
+async function renderMermaidBlocks(container: HTMLElement, isActive: () => boolean): Promise<void> {
   const mermaidNodes = Array.from(container.querySelectorAll<HTMLElement>('pre > code.language-mermaid'));
   if (mermaidNodes.length === 0) return;
   mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default' });
@@ -75,7 +80,7 @@ async function enhancePreview(
     if (!pre || !isActive()) return;
     const source = codeNode.textContent ?? '';
     try {
-      const rendered = await mermaid.render(`sorawriter-mermaid-${Date.now()}-${index}`, source);
+      const rendered = await mermaid.render(`sorawriter-mermaid-${++mermaidRenderSequence}-${index}`, source);
       if (!isActive()) return;
       const replacement = document.createElement('div');
       replacement.className = 'mermaid-render';
@@ -87,14 +92,38 @@ async function enhancePreview(
   }
 }
 
+async function enhancePreview(
+  container: HTMLElement,
+  documentPath: string | undefined,
+  documentId: string | undefined,
+  isActive: () => boolean,
+): Promise<void> {
+  // Images and diagrams are independent enhancement tasks. A slow or missing
+  // local image must never delay Mermaid rendering or make the first preview
+  // appear to require a document edit before it becomes complete.
+  await Promise.all([
+    resolvePreviewImages(container, documentPath, documentId, isActive),
+    renderMermaidBlocks(container, isActive),
+  ]);
+}
+
 export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh, t, locale }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [sandboxSrcDoc, setSandboxSrcDoc] = useState<string>();
 
   useEffect(() => {
-    if (allowRawHtml || !result || !containerRef.current || (!documentPath && !documentId)) return undefined;
+    const container = containerRef.current;
+    if (!container) return undefined;
+    if (allowRawHtml || !result) {
+      container.replaceChildren();
+      return undefined;
+    }
     let active = true;
-    void enhancePreview(containerRef.current, documentPath, documentId, () => active);
+    // Commit the sanitized HTML synchronously for every result/identity pair.
+    // React can otherwise retain a DOM node that was enhanced for the previous
+    // document while the new asynchronous image/diagram work is pending.
+    container.innerHTML = result.html;
+    void enhancePreview(container, documentPath, documentId, () => active);
     return () => {
       active = false;
     };
@@ -149,7 +178,7 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
             />
           ) : <p className="preview-notice">{t('preview.sandboxPreparing')}</p>
         ) : (
-          <div ref={containerRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: result.html }} />
+          <div ref={containerRef} className="markdown-preview" />
         )
       ) : (
         <p className="preview-notice">{t('preview.start')}</p>

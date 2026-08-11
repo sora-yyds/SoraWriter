@@ -11,6 +11,7 @@
     "make": "electron-forge make",
     "smoke:electron": "electron scripts/electron-smoke.cjs",
     "smoke:settings": "electron scripts/settings-smoke.cjs",
+    "smoke:rendering": "electron scripts/rendering-smoke.cjs",
     "smoke:recovery": "node scripts/recovery-crash-smoke.cjs",
     "smoke:packaged": "node scripts/packaged-smoke.cjs",
     "smoke:installer": "node scripts/installer-smoke.cjs",
