@@ -30,8 +30,10 @@ const smokeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-rendering-sm
 const userDataPath = path.join(smokeRoot, 'user-data');
 const fixtureDirectory = path.join(smokeRoot, 'fixture');
 const assetsDirectory = path.join(fixtureDirectory, 'assets');
+const parentAssetsDirectory = path.join(smokeRoot, 'assets');
 fs.mkdirSync(userDataPath, { recursive: true });
 fs.mkdirSync(assetsDirectory, { recursive: true });
+fs.mkdirSync(parentAssetsDirectory, { recursive: true });
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 const siblingImagePath = path.join(fixtureDirectory, 'sibling.png');
@@ -40,10 +42,14 @@ const absoluteImagePath = path.join(fixtureDirectory, 'absolute.png');
 fs.writeFileSync(siblingImagePath, pixel);
 fs.writeFileSync(assetImagePath, pixel);
 fs.writeFileSync(absoluteImagePath, pixel);
+fs.writeFileSync(path.join(parentAssetsDirectory, 'wide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="240" viewBox="0 0 1600 240"><rect width="1600" height="240" fill="#6d28d9"/></svg>', 'utf8');
 
 const fixturePath = path.join(fixtureDirectory, 'rendering.md');
 fs.writeFileSync(fixturePath, [
   '# Rendering fixture',
+  '',
+  '- [ ] Preview editable task',
+  '- [x] Preview completed task',
   '',
   '```javascript',
   'const answer = 42;',
@@ -53,6 +59,14 @@ fs.writeFileSync(fixturePath, [
   '',
   '$$',
   '\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',
+  '$$',
+  '',
+  '$$',
+  'A = \\begin{pmatrix}',
+  '1 & 2 & 3 \\\\',
+  '4 & 5 & 6 \\\\',
+  '7 & 8 & 9',
+  '\\end{pmatrix}',
   '$$',
   '',
   '```mermaid',
@@ -96,6 +110,8 @@ fs.writeFileSync(fixturePath, [
   '',
   `![absolute](${absoluteImagePath.replaceAll('\\\\', '\\\\')})`,
   '',
+  '![parent-wide](../assets/wide.svg)',
+  '',
   '<details><summary>Safe raw HTML</summary><p>Raw body</p></details>',
   '',
   ...Array.from({ length: 35 }, (_, index) => `## Section ${index + 1}\n\n${'Paragraph text. '.repeat(8)}`),
@@ -134,12 +150,40 @@ app.whenReady().then(async () => {
     katexCss: [...document.styleSheets].some((sheet) => {
       try { return [...sheet.cssRules].some((rule) => rule.cssText.includes('.katex .katex-mathml')); } catch { return false; }
     }),
+    mathLayout: (() => {
+      const inlineMath = document.querySelector('.markdown-preview p .katex');
+      const superscriptSizes = inlineMath
+        ? [...inlineMath.querySelectorAll('.msupsub span')]
+          .filter((node) => node.children.length === 0 && node.textContent?.trim())
+          .map((node) => Number.parseFloat(getComputedStyle(node).fontSize))
+        : [];
+      const matrix = [...document.querySelectorAll('.markdown-preview .katex-display')]
+        .find((node) => node.querySelector('mtable'));
+      return {
+        baseFontSize: inlineMath ? Number.parseFloat(getComputedStyle(inlineMath).fontSize) : 0,
+        superscriptFontSize: superscriptSizes.length ? Math.min(...superscriptSizes) : 0,
+        matrixRows: matrix?.querySelectorAll('mtable > mtr').length ?? 0,
+      };
+    })(),
+    taskCheckboxes: [...document.querySelectorAll('.markdown-preview input[type="checkbox"]')].map((input) => ({
+      checked: input.checked,
+      disabled: input.disabled,
+    })),
     mermaidSvg: document.querySelectorAll('.mermaid-render svg').length,
     mermaidFailures: document.querySelectorAll('.mermaid-render-failed').length,
     sourceMermaidBlocks: document.querySelectorAll('pre > code.language-mermaid').length,
     siblingImage: document.querySelector('img[alt="sibling"]')?.getAttribute('src') ?? '',
     assetImage: document.querySelector('img[alt="asset"]')?.getAttribute('src') ?? '',
     absoluteImage: document.querySelector('img[alt="absolute"]')?.getAttribute('src') ?? '',
+    parentWideImage: (() => {
+      const image = document.querySelector('img[alt="parent-wide"]');
+      const preview = document.querySelector('.markdown-preview');
+      return {
+        src: image?.getAttribute('src') ?? '',
+        width: image?.getBoundingClientRect().width ?? 0,
+        previewWidth: preview?.getBoundingClientRect().width ?? 0,
+      };
+    })(),
     rawBlockedNotice: [...document.querySelectorAll('.preview-notice')].some((node) => node.textContent?.includes('Raw HTML was filtered')),
     rawHtmlRenderedByDefault: Boolean(document.querySelector('.markdown-preview details')),
     rootScrollTop: document.scrollingElement?.scrollTop ?? -1,
@@ -151,13 +195,54 @@ app.whenReady().then(async () => {
   if (!initial.highlightCss) problems.push('highlight.js theme CSS was not loaded');
   if (initial.katex < 2) problems.push('KaTeX markup was not generated');
   if (!initial.katexCss) problems.push('KaTeX layout CSS was not loaded');
+  if (!(initial.mathLayout.superscriptFontSize > 0 && initial.mathLayout.superscriptFontSize < initial.mathLayout.baseFontSize)) {
+    problems.push(`KaTeX superscript did not render smaller than base math (${JSON.stringify(initial.mathLayout)})`);
+  }
+  if (initial.mathLayout.matrixRows !== 3) problems.push(`valid KaTeX matrix did not render three rows (${JSON.stringify(initial.mathLayout)})`);
+  if (initial.taskCheckboxes.length !== 2 || initial.taskCheckboxes.some((task) => task.disabled)) {
+    problems.push(`preview task checkboxes are not interactive (${JSON.stringify(initial.taskCheckboxes)})`);
+  }
   if (initial.mermaidSvg !== 5 || initial.sourceMermaidBlocks !== 0 || initial.mermaidFailures !== 0) {
     problems.push(`Mermaid was not enhanced on initial open (${JSON.stringify({ svg: initial.mermaidSvg, source: initial.sourceMermaidBlocks, failed: initial.mermaidFailures })})`);
   }
   if (!initial.siblingImage.startsWith('data:image/')) problems.push('sibling relative image was not resolved on initial open');
   if (!initial.assetImage.startsWith('data:image/')) problems.push('assets relative image was not resolved on initial open');
   if (!initial.absoluteImage.startsWith('data:image/')) problems.push('absolute image was not resolved on initial open');
+  if (!initial.parentWideImage.src.startsWith('data:image/')) problems.push('parent-directory relative image was not resolved on initial open');
+  if (initial.parentWideImage.width <= 0 || initial.parentWideImage.width > initial.parentWideImage.previewWidth + 0.5) {
+    problems.push(`preview image exceeded the available width (${JSON.stringify(initial.parentWideImage)})`);
+  }
   if (!initial.rawBlockedNotice || initial.rawHtmlRenderedByDefault) problems.push('default raw HTML safety state was not represented correctly');
+
+  await window.webContents.executeJavaScript(`(() => {
+    const checkbox = document.querySelector('.markdown-preview input[type="checkbox"]');
+    if (!(checkbox instanceof HTMLInputElement)) throw new Error('Preview task checkbox was not found.');
+    checkbox.click();
+  })()`);
+  await waitFor(window, `[
+    ...document.querySelectorAll('.cm-line')
+  ].some((line) => line.textContent?.includes('- [x] Preview editable task'))`);
+  await waitFor(window, `document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === true`);
+  const taskToggle = await window.webContents.executeJavaScript(`(() => ({
+    sourceUpdated: [...document.querySelectorAll('.cm-line')]
+      .some((line) => line.textContent?.includes('- [x] Preview editable task')),
+    previewChecked: document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === true,
+  }))()`);
+  await window.webContents.executeJavaScript(`(() => {
+    const undo = document.querySelector('button[title="Undo"]');
+    if (!(undo instanceof HTMLButtonElement)) throw new Error('Undo button was not found.');
+    undo.click();
+  })()`);
+  await waitFor(window, `[
+    ...document.querySelectorAll('.cm-line')
+  ].some((line) => line.textContent?.includes('- [ ] Preview editable task'))`);
+  await waitFor(window, `document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === false`);
+  taskToggle.undoRestored = await window.webContents.executeJavaScript(`[
+    ...document.querySelectorAll('.cm-line')
+  ].some((line) => line.textContent?.includes('- [ ] Preview editable task'))`);
+  if (!taskToggle.sourceUpdated || !taskToggle.previewChecked || !taskToggle.undoRestored) {
+    problems.push(`preview task toggle did not use the undoable source transaction (${JSON.stringify(taskToggle)})`);
+  }
 
   await window.webContents.executeJavaScript(`(() => {
     window.__outlineUsedNativeScroll = false;
@@ -229,7 +314,7 @@ app.whenReady().then(async () => {
   }
 
   if (problems.length) throw new Error(`Rendering smoke failed:\n- ${problems.join('\n- ')}\nInitial state: ${JSON.stringify(initial)}`);
-  console.log(JSON.stringify({ initial, outlineJump, sourceToPreview, previewToSource, trustedRawHtml }));
+  console.log(JSON.stringify({ initial, taskToggle, outlineJump, sourceToPreview, previewToSource, trustedRawHtml }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

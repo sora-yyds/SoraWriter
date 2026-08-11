@@ -11,7 +11,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
-import type { Code, Heading, Html, Image, Root } from 'mdast';
+import type { Code, Heading, Html, Image, ListItem, Root } from 'mdast';
 import type { Element, Root as HastRoot } from 'hast';
 
 export interface OutlineItem {
@@ -29,6 +29,14 @@ export interface MermaidBlock {
   endOffset: number;
 }
 
+export interface MarkdownTaskItem {
+  id: string;
+  checked: boolean;
+  markerOffset: number;
+  startOffset: number;
+  endOffset: number;
+}
+
 export interface MarkdownDiagnostic {
   kind: 'raw-html-blocked' | 'raw-html-enabled';
   message: string;
@@ -39,6 +47,7 @@ export interface MarkdownRenderResult {
   html: string;
   outline: OutlineItem[];
   mermaidBlocks: MermaidBlock[];
+  taskItems: MarkdownTaskItem[];
   diagnostics: MarkdownDiagnostic[];
 }
 
@@ -79,9 +88,10 @@ function protectLocalImagePaths(tree: Root, sourceText: string): void {
   });
 }
 
-function collectDerivedData(tree: Root, allowRawHtml: boolean) {
+function collectDerivedData(tree: Root, allowRawHtml: boolean, sourceText: string) {
   const outline: OutlineItem[] = [];
   const mermaidBlocks: MermaidBlock[] = [];
+  const taskItems: MarkdownTaskItem[] = [];
   const diagnostics: MarkdownDiagnostic[] = [];
 
   visit(tree, 'heading', (node: Heading, index) => {
@@ -99,6 +109,23 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean) {
     mermaidBlocks.push({
       id: `mermaid-${startOffset}-${endOffset}-${index ?? 0}`,
       source: node.value,
+      startOffset,
+      endOffset,
+    });
+  });
+
+  visit(tree, 'listItem', (node: ListItem, index) => {
+    if (typeof node.checked !== 'boolean') return;
+    const startOffset = offsetOf(node.position?.start.offset);
+    const endOffset = offsetOf(node.position?.end.offset);
+    const rawItem = sourceText.slice(startOffset, endOffset);
+    const marker = /^(?: {0,3})(?:[*+-]|\d{1,9}[.)])[ \t]+\[([ xX])\]/.exec(rawItem);
+    if (!marker) return;
+    const markerOffset = startOffset + marker[0].lastIndexOf('[') + 1;
+    taskItems.push({
+      id: `task-${markerOffset}-${index ?? 0}`,
+      checked: node.checked,
+      markerOffset,
       startOffset,
       endOffset,
     });
@@ -129,7 +156,20 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean) {
     });
   }
 
-  return { outline, mermaidBlocks, diagnostics };
+  return { outline, mermaidBlocks, taskItems, diagnostics };
+}
+
+export function updateTaskItemMarker(
+  sourceText: string,
+  task: MarkdownTaskItem,
+  checked: boolean,
+): string | undefined {
+  const marker = sourceText[task.markerOffset];
+  if (marker !== ' ' && marker !== 'x' && marker !== 'X') return undefined;
+  if ((marker !== ' ') !== task.checked) return undefined;
+  const nextMarker = checked ? 'x' : ' ';
+  if (marker === nextMarker || (checked && marker === 'X')) return sourceText;
+  return `${sourceText.slice(0, task.markerOffset)}${nextMarker}${sourceText.slice(task.markerOffset + 1)}`;
 }
 
 function annotateCodeLanguages() {
@@ -181,7 +221,7 @@ export async function renderMarkdown(
   const tree = processor.parse(sourceText) as Root;
   throwIfAborted();
   protectLocalImagePaths(tree, sourceText);
-  const derived = collectDerivedData(tree, allowRawHtml);
+  const derived = collectDerivedData(tree, allowRawHtml, sourceText);
   const transformed = await processor.run(tree);
   throwIfAborted();
 

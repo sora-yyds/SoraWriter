@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown } from './markdown.js';
+import { renderMarkdown, updateTaskItemMarker } from './markdown.js';
 
 describe('Markdown pipeline', () => {
   it('renders GFM and creates unique outline ids for duplicate headings', async () => {
@@ -10,6 +10,24 @@ describe('Markdown pipeline', () => {
     expect(result.outline[0]?.text).toBe('Same');
     expect(result.outline[0]?.id).not.toBe(result.outline[1]?.id);
     expect(result.html).toContain(`id="user-content-${result.outline[0]?.id}"`);
+  });
+
+  it('maps GFM task checkboxes to exact lossless source markers', async () => {
+    const source = '- [ ] first\r\n  - [X] nested\r\n- ordinary [x] text';
+    const result = await renderMarkdown(source);
+
+    expect(result.taskItems).toHaveLength(2);
+    expect(source[result.taskItems[0]!.markerOffset]).toBe(' ');
+    expect(source[result.taskItems[1]!.markerOffset]).toBe('X');
+    expect(updateTaskItemMarker(source, result.taskItems[0]!, true)).toBe('- [x] first\r\n  - [X] nested\r\n- ordinary [x] text');
+    expect(updateTaskItemMarker(source, result.taskItems[1]!, false)).toBe('- [ ] first\r\n  - [ ] nested\r\n- ordinary [x] text');
+  });
+
+  it('rejects a stale task marker instead of editing a different source character', async () => {
+    const source = '- [ ] task';
+    const task = (await renderMarkdown(source)).taskItems[0]!;
+
+    expect(updateTaskItemMarker(`prefix\n${source}`, task, true)).toBeUndefined();
   });
 
   it('keeps a heading identity when only its text length changes', async () => {

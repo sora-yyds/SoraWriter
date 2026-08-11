@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
-import type { MarkdownRenderResult } from '../core/markdown.js';
+import type { MarkdownRenderResult, MarkdownTaskItem } from '../core/markdown.js';
 import type { Locale, Translator } from './i18n.js';
 
 export interface MarkdownPreviewProps {
@@ -15,6 +15,7 @@ export interface MarkdownPreviewProps {
   deferred?: boolean;
   needsRefresh?: boolean;
   onRefresh?(): void;
+  onToggleTaskItem?(task: MarkdownTaskItem, checked: boolean): boolean;
   t: Translator;
   locale: Locale;
 }
@@ -107,9 +108,11 @@ async function enhancePreview(
   ]);
 }
 
-export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh, t, locale }: MarkdownPreviewProps) {
+export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh, onToggleTaskItem, t, locale }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const onToggleTaskItemRef = useRef(onToggleTaskItem);
   const [sandboxSrcDoc, setSandboxSrcDoc] = useState<string>();
+  onToggleTaskItemRef.current = onToggleTaskItem;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -123,9 +126,26 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
     // React can otherwise retain a DOM node that was enhanced for the previous
     // document while the new asynchronous image/diagram work is pending.
     container.innerHTML = result.html;
+    const taskInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    taskInputs.forEach((input, index) => {
+      const task = result.taskItems[index];
+      if (!task || !onToggleTaskItemRef.current) return;
+      input.disabled = false;
+      input.checked = task.checked;
+      input.dataset.taskIndex = String(index);
+    });
+    const handleTaskChange = (event: Event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== 'checkbox') return;
+      const index = Number(input.dataset.taskIndex);
+      const task = Number.isInteger(index) ? result.taskItems[index] : undefined;
+      if (!task || !onToggleTaskItemRef.current?.(task, input.checked)) input.checked = task?.checked ?? false;
+    };
+    container.addEventListener('change', handleTaskChange);
     void enhancePreview(container, documentPath, documentId, () => active);
     return () => {
       active = false;
+      container.removeEventListener('change', handleTaskChange);
     };
   }, [allowRawHtml, documentId, documentPath, result]);
 

@@ -28,19 +28,27 @@ describe('attachment service', () => {
     }
   });
 
-  it('reads only document-local image attachments as data URLs', async () => {
+  it('reads document-relative image paths, including a parent assets directory, as data URLs', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'sorawriter-attachments-read-'));
     try {
-      const documentPath = join(directory, 'notes.md');
-      const assetsDirectory = join(directory, 'assets');
-      await import('node:fs/promises').then(({ mkdir }) => mkdir(assetsDirectory));
+      const documentDirectory = join(directory, 'documents');
+      const documentPath = join(documentDirectory, 'notes.md');
+      const assetsDirectory = join(documentDirectory, 'assets');
+      const parentAssetsDirectory = join(directory, 'assets');
+      await import('node:fs/promises').then(({ mkdir }) => Promise.all([
+        mkdir(assetsDirectory, { recursive: true }),
+        mkdir(parentAssetsDirectory, { recursive: true }),
+      ]));
       await writeFile(join(assetsDirectory, 'pixel.png'), 'image-bytes');
-      await writeFile(join(directory, 'sibling.png'), 'sibling-bytes');
+      await writeFile(join(documentDirectory, 'sibling.png'), 'sibling-bytes');
+      await writeFile(join(parentAssetsDirectory, 'parent.png'), 'parent-bytes');
       const result = await readDocumentAttachment(documentPath, 'assets/pixel.png');
       expect(result.dataUrl).toBe(`data:image/png;base64,${Buffer.from('image-bytes').toString('base64')}`);
       const sibling = await readDocumentAttachment(documentPath, './sibling.png');
       expect(sibling.dataUrl).toBe(`data:image/png;base64,${Buffer.from('sibling-bytes').toString('base64')}`);
-      await expect(readDocumentAttachment(documentPath, '../notes.md')).rejects.toThrow('outside');
+      const parent = await readDocumentAttachment(documentPath, '../assets/parent.png');
+      expect(parent.dataUrl).toBe(`data:image/png;base64,${Buffer.from('parent-bytes').toString('base64')}`);
+      await expect(readDocumentAttachment(documentPath, '../notes.md')).rejects.toThrow('not allowed');
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

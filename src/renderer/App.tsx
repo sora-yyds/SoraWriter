@@ -705,6 +705,7 @@ export function App() {
                 deferred={previewDeferred}
                 needsRefresh={previewNeedsRefresh}
                 onRefresh={refreshPreview}
+                onToggleTaskItem={controller.toggleTaskItem}
               />
             )}
           </section>

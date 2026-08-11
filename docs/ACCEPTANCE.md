@@ -93,8 +93,11 @@
 
 - [x] 首次打开且不编辑文档时，JavaScript 代码块已有高亮 token 和语言标记，KaTeX 样式已加载。
 - [x] 首次打开且不输入空格时，Flowchart、Sequence、Class、State 和 Pie 五类 Mermaid 均替换为 SVG。
-- [x] 文档同目录图片、`assets/` 图片和 Windows 绝对路径图片均解析为受控 data URL；目录穿越继续拒绝。
+- [x] 文档同目录、`assets/`、父目录相对图片和 Windows 绝对路径图片均解析为受控 data URL；相对读取仍只允许白名单图片类型与 10 MB 上限。
 - [x] Renderer CSP 允许 HTTP(S) 图片但保持 `connect-src 'none'`，任意 `file:` URL 仍不允许。
 - [x] 点击最后一个大纲项只滚动预览容器，根页面与标题栏位置不变。
 - [x] Split 中 Source → Preview 与 Preview → Source 的比例滚动均已通过 Electron 冒烟。
 - [x] 原始 HTML 默认显示安全过滤提示；显式信任后安全 `details/summary` 保留，脚本和事件属性被移除，结果进入无脚本 sandbox。
+- [x] Split 预览任务复选框可点击并只修改对应源码标记，随后可由统一撤销命令恢复。
+- [x] KaTeX 指数字号小于基础数学字号，合法三行矩阵产生三行，KaTeX 生成版本与布局 CSS 版本一致。
+- [x] 宽图片按预览内容宽度缩放，不引入由图片造成的横向滚动。

@@ -10,7 +10,7 @@ import {
 } from '../core/document.js';
 import type { RecoverySnapshot } from '../platform/recovery.js';
 import type { RecentFile } from '../platform/settings.js';
-import { renderMarkdown } from '../core/markdown.js';
+import { renderMarkdown, updateTaskItemMarker, type MarkdownTaskItem } from '../core/markdown.js';
 import type { UpdateInfo } from '../platform/updater.js';
 import { createTranslator, type Locale } from './i18n.js';
 
@@ -616,6 +616,14 @@ export function useDocumentController() {
     }
   };
 
+  const toggleTaskItem = (task: MarkdownTaskItem, checked: boolean): boolean => {
+    const currentSource = sessionRef.current.snapshot.document.sourceText;
+    const nextSource = updateTaskItemMarker(currentSource, task, checked);
+    if (nextSource === undefined) return false;
+    if (nextSource === currentSource) return true;
+    return Boolean(sessionRef.current.applyText(nextSource, 'inline'));
+  };
+
   return {
     snapshot,
     mode,
@@ -635,6 +643,7 @@ export function useDocumentController() {
     openDroppedFile,
     insertImageFile,
     insertClipboardImage,
+    toggleTaskItem,
     openDocumentPath,
     openRecentDocumentPath,
     saveDocument,

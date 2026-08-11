@@ -248,6 +248,18 @@ async function readAttachmentAt(baseDirectory: string, relativeInputPath: string
   return readImageFileAt(targetPath);
 }
 
+async function readDocumentImageAt(baseDirectory: string, relativeInputPath: string): Promise<AttachmentReadResult> {
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(relativeInputPath);
+  } catch {
+    throw new Error('Attachment path is not valid URL encoding.');
+  }
+  if (isAbsolute(decodedPath)) throw new Error('Attachment path must be relative.');
+  const targetPath = resolve(baseDirectory, decodedPath.replace(/[\\/]/g, pathSeparator));
+  return readImageFileAt(targetPath);
+}
+
 export async function readExternalImage(inputPath: string): Promise<AttachmentReadResult> {
   const targetPath = normalizeFilePath(inputPath);
   return readImageFileAt(targetPath);
@@ -258,7 +270,7 @@ export async function readDocumentAttachment(
   relativeInputPath: string,
 ): Promise<AttachmentReadResult> {
   const documentPath = normalizeFilePath(documentInputPath);
-  return readAttachmentAt(dirname(documentPath), relativeInputPath);
+  return readDocumentImageAt(dirname(documentPath), relativeInputPath);
 }
 
 export async function readTemporaryAttachment(

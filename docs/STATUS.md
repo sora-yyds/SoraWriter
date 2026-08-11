@@ -116,8 +116,15 @@ Windows 2.0 发布候选的自动化与维护者人工验收已完成。Android 
 - 大纲定位不再调用会滚动全部祖先的 `scrollIntoView`，而是只计算并设置 `.preview-pane` 内的目标位置；应用根页面、标题栏和状态栏保持固定。
 - Split 的 CodeMirror 滚动容器和预览滚动容器按各自可滚动范围比例双向同步，并使用单帧互斥锁避免程序化滚动递归触发。
 - 桌面入口加载 KaTeX 布局样式；代码块按 fenced language 生成可见语言标签，并使用浅色/深色主题变量显示 highlight.js token。
-- 图片解析支持文档目录内的 `./同目录图片` 与 `assets/`，仍拒绝目录穿越；Windows 绝对图片走受控 IPC，HTTP(S) 网络图片仅通过 CSP 的图片协议白名单加载。
+- 图片解析支持按 Markdown 语义从文档位置解析 `./同目录图片`、`assets/` 和 `../父目录图片`；接口仍只读取白名单图片类型且限制为 10 MB，拒绝绝对参数和非图片文件。Windows 绝对图片走受控 IPC，HTTP(S) 网络图片仅通过 CSP 的图片协议白名单加载。
 - 首次打开的预览增强按文档身份/渲染结果重新提交安全 HTML；本地图片与 Mermaid 独立并行，图片读取失败或延迟不再阻塞五类 Mermaid 图表。
 - 原始 HTML 仍默认过滤；显式信任后，`details/summary` 等安全结构可进入经过白名单清洗的无脚本 sandbox，事件属性和脚本继续移除。
 - 新增 `npm run smoke:rendering`，在真实 Electron 窗口中覆盖首次打开、代码高亮、KaTeX、五类 Mermaid、三种本地图片、大纲根滚动保护、Split 双向同步和原始 HTML sandbox。
 - 已通过 `npm run typecheck`、`npm run lint`、73 项 `npm test`、`npm run package`、`npm run smoke:rendering`、`npm run smoke:electron`、`npm run smoke:settings`、`npm run smoke:recovery` 和 `npm run validate:android-shell`。当前只剩使用维护者测试文档进行 Windows 视觉核验；Android 真实设备仍按既定范围延期。
+
+## 2026-08-11 任务列表、KaTeX 与图片回归修复
+
+- Split 预览中的 GFM 任务复选框可直接点击；core 保存每个任务标记的精确源码偏移，点击只替换 `[ ]` / `[x]` 中的一个字符，并通过统一 source transaction 提交，因此可撤销且不会重排 Markdown。
+- KaTeX 依赖统一为 0.16.47，避免 `rehype-katex` 0.16 生成的 `.sizing` 标记与 KaTeX 0.18 CSS 的 `.katex-sizing` 规则不匹配；Electron 实测指数为基础数学字号的 70%，合法 `pmatrix` 为三行。
+- 已保存 Markdown 的相对图片按文档位置解析，支持 `../assets/image.png`；读取仍限受支持图片格式与 10 MB。预览图片统一 `max-width: 100%`、`height: auto`，不再撑宽右侧窗口。
+- `npm run smoke:rendering` 新增任务点击/撤销、父目录相对大图、图片边界、指数字号和三行矩阵断言；本轮 75 项单测、类型检查、Lint、许可证检查、Windows 打包、渲染冒烟与主 Electron 冒烟已通过，等待维护者使用 `test/MarkdownTest.md` 做最终视觉核验。
