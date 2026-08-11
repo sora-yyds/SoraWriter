@@ -54,6 +54,11 @@ async function readUi(window) {
     requireType: typeof require,
     processType: typeof process,
     localeValue: document.querySelector('.locale-control select')?.value,
+    themedSelectCount: document.querySelectorAll('.select-dropdown-trigger').length,
+    visibleNativeSelectCount: [...document.querySelectorAll('.select-dropdown-native')].filter((select) => {
+      const style = getComputedStyle(select);
+      return style.opacity !== '0' && style.pointerEvents !== 'none';
+    }).length,
     welcomeTitle: document.querySelector('.welcome-page h1')?.textContent?.trim(),
     firstToolbarButton: document.querySelector('.toolbar button')?.textContent?.trim(),
     status: document.querySelector('.statusbar span')?.textContent?.trim(),
@@ -137,6 +142,51 @@ app.whenReady().then(async () => {
   if (initial.requireType !== 'undefined' || initial.processType !== 'undefined' || !initial.csp.includes("default-src 'self'")) {
     throw new Error(`Renderer security smoke failed: ${JSON.stringify(initial)}`);
   }
+  if (initial.themedSelectCount < 3 || initial.visibleNativeSelectCount !== 0) {
+    throw new Error(`Themed select shell smoke failed: ${JSON.stringify(initial)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const trigger = document.querySelector('.locale-control .select-dropdown-trigger');
+    if (!(trigger instanceof HTMLElement)) throw new Error('Themed locale trigger not found.');
+    trigger.click();
+  })()`);
+  await wait(50);
+  const themedSelectOpen = await window.webContents.executeJavaScript(`(() => {
+    const trigger = document.querySelector('.locale-control .select-dropdown-trigger');
+    const listbox = document.querySelector('body > .select-dropdown-menu');
+    const options = listbox ? [...listbox.querySelectorAll('[role="option"]')] : [];
+    return {
+      expanded: trigger?.getAttribute('aria-expanded') === 'true',
+      optionCount: options.length,
+      hasSelected: options.some((option) => option.getAttribute('aria-selected') === 'true'),
+      hasMenu: Boolean(listbox),
+    };
+  })()`);
+  if (!themedSelectOpen.expanded || !themedSelectOpen.hasMenu || themedSelectOpen.optionCount !== 2 || !themedSelectOpen.hasSelected) {
+    throw new Error(`Themed select popup smoke failed: ${JSON.stringify(themedSelectOpen)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const trigger = document.querySelector('.locale-control .select-dropdown-trigger');
+    if (!(trigger instanceof HTMLElement)) throw new Error('Themed locale trigger disappeared.');
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  })()`);
+  await wait(50);
+  const themedSelectKeyboard = await window.webContents.executeJavaScript(`(() => ({
+    expanded: document.querySelector('.locale-control .select-dropdown-trigger')?.getAttribute('aria-expanded') === 'true',
+    activeDescendant: document.querySelector('.locale-control .select-dropdown-trigger')?.getAttribute('aria-activedescendant') ?? '',
+  }))()`);
+  if (!themedSelectKeyboard.expanded || !themedSelectKeyboard.activeDescendant) {
+    throw new Error(`Themed select keyboard smoke failed: ${JSON.stringify(themedSelectKeyboard)}`);
+  }
+  await window.webContents.executeJavaScript(`document.querySelector('.locale-control .select-dropdown-trigger')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+  await wait(50);
+  await window.webContents.executeJavaScript(`document.querySelector('.settings-button')?.click()`);
+  await wait(50);
+  const settingsSelectCount = await window.webContents.executeJavaScript(`document.querySelectorAll('.settings-panel .select-dropdown-trigger').length`);
+  if (settingsSelectCount !== 5) throw new Error(`Settings themed select smoke failed: ${settingsSelectCount}`);
+  await window.webContents.executeJavaScript(`document.querySelector('.settings-close')?.click()`);
+  await wait(50);
   const applicationMenu = Menu.getApplicationMenu();
   const menuLabels = applicationMenu?.items.map((item) => item.label) ?? [];
   if (!menuLabels.includes('文件') || !menuLabels.includes('编辑') || !menuLabels.includes('帮助')) {
@@ -470,11 +520,11 @@ app.whenReady().then(async () => {
   app.emit('second-instance', {}, ['electron', fixturePath]);
   const fixtureAfterLineEndingDeadline = Date.now() + 5_000;
   let fixtureAfterLineEnding = await readUi(window);
-  while (Date.now() < fixtureAfterLineEndingDeadline && fixtureAfterLineEnding.documentName !== 'smoke.md') {
+  while (Date.now() < fixtureAfterLineEndingDeadline && (fixtureAfterLineEnding.documentName !== 'smoke.md' || !fixtureAfterLineEnding.sourceText.includes('Smoke fixture'))) {
     await wait(100);
     fixtureAfterLineEnding = await readUi(window);
   }
-  if (fixtureAfterLineEnding.documentName !== 'smoke.md') {
+  if (fixtureAfterLineEnding.documentName !== 'smoke.md' || !fixtureAfterLineEnding.sourceText.includes('Smoke fixture')) {
     throw new Error(`Fixture reopen after CRLF smoke failed: ${JSON.stringify(fixtureAfterLineEnding)}`);
   }
 

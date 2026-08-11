@@ -26,6 +26,7 @@
 - 建立 Tiptap Live 编辑器：标题/普通段落通过源范围映射修改，复杂块使用源码占位卡片。
 - 建立固定应用菜单和命令注册表：原生中文菜单、工具栏和 Ctrl/Cmd+N/O/S/Shift+S 共用 `src/ui/commands.ts`，并提供显式“另存为”入口。
 - 按设计交接原型重构 Windows 桌面壳层：自定义可拖动标题栏、Logo、文件/编辑/帮助菜单、分组工具栏、Source/Live/Split 切换、设置对话框和双区状态栏；窗口最小化/最大化/关闭使用窄 IPC，打包图标使用 `assets/favicon.ico`。
+- 统一替换桌面设置页和状态栏的原生下拉框：`SelectDropdown` 提供主题化 portal listbox、选中/悬停/焦点/禁用/滚动条样式、方向键/Home/End/Enter/Space/Escape/Tab 行为、外部点击关闭和自动上下定位；原生 select 仅保留不可见兼容桥。
 - 建立 HTML 导出、系统/浅色/深色主题持久化和 GitHub Release 版本检查。
 - 建立消息目录和语言设置：简体中文默认、English 备用，语言选择持久化到 schema v4 settings。
 - 建立本机诊断日志、Renderer 错误入口和敏感信息脱敏导出。

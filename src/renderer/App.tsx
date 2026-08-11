@@ -4,6 +4,7 @@ import faviconUrl from '../../assets/favicon.png';
 import { SourceEditor } from './SourceEditor.js';
 import { InlineEditor } from '../editor/InlineEditor.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
+import { SelectDropdown } from './SelectDropdown.js';
 import { useMarkdownPreview } from './useMarkdownPreview.js';
 import { type EditorMode, useDocumentController } from './useDocumentController.js';
 import { createCommandRegistry, type CommandId } from '../ui/commands.js';
@@ -165,19 +166,19 @@ function SettingsDialog({ open, draft, t, modeLabels, onChange, onCancel, onSave
         <div className="settings-body">
           <section className="settings-section">
             <h3>{t('settings.appearance')}</h3>
-            <div className="settings-row"><div><label htmlFor="settings-theme">{t('theme.label')}</label><p className="hint">{t('settings.themeHint')}</p></div><select id="settings-theme" value={draft.theme} onChange={(event) => onChange({ theme: event.target.value as SettingsDraft['theme'] })}><option value="system">{t('theme.system')}</option><option value="light">{t('theme.light')}</option><option value="dark">{t('theme.dark')}</option></select></div>
-            <div className="settings-row"><div><label htmlFor="settings-locale">{t('locale.label')}</label><p className="hint">{t('settings.localeHint')}</p></div><select id="settings-locale" value={draft.locale} onChange={(event) => onChange({ locale: event.target.value as Locale })}><option value="zh-CN">{t('locale.zh')}</option><option value="en-US">{t('locale.en')}</option></select></div>
+            <div className="settings-row"><div><label htmlFor="settings-theme">{t('theme.label')}</label><p className="hint">{t('settings.themeHint')}</p></div><SelectDropdown<SettingsDraft['theme']> id="settings-theme" className="settings-select" ariaLabel={t('theme.label')} value={draft.theme} options={[{ value: 'system', label: t('theme.system') }, { value: 'light', label: t('theme.light') }, { value: 'dark', label: t('theme.dark') }]} onChange={(theme) => onChange({ theme })} /></div>
+            <div className="settings-row"><div><label htmlFor="settings-locale">{t('locale.label')}</label><p className="hint">{t('settings.localeHint')}</p></div><SelectDropdown<Locale> id="settings-locale" className="settings-select" ariaLabel={t('locale.label')} value={draft.locale} options={[{ value: 'zh-CN', label: t('locale.zh') }, { value: 'en-US', label: t('locale.en') }]} onChange={(locale) => onChange({ locale })} /></div>
           </section>
           <section className="settings-section">
             <h3>{t('settings.editor')}</h3>
-            <div className="settings-row"><div><label htmlFor="settings-mode">{t('settings.defaultMode')}</label><p className="hint">{t('settings.defaultModeHint')}</p></div><select id="settings-mode" value={draft.defaultMode} onChange={(event) => onChange({ defaultMode: event.target.value as EditorMode })}><option value="source">{modeLabels.source}</option><option value="split">{modeLabels.split}</option><option value="live">{modeLabels.live}</option></select></div>
+            <div className="settings-row"><div><label htmlFor="settings-mode">{t('settings.defaultMode')}</label><p className="hint">{t('settings.defaultModeHint')}</p></div><SelectDropdown<EditorMode> id="settings-mode" className="settings-select" ariaLabel={t('settings.defaultMode')} value={draft.defaultMode} options={[{ value: 'source', label: modeLabels.source }, { value: 'split', label: modeLabels.split }, { value: 'live', label: modeLabels.live }]} onChange={(defaultMode) => onChange({ defaultMode })} /></div>
             <div className="settings-row"><div><label htmlFor="settings-autosave">{t('settings.autoSave')}</label><p className="hint">{t('settings.autoSaveHint')}</p></div><button type="button" id="settings-autosave" className={`settings-toggle ${draft.autoSaveEnabled ? 'on' : ''}`} role="switch" aria-checked={draft.autoSaveEnabled} onClick={() => onChange({ autoSaveEnabled: !draft.autoSaveEnabled })}><span className="sr-only">{t('settings.autoSave')}</span></button></div>
           </section>
           <section className="settings-section">
             <h3>{t('settings.recovery')}</h3>
-            <div className="settings-row"><div><label htmlFor="settings-debounce">{t('settings.snapshotDebounce')}</label><p className="hint">{t('settings.snapshotDebounceHint')}</p></div><select id="settings-debounce" value={draft.snapshotDebounceMs} onChange={(event) => onChange({ snapshotDebounceMs: Number(event.target.value) })}><option value={1000}>{t('snapshot.oneSecond')}</option><option value={1500}>{t('snapshot.oneAndHalfSeconds')}</option><option value={3000}>{t('snapshot.threeSeconds')}</option></select></div>
+            <div className="settings-row"><div><label htmlFor="settings-debounce">{t('settings.snapshotDebounce')}</label><p className="hint">{t('settings.snapshotDebounceHint')}</p></div><SelectDropdown<number> id="settings-debounce" className="settings-select" ariaLabel={t('settings.snapshotDebounce')} value={draft.snapshotDebounceMs} options={[{ value: 1000, label: t('snapshot.oneSecond') }, { value: 1500, label: t('snapshot.oneAndHalfSeconds') }, { value: 3000, label: t('snapshot.threeSeconds') }]} onChange={(snapshotDebounceMs) => onChange({ snapshotDebounceMs })} /></div>
             <div className="settings-row"><div><label htmlFor="settings-max">{t('settings.snapshotMax')}</label><p className="hint">{t('settings.snapshotMaxHint')}</p></div><input id="settings-max" type="number" min={1} max={50} value={draft.snapshotMaxPerDocument} onChange={(event) => onChange({ snapshotMaxPerDocument: Math.max(1, Math.min(50, Number(event.target.value) || 1)) })} /></div>
-            <div className="settings-row"><div><label htmlFor="settings-retention">{t('settings.snapshotRetention')}</label><p className="hint">{t('settings.snapshotRetentionHint')}</p></div><select id="settings-retention" value={draft.snapshotRetentionDays} onChange={(event) => onChange({ snapshotRetentionDays: Number(event.target.value) })}><option value={1}>{t('snapshot.oneDay')}</option><option value={7}>{t('snapshot.sevenDays')}</option><option value={30}>{t('snapshot.thirtyDays')}</option></select></div>
+            <div className="settings-row"><div><label htmlFor="settings-retention">{t('settings.snapshotRetention')}</label><p className="hint">{t('settings.snapshotRetentionHint')}</p></div><SelectDropdown<number> id="settings-retention" className="settings-select" ariaLabel={t('settings.snapshotRetention')} value={draft.snapshotRetentionDays} options={[{ value: 1, label: t('snapshot.oneDay') }, { value: 7, label: t('snapshot.sevenDays') }, { value: 30, label: t('snapshot.thirtyDays') }]} onChange={(snapshotRetentionDays) => onChange({ snapshotRetentionDays })} /></div>
           </section>
         </div>
         <footer className="settings-footer"><button type="button" className="btn-cancel" onClick={onCancel}>{t('settings.cancel')}</button><button type="button" className="btn-save" onClick={onSave}>{t('settings.save')}</button></footer>
@@ -405,8 +406,8 @@ export function App() {
           </div>
           <span className="toolbar-divider" />
           <div className="toolbar-group">
-            <button type="button" className="toolbar-button" onClick={() => void commands.execute('insert-image')} title={t('toolbar.insertImage')}>{t('toolbar.insertImageShort')}</button>
-            <button type="button" className="toolbar-button" onClick={() => void commands.execute('export-html')} title={t('toolbar.exportHtml')}>{t('toolbar.exportHtmlShort')}</button>
+            <button type="button" className="toolbar-button" onClick={() => void commands.execute('insert-image')} title={t('toolbar.insertImage')}>{t('toolbar.insertImage')}</button>
+            <button type="button" className="toolbar-button" onClick={() => void commands.execute('export-html')} title={t('toolbar.exportHtml')}>{t('toolbar.exportHtml')}</button>
           </div>
           <span className="toolbar-divider" />
           <div className="toolbar-group">
@@ -654,26 +655,36 @@ export function App() {
         <div className="statusbar-right">
           <label className="theme-control status-item">
             {t('theme.label')}
-            <select value={controller.theme} onChange={(event) => void controller.setTheme(event.target.value as 'system' | 'light' | 'dark')}>
-              <option value="system">{t('theme.system')}</option>
-              <option value="light">{t('theme.light')}</option>
-              <option value="dark">{t('theme.dark')}</option>
-            </select>
+            <SelectDropdown<SettingsDraft['theme']>
+              size="compact"
+              placement="up"
+              ariaLabel={t('theme.label')}
+              value={controller.theme}
+              options={[{ value: 'system', label: t('theme.system') }, { value: 'light', label: t('theme.light') }, { value: 'dark', label: t('theme.dark') }]}
+              onChange={(theme) => void controller.setTheme(theme)}
+            />
           </label>
           <label className="locale-control status-item">
             {t('locale.label')}
-            <select value={controller.locale} onChange={(event) => void controller.setLocale(event.target.value as 'zh-CN' | 'en-US')}>
-              <option value="zh-CN">{t('locale.zh')}</option>
-              <option value="en-US">{t('locale.en')}</option>
-            </select>
+            <SelectDropdown<Locale>
+              size="compact"
+              placement="up"
+              ariaLabel={t('locale.label')}
+              value={controller.locale}
+              options={[{ value: 'zh-CN', label: t('locale.zh') }, { value: 'en-US', label: t('locale.en') }]}
+              onChange={(locale) => void controller.setLocale(locale)}
+            />
           </label>
           <label className="snapshot-control status-item">
             {t('snapshot.label')}
-            <select value={controller.snapshotDebounceMs} onChange={(event) => void controller.updateSnapshotPolicy({ snapshotDebounceMs: Number(event.target.value) })}>
-              <option value={1000}>{t('snapshot.oneSecond')}</option>
-              <option value={1500}>{t('snapshot.oneAndHalfSeconds')}</option>
-              <option value={3000}>{t('snapshot.threeSeconds')}</option>
-            </select>
+            <SelectDropdown<number>
+              size="compact"
+              placement="up"
+              ariaLabel={t('snapshot.label')}
+              value={controller.snapshotDebounceMs}
+              options={[{ value: 1000, label: t('snapshot.oneSecond') }, { value: 1500, label: t('snapshot.oneAndHalfSeconds') }, { value: 3000, label: t('snapshot.threeSeconds') }]}
+              onChange={(snapshotDebounceMs) => void controller.updateSnapshotPolicy({ snapshotDebounceMs })}
+            />
           </label>
           <button type="button" className="status-settings-button" onClick={openSettings}>{t('toolbar.settings')}</button>
           <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : t('app.loading')}</span>
