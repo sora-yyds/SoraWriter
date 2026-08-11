@@ -27,6 +27,7 @@
 - 建立固定应用菜单和命令注册表：原生中文菜单、工具栏和 Ctrl/Cmd+N/O/S/Shift+S 共用 `src/ui/commands.ts`，并提供显式“另存为”入口。
 - 按设计交接原型重构 Windows 桌面壳层：自定义可拖动标题栏、Logo、文件/编辑/帮助菜单、分组工具栏、Source/Live/Split 切换、设置对话框和双区状态栏；窗口最小化/最大化/关闭使用窄 IPC，打包图标使用 `assets/favicon.ico`。
 - 统一替换桌面设置页和状态栏的原生下拉框：`SelectDropdown` 提供主题化 portal listbox、选中/悬停/焦点/禁用/滚动条样式、方向键/Home/End/Enter/Space/Escape/Tab 行为、外部点击关闭和自动上下定位；原生 select 仅保留不可见兼容桥。
+- 设置对话框的主题、语言、默认模式、自动保存、快照间隔/数量/保留天数已接入真实配置：保存时一次原子提交全部草稿值，保存中禁止重复提交，失败时保留窗口并提示；`smoke:settings` 验证控件显示、修改、持久化、重载生效和取消不落盘。
 - 建立 HTML 导出、系统/浅色/深色主题持久化和 GitHub Release 版本检查。
 - 建立消息目录和语言设置：简体中文默认、English 备用，语言选择持久化到 schema v4 settings。
 - 建立本机诊断日志、Renderer 错误入口和敏感信息脱敏导出。
@@ -35,11 +36,12 @@
 - 已通过：
   - `npm run typecheck`
   - `npm run lint`
-  - `npm test`（69 项）
+  - `npm test`（71 项）
   - `npm run package`
   - `npm run check:licenses`
   - `npm run validate:android-shell`（Android WebView 资源、Lint 和 debug APK）
   - `npm run smoke:electron`（真实 Electron 主进程，Source/Live/Split、欢迎页和大纲）
+  - `npm run smoke:settings`（设置控件交互、JSON 持久化、重载生效和取消语义）
   - `npm run smoke:recovery`（两阶段 Electron 非正常退出、快照精确文本/光标/滚动上下文、预览和恢复）
   - `npm run smoke:packaged`（打包 EXE、命令行打开、最近文件持久化和第二实例复用）
   - `npm run verify:release-artifacts`（动态解析版本并校验安装器、便携包和打包 EXE 的大小与 SHA-256）
@@ -92,6 +94,7 @@
 - 无损编辑追加：SourceEditor 将 CodeMirror 的规范化偏移映射回原始 Markdown 偏移，并在编辑、滚动和源码定位时保持该映射；编辑后恢复原有 CRLF/混合换行序列。core 单测和 Electron 冒烟覆盖 BOM、CRLF 与编辑后保存。
 - 大纲稳定性追加：标题 ID 不再绑定标题文本的结束偏移；仅修改标题文本长度时保留起始范围/层级/AST 顺序身份，同时继续更新独立源范围。
 - 冲突检测追加：文件监视通过 core 的统一指纹比较同时检查内容哈希、mtime 和 inode；任何可用信号变化都会进入重载或脏文档冲突流程。
+- 设置回归追加：设置保存改为单次原子提交，主题/语言/默认模式/自动保存/快照策略在重启后保持；设置冒烟覆盖保存失败提示所需的保留窗口语义，当前 Windows 打包与产物校验已按本轮代码重新生成。
 
 ## 下一步
 

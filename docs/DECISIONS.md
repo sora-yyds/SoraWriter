@@ -23,6 +23,7 @@
 | ADR-017 | Android 第一阶段采用原生 WebView + Storage Access Framework 技术验证外壳 | 最大化复用纯 TypeScript core，同时让系统文件授权、离线 CSP 和应用私有快照边界可被真实设备验证；不把完整 Live 模式带入 Windows 2.0 | 已确认 |
 | ADR-018 | 桌面端 UI 按 `design_handoff/sorawriter-desktop.html` 重构为自定义标题栏、菜单栏、分组工具栏、设置对话框和分组状态栏；标题栏使用 `assets/favicon.png`，Windows 产物使用 `assets/favicon.ico` | 将已验收的文档状态和命令入口映射到一致的桌面交互，同时让品牌资源在窗口和安装包中保持统一；窗口控制通过窄 IPC 暴露，不给 renderer Node 权限 | 已实现 |
 | ADR-019 | 桌面端所有可见选择控件统一使用 `src/renderer/SelectDropdown.tsx`，弹出层通过 portal 渲染为主题化 listbox；不可见原生 select 仅作值/事件兼容桥 | Chromium 原生 option popup 无法可靠继承应用主题；统一模块集中处理键盘导航、焦点、外部点击、选中/禁用状态和视口定位，页面只提供选项与变更回调 | 已实现 |
+| ADR-020 | 设置对话框以一次 `settings:update` 原子提交全部草稿值，保存期间锁定关闭/重复提交，失败时保留对话框并显示错误 | 避免主题、语言、模式和快照策略分散写入造成部分成功或关闭后无反馈；确保“保存设置”是明确且可验证的提交动作 | 已实现 |
 
 ## 尚未决定但不阻塞 2.0
 

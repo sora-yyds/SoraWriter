@@ -318,14 +318,46 @@ export function useDocumentController() {
     }
   };
 
-  const setMode = (nextMode: EditorMode) => {
+  const applySettingsState = (settings: Awaited<ReturnType<typeof window.sora.getSettings>>) => {
+    setRecentFiles(settings.recentFiles);
+    setLocaleState(settings.locale);
+    setModeState(settings.defaultMode);
+    setThemeState(settings.theme);
+    setAutoSaveState(settings.autoSaveEnabled);
+    setSnapshotDebounceMs(settings.snapshotDebounceMs);
+    setSnapshotMaxPerDocument(settings.snapshotMaxPerDocument);
+    setSnapshotRetentionDays(settings.snapshotRetentionDays);
+    setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
+  };
+
+  const updateSettings = async (patch: Parameters<typeof window.sora.updateSettings>[0]) => {
+    try {
+      const settings = await window.sora.updateSettings(patch);
+      applySettingsState(settings);
+      setOperationError(undefined);
+      return settings;
+    } catch (error) {
+      setOperationError(errorMessage(error));
+      throw error;
+    }
+  };
+
+  const setMode = async (nextMode: EditorMode) => {
     setModeState(nextMode);
-    void window.sora.updateSettings({ defaultMode: nextMode });
+    try {
+      await updateSettings({ defaultMode: nextMode });
+    } catch {
+      // The controller exposes the error banner; UI event handlers must not create an unhandled rejection.
+    }
   };
 
   const setLocale = async (nextLocale: Locale) => {
     setLocaleState(nextLocale);
-    await window.sora.updateSettings({ locale: nextLocale });
+    try {
+      await updateSettings({ locale: nextLocale });
+    } catch {
+      // The controller exposes the error banner; UI event handlers must not create an unhandled rejection.
+    }
   };
 
   const editSourceRange = (from: number, to: number) => {
@@ -342,7 +374,11 @@ export function useDocumentController() {
 
   const setAutoSaveEnabled = async (enabled: boolean) => {
     setAutoSaveState(enabled);
-    await window.sora.updateSettings({ autoSaveEnabled: enabled });
+    try {
+      await updateSettings({ autoSaveEnabled: enabled });
+    } catch {
+      // The controller exposes the error banner; UI event handlers must not create an unhandled rejection.
+    }
   };
 
   const updateSnapshotPolicy = async (patch: Partial<{
@@ -353,7 +389,11 @@ export function useDocumentController() {
     if (patch.snapshotDebounceMs !== undefined) setSnapshotDebounceMs(patch.snapshotDebounceMs);
     if (patch.snapshotMaxPerDocument !== undefined) setSnapshotMaxPerDocument(patch.snapshotMaxPerDocument);
     if (patch.snapshotRetentionDays !== undefined) setSnapshotRetentionDays(patch.snapshotRetentionDays);
-    await window.sora.updateSettings(patch);
+    try {
+      await updateSettings(patch);
+    } catch {
+      // The controller exposes the error banner; UI event handlers must not create an unhandled rejection.
+    }
   };
 
   const trustCurrentRawHtml = async (): Promise<boolean> => {
@@ -469,7 +509,11 @@ export function useDocumentController() {
 
   const setTheme = async (nextTheme: 'system' | 'light' | 'dark') => {
     setThemeState(nextTheme);
-    await window.sora.updateSettings({ theme: nextTheme });
+    try {
+      await updateSettings({ theme: nextTheme });
+    } catch {
+      // The controller exposes the error banner; UI event handlers must not create an unhandled rejection.
+    }
   };
 
   useEffect(() => {
@@ -578,6 +622,7 @@ export function useDocumentController() {
     setMode,
     locale,
     setLocale,
+    updateSettings,
     t,
     sourceSelection,
     restoreScrollTop,

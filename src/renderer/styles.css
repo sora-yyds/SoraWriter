@@ -1009,6 +1009,7 @@ button:disabled {
 .settings-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--border); }
 .settings-footer button { padding: 7px 16px; font-size: 12px; }
 .settings-footer .btn-save { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
+.settings-error { margin: 0; padding: 8px 22px 0; color: var(--danger, #c0392b); font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
 @media (max-width: 1080px) {

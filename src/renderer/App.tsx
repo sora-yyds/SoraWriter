@@ -146,12 +146,14 @@ interface SettingsDialogProps {
   draft: SettingsDraft;
   t: Translator;
   modeLabels: Record<EditorMode, string>;
+  saving: boolean;
+  error?: string;
   onChange(patch: Partial<SettingsDraft>): void;
   onCancel(): void;
-  onSave(): void;
+  onSave(): Promise<void>;
 }
 
-function SettingsDialog({ open, draft, t, modeLabels, onChange, onCancel, onSave }: SettingsDialogProps) {
+function SettingsDialog({ open, draft, t, modeLabels, saving, error, onChange, onCancel, onSave }: SettingsDialogProps) {
   if (!open) return null;
   return (
     <div className="settings-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
@@ -181,7 +183,8 @@ function SettingsDialog({ open, draft, t, modeLabels, onChange, onCancel, onSave
             <div className="settings-row"><div><label htmlFor="settings-retention">{t('settings.snapshotRetention')}</label><p className="hint">{t('settings.snapshotRetentionHint')}</p></div><SelectDropdown<number> id="settings-retention" className="settings-select" ariaLabel={t('settings.snapshotRetention')} value={draft.snapshotRetentionDays} options={[{ value: 1, label: t('snapshot.oneDay') }, { value: 7, label: t('snapshot.sevenDays') }, { value: 30, label: t('snapshot.thirtyDays') }]} onChange={(snapshotRetentionDays) => onChange({ snapshotRetentionDays })} /></div>
           </section>
         </div>
-        <footer className="settings-footer"><button type="button" className="btn-cancel" onClick={onCancel}>{t('settings.cancel')}</button><button type="button" className="btn-save" onClick={onSave}>{t('settings.save')}</button></footer>
+        {error ? <p className="settings-error" role="alert">{error}</p> : null}
+        <footer className="settings-footer"><button type="button" className="btn-cancel" disabled={saving} onClick={onCancel}>{t('settings.cancel')}</button><button type="button" className="btn-save" disabled={saving} aria-busy={saving} onClick={() => void onSave()}>{saving ? t('settings.saving') : t('settings.save')}</button></footer>
       </section>
     </div>
   );
@@ -192,6 +195,8 @@ export function App() {
   const [recoveryPreviewId, setRecoveryPreviewId] = useState<string>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft>();
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsError, setSettingsError] = useState<string>();
   const [isMaximized, setIsMaximized] = useState(false);
   const controller = useDocumentController();
   const controllerRef = useRef(controller);
@@ -229,6 +234,7 @@ export function App() {
   } as const;
 
   const openSettings = () => {
+    setSettingsError(undefined);
     setSettingsDraft({
       theme: controller.theme,
       locale: controller.locale,
@@ -244,16 +250,24 @@ export function App() {
   const saveSettings = async () => {
     const draft = settingsDraft;
     if (!draft) return;
-    await controller.setTheme(draft.theme);
-    await controller.setLocale(draft.locale);
-    controller.setMode(draft.defaultMode);
-    await controller.setAutoSaveEnabled(draft.autoSaveEnabled);
-    await controller.updateSnapshotPolicy({
-      snapshotDebounceMs: draft.snapshotDebounceMs,
-      snapshotMaxPerDocument: draft.snapshotMaxPerDocument,
-      snapshotRetentionDays: draft.snapshotRetentionDays,
-    });
-    setSettingsOpen(false);
+    setSettingsSaving(true);
+    setSettingsError(undefined);
+    try {
+      await controller.updateSettings({
+        theme: draft.theme,
+        locale: draft.locale,
+        defaultMode: draft.defaultMode,
+        autoSaveEnabled: draft.autoSaveEnabled,
+        snapshotDebounceMs: draft.snapshotDebounceMs,
+        snapshotMaxPerDocument: draft.snapshotMaxPerDocument,
+        snapshotRetentionDays: draft.snapshotRetentionDays,
+      });
+      setSettingsOpen(false);
+    } catch {
+      setSettingsError(t('settings.saveError'));
+    } finally {
+      setSettingsSaving(false);
+    }
   };
 
   const focusSearch = () => {
@@ -446,9 +460,11 @@ export function App() {
         }}
         t={t}
         modeLabels={modeLabels}
+        saving={settingsSaving}
+        error={settingsError}
         onChange={(patch) => setSettingsDraft((current) => current ? { ...current, ...patch } : current)}
-        onCancel={() => setSettingsOpen(false)}
-        onSave={() => void saveSettings()}
+        onCancel={() => { if (!settingsSaving) { setSettingsError(undefined); setSettingsOpen(false); } }}
+        onSave={saveSettings}
       />
 
       {controller.operationError ? (
