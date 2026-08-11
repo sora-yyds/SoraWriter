@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import { appendFileSync, mkdirSync, watch, type FSWatcher } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -23,6 +23,7 @@ import { registerMarkdownFileAssociations, squirrelLifecycleEvent, unregisterMar
 import { isSettingsPatch, loadSettings, revokeRawHtmlDocument, touchRecentFile, trustRawHtmlDocument, updateSettings } from './platform/settings.js';
 import { exportDiagnostics, writeLog } from './platform/logger.js';
 import { checkForUpdates, downloadVerifiedInstaller, type UpdateInfo } from './platform/updater.js';
+import { resolveWindowPlacement, type PersistedWindowState } from './platform/window-state.js';
 import { electronAcceleratorForCommand, type CommandId } from './ui/commands.js';
 
 let mainWindow: BrowserWindow | undefined;
@@ -31,6 +32,7 @@ let closeRequestPending = false;
 let forceClose = false;
 let pendingUpdate: UpdateInfo | undefined;
 let updateInstallPending = false;
+let flushWindowState = async (): Promise<void> => undefined;
 
 const authorizedFilePaths = new Set<string>();
 const authorizedImagePaths = new Set<string>();
@@ -176,10 +178,19 @@ process.on('unhandledRejection', (reason) => {
   reportMainProcessError('Main process unhandled rejection.', reason);
 });
 
-const createWindow = (): BrowserWindow => {
+const createWindow = (savedWindowState?: PersistedWindowState): BrowserWindow => {
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const placement = resolveWindowPlacement(
+    [
+      primaryDisplay.workArea,
+      ...screen.getAllDisplays()
+        .filter((display) => display.id !== primaryDisplay.id)
+        .map((display) => display.workArea),
+    ],
+    savedWindowState,
+  );
   const window = new BrowserWindow({
-    width: 1280,
-    height: 840,
+    ...placement.bounds,
     minWidth: 900,
     minHeight: 600,
     frame: false,
@@ -204,10 +215,54 @@ const createWindow = (): BrowserWindow => {
   const notifyWindowState = () => {
     window.webContents.send('window:maximized-changed', window.isMaximized());
   };
-  window.on('maximize', notifyWindowState);
-  window.on('unmaximize', notifyWindowState);
+  let windowStatePersistenceReady = false;
+  let windowStateDirty = false;
+  let windowStateTimer: ReturnType<typeof setTimeout> | undefined;
+  const persistWindowState = async (): Promise<void> => {
+    if (!windowStateDirty || window.isDestroyed()) return;
+    windowStateDirty = false;
+    const bounds = window.getNormalBounds();
+    try {
+      await updateSettings(app.getPath('userData'), {
+        windowState: { ...bounds, maximized: window.isMaximized() },
+      });
+    } catch (error) {
+      windowStateDirty = true;
+      throw error;
+    }
+  };
+  const scheduleWindowStateSave = () => {
+    if (!windowStatePersistenceReady) return;
+    windowStateDirty = true;
+    if (windowStateTimer) clearTimeout(windowStateTimer);
+    windowStateTimer = setTimeout(() => {
+      windowStateTimer = undefined;
+      void persistWindowState().catch((error: unknown) => {
+        reportMainProcessError('Window state could not be persisted.', error);
+      });
+    }, 300);
+  };
+  const notifyAndSaveWindowState = () => {
+    notifyWindowState();
+    scheduleWindowStateSave();
+  };
+  window.on('move', scheduleWindowStateSave);
+  window.on('resize', scheduleWindowStateSave);
+  window.on('maximize', notifyAndSaveWindowState);
+  window.on('unmaximize', notifyAndSaveWindowState);
+  flushWindowState = async () => {
+    if (windowStateTimer) clearTimeout(windowStateTimer);
+    windowStateTimer = undefined;
+    await persistWindowState();
+  };
 
-  window.once('ready-to-show', () => window.show());
+  window.once('ready-to-show', () => {
+    if (placement.maximized) window.maximize();
+    window.show();
+    setTimeout(() => {
+      windowStatePersistenceReady = true;
+    }, 0);
+  });
 
   const handleExternalNavigation = (event: Electron.Event, targetUrl: string): void => {
     if (targetUrl === window.webContents.getURL()) return;
@@ -310,17 +365,20 @@ if (squirrelLifecycleHandled) {
     mainWindow.focus();
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     ipcMain.handle('app:get-info', () => ({
       name: app.getName(),
       version: app.getVersion(),
     }));
 
-    ipcMain.handle('app:close-response', (_event, allow: unknown) => {
+    ipcMain.handle('app:close-response', async (_event, allow: unknown) => {
       if (allow !== true) {
         closeRequestPending = false;
         return;
       }
+      await flushWindowState().catch((error: unknown) => {
+        reportMainProcessError('Window state could not be flushed before close.', error);
+      });
       forceClose = true;
       closeRequestPending = false;
       mainWindow?.close();
@@ -648,11 +706,18 @@ if (squirrelLifecycleHandled) {
       await shell.openExternal(value);
     });
 
-    mainWindow = createWindow();
+    const settings = await loadSettings(app.getPath('userData'));
+    mainWindow = createWindow(settings.windowState);
     createApplicationMenu();
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
+      if (BrowserWindow.getAllWindows().length !== 0) return;
+      void loadSettings(app.getPath('userData')).then((currentSettings) => {
+        mainWindow = createWindow(currentSettings.windowState);
+      }).catch((error: unknown) => {
+        reportMainProcessError('Window could not be recreated from settings.', error);
+        mainWindow = createWindow();
+      });
     });
   });
 }

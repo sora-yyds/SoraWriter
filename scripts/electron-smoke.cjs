@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, screen } = require('electron');
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -86,7 +86,7 @@ const startupRecentPath = path.join(startupRecentDirectory, 'restart-recent.md')
 fs.mkdirSync(path.join(smokeUserData, 'recovery'), { recursive: true });
 fs.writeFileSync(startupRecentPath, '# Restart recent fixture\n\nOpened from persisted recent files.\n', 'utf8');
 fs.writeFileSync(path.join(smokeUserData, 'settings.json'), JSON.stringify({
-  schemaVersion: 4,
+  schemaVersion: 5,
   locale: 'zh-CN',
   theme: 'system',
   defaultMode: 'split',
@@ -123,6 +123,17 @@ app.whenReady().then(async () => {
   }));
   const window = await waitForWindow();
   await wait(250);
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const expectedStartupBounds = {
+    width: Math.min(workArea.width, Math.max(900, Math.round(workArea.width * 0.7))),
+    height: Math.min(workArea.height, Math.max(600, Math.round(workArea.height * 0.7))),
+  };
+  expectedStartupBounds.x = workArea.x + Math.round((workArea.width - expectedStartupBounds.width) / 2);
+  expectedStartupBounds.y = workArea.y + Math.round((workArea.height - expectedStartupBounds.height) / 2);
+  const startupBounds = window.getBounds();
+  if (['x', 'y', 'width', 'height'].some((key) => Math.abs(startupBounds[key] - expectedStartupBounds[key]) > 2)) {
+    throw new Error(`First-start window was not centered at 70% of the primary work area: ${JSON.stringify({ workArea, expectedStartupBounds, startupBounds })}`);
+  }
 
   let initial = await readUi(window);
   const initialRecoveryDeadline = Date.now() + 3_000;

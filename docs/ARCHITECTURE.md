@@ -45,6 +45,7 @@ Forge Vite 生成的 main/preload bundle 按 CommonJS 运行；根 `package.json
 - 原子写入和附件复制/移动
 - 系统文件关联、命令行路径、单实例复用
 - 最近文件和应用私有配置
+- 主窗口首次 70% 居中、多显示器边界校正和用户窗口状态持久化
 - 恢复快照
 - 本机结构化日志和脱敏导出
 - GitHub Release 版本检查和用户确认式更新
@@ -75,7 +76,7 @@ dirty + 外部修改 → external-conflict
 
 ```text
 userData/
-├── settings.json          # 带 schemaVersion 的设置、语言和最近文件
+├── settings.json          # schema v5 设置、语言、最近文件和桌面窗口状态
 ├── recovery/              # 原始 Markdown + 恢复元数据
 ├── logs/                  # 轮转结构化日志
 ├── cache/                 # 可删除的渲染/图表缓存

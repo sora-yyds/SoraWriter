@@ -29,14 +29,14 @@
 - 统一替换桌面设置页和状态栏的原生下拉框：`SelectDropdown` 提供主题化 portal listbox、选中/悬停/焦点/禁用/滚动条样式、方向键/Home/End/Enter/Space/Escape/Tab 行为、外部点击关闭和自动上下定位；原生 select 仅保留不可见兼容桥。
 - 设置对话框的主题、语言、默认模式、自动保存、快照间隔/数量/保留天数已接入真实配置：保存时一次原子提交全部草稿值，保存中禁止重复提交，失败时保留窗口并提示；`smoke:settings` 验证控件显示、修改、持久化、重载生效和取消不落盘。
 - 建立 HTML 导出、系统/浅色/深色主题持久化和 GitHub Release 版本检查。
-- 建立消息目录和语言设置：简体中文默认、English 备用，语言选择持久化到 schema v4 settings。
+- 建立消息目录和语言设置：简体中文默认、English 备用，语言选择和桌面窗口状态持久化到 schema v5 settings。
 - 建立本机诊断日志、Renderer 错误入口和敏感信息脱敏导出。
 - 建立使用指南、固定快捷键、已知限制和带自动/人工证据状态的验收清单。
 - 建立 Vitest core、文件服务测试。
 - 已通过：
   - `npm run typecheck`
   - `npm run lint`
-  - `npm test`（71 项）
+  - `npm test`（79 项）
   - `npm run package`
   - `npm run check:licenses`
   - `npm run validate:android-shell`（Android WebView 资源、Lint 和 debug APK）
@@ -49,6 +49,7 @@
 
 ## 当前未完成
 
+- 本轮预览刷新滚动保持与窗口状态恢复已通过自动化，等待维护者完成 Windows 视觉/交互核验。
 - Android 真实设备生命周期和 APK 外壳交互验证（按当前发布范围延期；最小 WebView 外壳、SAF 文件桥、私有快照和 debug APK 构建已通过自动化）
 - 后续迭代：完整 Live schema、移动端体验、AI Provider 和工作区能力
 
@@ -98,7 +99,7 @@
 
 ## 下一步
 
-Windows 2.0 发布候选的自动化与维护者人工验收已完成。Android 真实设备验证按当前发布范围延期，后续再继续移动端技术验证。
+本轮预览滚动与窗口状态回归的自动化已完成，等待维护者进行 Windows 人工核验；Android 真实设备验证按当前发布范围延期，后续再继续移动端技术验证。
 
 ## 2026-08-11 用户回归与人工验收
 
@@ -128,3 +129,10 @@ Windows 2.0 发布候选的自动化与维护者人工验收已完成。Android 
 - KaTeX 依赖统一为 0.16.47，避免 `rehype-katex` 0.16 生成的 `.sizing` 标记与 KaTeX 0.18 CSS 的 `.katex-sizing` 规则不匹配；Electron 实测指数为基础数学字号的 70%，合法 `pmatrix` 为三行。
 - 已保存 Markdown 的相对图片按文档位置解析，支持 `../assets/image.png`；读取仍限受支持图片格式与 10 MB。预览图片统一 `max-width: 100%`、`height: auto`，不再撑宽右侧窗口。
 - `npm run smoke:rendering` 新增任务点击/撤销、父目录相对大图、图片边界、指数字号和三行矩阵断言；本轮 75 项单测、类型检查、Lint、许可证检查、Windows 打包、渲染冒烟与主 Electron 冒烟已通过，等待维护者使用 `test/MarkdownTest.md` 做最终视觉核验。
+
+## 2026-08-11 预览滚动与窗口状态回归修复
+
+- 同一文档更新源码时，预览管线会在新结果完成前保留上一帧已清洗 HTML，不再因容器高度短暂归零而把滚动位置钳制到顶部；切换文档、改变原始 HTML 信任状态和大型文档等待手动刷新时仍清空旧结果。
+- Live 中的代码块、数学、Mermaid、复杂表格、Front Matter 和原始 HTML 占位属于 2.0 的无损设计边界：Live 只编辑可安全映射回原始 Markdown 的语法，完整渲染继续由 Split 预览承担。
+- settings schema 升至 v5，保存用户调整后的窗口普通位置、尺寸和最大化状态；首次启动按主屏工作区 70% 居中，多显示器移除或离屏状态会回退主屏安全布局。
+- `npm run smoke:rendering` 已覆盖同文档刷新前后滚动位置保持；窗口单测、`smoke:settings` 和 `smoke:electron` 已覆盖首次布局、保存、恢复与显示器回退。本轮类型检查、Lint、79 项单测、Windows 打包和相关 Electron 冒烟均通过，等待维护者人工核验。

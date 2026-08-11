@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from './filesystem.js';
+import type { PersistedWindowState } from './window-state.js';
 
-export const SETTINGS_SCHEMA_VERSION = 4;
+export const SETTINGS_SCHEMA_VERSION = 5;
 
 export interface RecentFile {
   filePath: string;
@@ -20,9 +21,10 @@ export interface AppSettings {
   snapshotDebounceMs: number;
   snapshotMaxPerDocument: number;
   snapshotRetentionDays: number;
+  windowState?: PersistedWindowState;
 }
 
-export type SettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays'>>;
+export type SettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays' | 'windowState'>>;
 
 export function isSettingsPatch(value: unknown): value is SettingsPatch {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -35,8 +37,28 @@ export function isSettingsPatch(value: unknown): value is SettingsPatch {
     if (key === 'snapshotDebounceMs') return typeof patch[key] === 'number' && patch[key] >= 500 && patch[key] <= 10_000;
     if (key === 'snapshotMaxPerDocument') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 50;
     if (key === 'snapshotRetentionDays') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 90;
+    if (key === 'windowState') return isWindowState(patch[key]);
     return false;
   });
+}
+
+function isWindowState(value: unknown): value is PersistedWindowState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as Partial<PersistedWindowState>;
+  const { x, y, width, height, maximized } = candidate;
+  return typeof x === 'number'
+    && typeof y === 'number'
+    && typeof width === 'number'
+    && typeof height === 'number'
+    && Number.isFinite(x)
+    && Number.isFinite(y)
+    && Number.isFinite(width)
+    && Number.isFinite(height)
+    && width >= 400
+    && width <= 16_384
+    && height >= 300
+    && height <= 16_384
+    && typeof maximized === 'boolean';
 }
 
 const settingsFileName = 'settings.json';
@@ -97,6 +119,13 @@ function migrateSettings(value: unknown): AppSettings {
   const snapshotRetentionDays = typeof input.snapshotRetentionDays === 'number' && input.snapshotRetentionDays >= 1 && input.snapshotRetentionDays <= 90
     ? Math.round(input.snapshotRetentionDays)
     : defaults.snapshotRetentionDays;
+  const windowState = isWindowState(input.windowState) ? {
+    x: Math.round(input.windowState.x),
+    y: Math.round(input.windowState.y),
+    width: Math.round(input.windowState.width),
+    height: Math.round(input.windowState.height),
+    maximized: input.windowState.maximized,
+  } : undefined;
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     locale,
@@ -108,6 +137,7 @@ function migrateSettings(value: unknown): AppSettings {
     snapshotDebounceMs,
     snapshotMaxPerDocument,
     snapshotRetentionDays,
+    ...(windowState ? { windowState } : {}),
   };
 }
 

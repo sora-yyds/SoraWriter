@@ -69,7 +69,7 @@
 - `npm run validate:android-shell` 通过，构建 Android 本地 WebView Source/Preview、SAF 文件桥和私有快照，运行 Android Lint 并生成 debug APK；真实设备生命周期不作为 Windows 2.0 发布门槛。
 - Electron 冒烟覆盖原始 HTML 默认信任提示，以及明确开启后生成 `sandbox` iframe 的路径。
 - Renderer CSP 已收紧为 `connect-src 'none'`；浅色/深色主题的强调色、辅助文字和活动模式按钮通过 WCAG AA 对比度回归测试。
-- `settings.json` schema v4 持久化语言选择，默认简体中文并提供 English 备用消息目录；更新器只接受官方 GitHub Release 安装器资产和 SHA-256 digest。
+- `settings.json` schema v5 持久化语言选择和桌面窗口状态，默认简体中文并提供 English 备用消息目录；更新器只接受官方 GitHub Release 安装器资产和 SHA-256 digest。
 - Windows 维护者人工验收已通过：安装/卸载、`.md/.markdown` 文件关联、文件管理器双击/拖拽、保存后重启打开、图片复制/粘贴/拖放、Source/Live/Split、复杂块源码回退、恢复、冲突、中文 IME、主题、键盘操作和无障碍对比度。
 - Android 真实设备验证按当前发布范围延期；共享 core、WebView 外壳、SAF 窄桥、私有快照和 debug APK 自动验证通过，不作为 Windows 2.0 发布阻塞。
 
@@ -101,3 +101,10 @@
 - [x] Split 预览任务复选框可点击并只修改对应源码标记，随后可由统一撤销命令恢复。
 - [x] KaTeX 指数字号小于基础数学字号，合法三行矩阵产生三行，KaTeX 生成版本与布局 CSS 版本一致。
 - [x] 宽图片按预览内容宽度缩放，不引入由图片造成的横向滚动。
+- [x] 同一文档更新源码并重新渲染时，预览滚动位置不会因中间帧高度归零而跳回顶部。
+
+## 窗口状态回归（2026-08-11）
+
+- [x] 首次启动且没有已保存窗口状态时，主窗口按主屏工作区约 70% 的宽高居中显示。
+- [x] 用户移动、缩放或最大化窗口后，普通边界和最大化状态写入 settings schema v5，并在下次启动恢复。
+- [x] 已保存显示器不存在、窗口完全离屏或工作区尺寸变化时，窗口会校正到可见区域或回退主屏默认布局。

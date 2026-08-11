@@ -299,7 +299,10 @@ export function App() {
     deferred: previewDeferred,
     needsRefresh: previewNeedsRefresh,
     refresh: refreshPreview,
-  } = useMarkdownPreview(document.sourceText, { allowRawHtml: controller.allowRawHtml });
+  } = useMarkdownPreview(document.sourceText, {
+    allowRawHtml: controller.allowRawHtml,
+    identityKey: document.identity.documentId,
+  });
 
   const navigateToOutlineItem = (item: OutlineItem) => {
     const previewPane = previewPaneRef.current;

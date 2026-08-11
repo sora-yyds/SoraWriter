@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, loadSettings, saveSettings, touchRecentFile, trustRawHtmlDocument, updateSettings } from './settings.js';
+import { defaultSettings, isSettingsPatch, loadSettings, saveSettings, touchRecentFile, trustRawHtmlDocument, updateSettings } from './settings.js';
 
 describe('settings service', () => {
   it('creates versioned defaults and persists recent files', async () => {
@@ -11,7 +11,7 @@ describe('settings service', () => {
       expect(await loadSettings(directory)).toEqual(defaultSettings());
       const settings = await touchRecentFile(directory, 'C:/notes/readme.md');
       expect(settings.recentFiles[0]?.filePath).toBe('C:/notes/readme.md');
-      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(4);
+      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(5);
       expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).locale).toBe('zh-CN');
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -63,6 +63,18 @@ describe('settings service', () => {
         theme: 'dark',
         defaultMode: 'live',
       });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('persists a validated desktop window placement without affecting document settings', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-settings-window-'));
+    try {
+      const windowState = { x: 120, y: 80, width: 1200, height: 800, maximized: false };
+      await updateSettings(directory, { windowState });
+      await expect(loadSettings(directory)).resolves.toMatchObject({ windowState });
+      expect(isSettingsPatch({ windowState: { ...windowState, width: 100 } })).toBe(false);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, screen } = require('electron');
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -50,8 +50,8 @@ async function choose(window, id, label) {
 }
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-settings-smoke-'));
-fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({
-  schemaVersion: 4,
+const initialSettings = {
+  schemaVersion: 5,
   locale: 'zh-CN',
   theme: 'system',
   defaultMode: 'split',
@@ -61,13 +61,58 @@ fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({
   snapshotDebounceMs: 1_500,
   snapshotMaxPerDocument: 10,
   snapshotRetentionDays: 7,
-}, null, 2), 'utf8');
+};
 app.setPath('userData', userDataPath);
 
 app.whenReady().then(async () => {
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const savedWindowState = {
+    width: Math.min(workArea.width, Math.max(900, Math.round(workArea.width * 0.62))),
+    height: Math.min(workArea.height, Math.max(600, Math.round(workArea.height * 0.62))),
+    maximized: false,
+  };
+  savedWindowState.x = workArea.x + Math.round((workArea.width - savedWindowState.width) / 2);
+  savedWindowState.y = workArea.y + Math.round((workArea.height - savedWindowState.height) / 2);
+  fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({
+    ...initialSettings,
+    windowState: savedWindowState,
+  }, null, 2), 'utf8');
   await import(pathToFileURL(path.resolve(__dirname, '../.vite/build/main.js')).href);
   const window = await waitForWindow();
-  await wait(300);
+  const visibleDeadline = Date.now() + 5_000;
+  while (Date.now() < visibleDeadline && !window.isVisible()) await wait(50);
+  if (!window.isVisible()) throw new Error('SoraWriter window did not become visible for settings smoke.');
+  await wait(100);
+
+  const restoredBounds = window.getBounds();
+  if (['x', 'y', 'width', 'height'].some((key) => Math.abs(restoredBounds[key] - savedWindowState[key]) > 2)) {
+    throw new Error(`Saved window state was not restored: ${JSON.stringify({ savedWindowState, restoredBounds })}`);
+  }
+  const adjustedWindowState = {
+    x: Math.min(workArea.x + workArea.width - Math.max(900, savedWindowState.width - 40), savedWindowState.x + 20),
+    y: Math.min(workArea.y + workArea.height - Math.max(600, savedWindowState.height - 40), savedWindowState.y + 20),
+    width: Math.max(900, savedWindowState.width - 40),
+    height: Math.max(600, savedWindowState.height - 40),
+    maximized: false,
+  };
+  window.setBounds(adjustedWindowState);
+  const adjustedBounds = window.getBounds();
+  const windowStateDeadline = Date.now() + 3_000;
+  let persistedWindowState;
+  while (Date.now() < windowStateDeadline) {
+    try {
+      persistedWindowState = (await readSettings(userDataPath)).windowState;
+      if (persistedWindowState
+        && ['x', 'y', 'width', 'height'].every((key) => Math.abs(persistedWindowState[key] - adjustedWindowState[key]) <= 2)) break;
+    } catch {
+      // Ignore an atomic write in progress.
+    }
+    await wait(50);
+  }
+  if (!persistedWindowState
+    || ['x', 'y', 'width', 'height'].some((key) => Math.abs(persistedWindowState[key] - adjustedWindowState[key]) > 2)) {
+    throw new Error(`Adjusted window state was not persisted: ${JSON.stringify({ adjustedWindowState, adjustedBounds, persistedWindowState })}`);
+  }
 
   await window.webContents.executeJavaScript(`document.querySelector('.settings-button')?.click()`);
   await wait(100);
@@ -151,7 +196,7 @@ app.whenReady().then(async () => {
   const afterCancel = await readSettings(userDataPath);
   if (afterCancel.theme !== 'dark') throw new Error(`Cancel changed persisted settings: ${JSON.stringify(afterCancel)}`);
 
-  console.log(JSON.stringify({ initial, edited, settings, reloaded, persistedDialog, afterCancel }));
+  console.log(JSON.stringify({ savedWindowState, restoredBounds, adjustedWindowState, adjustedBounds, persistedWindowState, initial, edited, settings, reloaded, persistedDialog, afterCancel }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

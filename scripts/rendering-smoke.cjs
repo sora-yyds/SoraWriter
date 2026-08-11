@@ -118,7 +118,7 @@ fs.writeFileSync(fixturePath, [
 ].join('\n'), 'utf8');
 
 fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({
-  schemaVersion: 4,
+  schemaVersion: 5,
   locale: 'en-US',
   theme: 'light',
   defaultMode: 'split',
@@ -293,6 +293,30 @@ app.whenReady().then(async () => {
   previewToSource.sourceTop = await window.webContents.executeJavaScript(`document.querySelector('.cm-scroller')?.scrollTop ?? -1`);
   if (previewToSource.previewTop <= 0 || previewToSource.sourceTop <= 0) problems.push(`preview-to-source synchronized scrolling is missing (${JSON.stringify(previewToSource)})`);
 
+  const previewRefreshScroll = await window.webContents.executeJavaScript(`(() => {
+    const preview = document.querySelector('.preview-pane');
+    const editor = document.querySelector('.cm-content');
+    if (!(preview instanceof HTMLElement) || !(editor instanceof HTMLElement)) throw new Error('Split edit containers were not found.');
+    preview.scrollTop = (preview.scrollHeight - preview.clientHeight) * 0.45;
+    const before = preview.scrollTop;
+    editor.focus();
+    if (!document.execCommand('insertText', false, ' ')) throw new Error('Source edit command was rejected.');
+    return { before };
+  })()`);
+  await waitFor(window, `document.querySelector('.cm-line')?.textContent?.startsWith(' ') === true`);
+  await wait(700);
+  previewRefreshScroll.after = await window.webContents.executeJavaScript(`document.querySelector('.preview-pane')?.scrollTop ?? -1`);
+  if (previewRefreshScroll.before <= 0 || Math.abs(previewRefreshScroll.after - previewRefreshScroll.before) > 2) {
+    problems.push(`preview refresh did not preserve its scroll position (${JSON.stringify(previewRefreshScroll)})`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const undo = document.querySelector('button[title="Undo"]');
+    if (!(undo instanceof HTMLButtonElement)) throw new Error('Undo button was not found after preview refresh edit.');
+    undo.click();
+  })()`);
+  await waitFor(window, `document.querySelector('.cm-line')?.textContent?.startsWith(' ') === false`);
+  await wait(300);
+
   await window.webContents.executeJavaScript(`(() => {
     const button = [...document.querySelectorAll('.preview-notice button')]
       .find((candidate) => candidate.textContent?.includes('Trust raw HTML'));
@@ -314,7 +338,7 @@ app.whenReady().then(async () => {
   }
 
   if (problems.length) throw new Error(`Rendering smoke failed:\n- ${problems.join('\n- ')}\nInitial state: ${JSON.stringify(initial)}`);
-  console.log(JSON.stringify({ initial, taskToggle, outlineJump, sourceToPreview, previewToSource, trustedRawHtml }));
+  console.log(JSON.stringify({ initial, taskToggle, outlineJump, sourceToPreview, previewToSource, previewRefreshScroll, trustedRawHtml }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
