@@ -48,7 +48,7 @@
 
 - Tiptap 常用语法 schema
 - Markdown bridge 和 source range 映射
-- 复杂块占位卡片
+- 复杂块只读渲染卡片与精确源码回退
 - Source/Live/Split 显式切换
 - 共用 source transaction 和撤销历史
 

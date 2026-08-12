@@ -21,7 +21,7 @@
 ### `editor`
 
 - `source-editor`：CodeMirror 6 Markdown 编辑器、IME、选择区和滚动位置。
-- `inline-editor`：Tiptap/ProseMirror schema、常用块节点、复杂块占位节点。
+- `inline-editor`：Tiptap/ProseMirror schema、常用块节点、复杂块只读渲染节点；渲染节点复用安全 HTML/KaTeX/Mermaid 管线，编辑仍回到精确源码范围。
 - `mode-bridge`：把编辑器操作转换为 source transaction；不允许编辑器组件直接互改状态。
 
 ### `renderer`

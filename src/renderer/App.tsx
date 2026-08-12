@@ -720,6 +720,9 @@ export function App() {
                 onSourceTextChange={controller.applySourceText}
                 onEditSource={controller.editSourceRange}
                 locale={controller.locale}
+                documentPath={document.identity.filePath}
+                documentId={document.identity.documentId}
+                allowRawHtml={controller.allowRawHtml}
               />
             ) : welcomePage ? (
               welcomePage

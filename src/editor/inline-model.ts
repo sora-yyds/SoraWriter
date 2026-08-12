@@ -9,6 +9,7 @@ export interface InlineBlock {
   level?: number;
   marker?: string;
   placeholderType?: string;
+  renderable?: boolean;
 }
 
 export type InlineMarkName = 'bold' | 'italic' | 'strike' | 'code' | 'link';
@@ -44,7 +45,7 @@ function splitLines(sourceText: string): Line[] {
   return lines;
 }
 
-function placeholderBlock(lines: Line[], placeholderType: string): InlineBlock {
+function placeholderBlock(lines: Line[], placeholderType: string, renderable = true): InlineBlock {
   const first = lines[0]!;
   const last = lines.at(-1)!;
   const sourceText = lines.map((line) => line.text).join('\n');
@@ -55,6 +56,7 @@ function placeholderBlock(lines: Line[], placeholderType: string): InlineBlock {
     sourceText,
     content: sourceText.slice(0, 120),
     placeholderType,
+    renderable,
   };
 }
 
@@ -112,7 +114,7 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
     if (line.text.trim() === '---') {
       const closingIndex = index === firstContentLineIndex ? findClosingLine(lines, index, '---') : undefined;
       if (closingIndex !== undefined) {
-        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), 'Front Matter'));
+        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), 'Front Matter', false));
         index = closingIndex;
       } else {
         blocks.push(placeholderBlock([line], '复杂 Markdown 块'));
@@ -142,7 +144,7 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
           if (closesRawHtmlBlock(nextLine.text)) break;
         }
       }
-      blocks.push(placeholderBlock(htmlLines, '原始 HTML'));
+      blocks.push(placeholderBlock(htmlLines, '原始 HTML', false));
       continue;
     }
 

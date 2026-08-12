@@ -89,6 +89,8 @@ describe('theme contrast', () => {
     }
 
     expect(styles).toContain('.markdown-preview table');
+    expect(styles).toContain('.markdown-table-scroll');
+    expect(styles).not.toMatch(/\.markdown-preview table\s*\{[^}]*display:\s*block/s);
     expect(styles).toContain('.markdown-preview tbody tr:nth-child(even) td');
     expect(styles).toContain(".inline-editor-content blockquote[data-md-block='blockquote']");
     expect(styles).toContain('.markdown-preview .katex-display');

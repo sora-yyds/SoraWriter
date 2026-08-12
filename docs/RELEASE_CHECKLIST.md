@@ -23,7 +23,7 @@
 - 自动检查、真实 Electron UI 冒烟、打包后应用冒烟和 Windows Forge 打包均通过。维护者人工验收进一步确认安装/卸载、文件关联、文件管理器交互、图片流程、三模式、恢复/冲突、中文 IME、主题和无障碍；Android 真实设备验证延期。
 - 安装器：`out/make/squirrel.windows/x64/SoraWriter-2.0.0 Setup.exe`
 - 便携包：`out/make/zip/win32/x64/SoraWriter-win32-x64-2.0.0.zip`
-- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、重启后最近文件打开与 Renderer 授权、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏/快捷键、真实系统剪切/复制/粘贴（含原生剪贴板位图）、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、图片拖放与绝对 Windows 图片路径的受控预览、1 MB/10 万行文档延迟预览保护、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:recovery` 额外验证非正常退出后的快照 JSON、光标/滚动上下文、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 的历史运行会在无既有安装前提下安装、查询 `.md/.markdown` 文件关联并卸载，当前环境因已有安装由保护逻辑跳过；`verify:release-artifacts` 会从 `package.json` 动态解析版本并检查产物的存在、大小和 SHA-256；中文 IME 和无障碍已由维护者人工确认。
+- `smoke:electron` 覆盖标题/品牌、欢迎页、大纲、重启后最近文件打开与 Renderer 授权、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏/快捷键、真实系统剪切/复制/粘贴（含原生剪贴板位图）、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示 SHA-256 可校验安装器、Source → Live → Source → Split、Front Matter/数学/Mermaid/高亮代码/表格的 Live 只读真实渲染与源码回退、原始 HTML 安全边界、中文/英文切换、当前语言下关闭保存/放弃提示、CodeMirror 查找/替换、图片拖放与绝对 Windows 图片路径的受控预览、1 MB/10 万行文档延迟预览保护、非法 UTF-8 拒绝、外部冲突差异流程，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回；`smoke:rendering` 额外以真实布局几何验证表格铺满容器、代码高亮、KaTeX、Mermaid、图片、滚动同步和安全 HTML；`smoke:recovery` 额外验证非正常退出后的快照 JSON、光标/滚动上下文、恢复预览和源码精确无损恢复；`smoke:packaged` 直接运行发布目录中的 EXE，验证命令行传入 Markdown、最近文件持久化和第二实例复用；`smoke:installer` 的历史运行会在无既有安装前提下安装、查询 `.md/.markdown` 文件关联并卸载，当前环境因已有安装由保护逻辑跳过；`verify:release-artifacts` 会从 `package.json` 动态解析版本并检查产物的存在、大小和 SHA-256；中文 IME 和无障碍已由维护者人工确认。
 - 打包 EXE：204,719,616 字节，SHA-256 `8BC6085C71542AB26B94AB768C0C7EE3D4A2574FE36D7EB44BB66BA8EE318E04`
 - 安装器：132,277,760 字节，SHA-256 `B029161BA689FB0491B742D0EB81514E9A54846F8099E29E997E22F6E7795D50`
 - 便携包：135,519,144 字节，SHA-256 `6DB2177C20019B39095356FF5D2D680CF5AED06D41FAC973B5B40CBCD0DBC041`
@@ -41,7 +41,7 @@
 - 图片复制到文档旁 `assets/`，Markdown 引用使用相对路径。
 - 未保存文档可先插入图片；附件位于应用私有临时目录，首次保存后迁移到文档旁 `assets/`，预览不中断。
 - CommonMark/GFM、Front Matter、KaTeX、Mermaid、代码高亮和重复标题大纲通过 fixture。
-- Live 模式中的复杂块占位卡片显示类型/状态/摘要，并可通过“编辑源码”定位到 Source 源范围。
+- Live 模式中的复杂区块显示类型、状态和只读真实渲染结果，并可通过“编辑源码”定位到 Source 源范围；Front Matter 显示只读元信息，原始 HTML 继续受文档信任和无脚本沙箱约束。
 - 原始 HTML 默认过滤；显式开启时显示文档级警告、经过白名单清洗并放入无脚本 sandbox iframe。
 - 导出 HTML、导出脱敏诊断和检查 GitHub Release 都需要用户显式操作；检测到带 SHA-256 digest 的官方安装器后，下载和安装仍需再次确认，下载完成后由安装器接管，不静默替换。
 - 系统/浅色/深色主题、中文输入法组合输入、快捷键和无障碍对比度已通过人工验收。

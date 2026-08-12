@@ -68,6 +68,12 @@ fs.writeFileSync(fixturePath, [
   '- [ ] Preview editable task',
   '- [x] Preview completed task',
   '',
+  '| Name | Type | Status | Score |',
+  '| --- | --- | --- | ---: |',
+  '| CommonMark | Markdown | Pass | 100 |',
+  '| GFM | Extension | Pass | 95 |',
+  '| KaTeX | Math | Test | 90 |',
+  '',
   '```javascript',
   'const answer = 42;',
   '```',
@@ -186,6 +192,20 @@ app.whenReady().then(async () => {
       checked: input.checked,
       disabled: input.disabled,
     })),
+    tableLayout: (() => {
+      const wrapper = document.querySelector('.markdown-preview .markdown-table-scroll');
+      const table = wrapper?.querySelector('table');
+      const lastCell = table?.querySelector('tr > :last-child');
+      const wrapperBounds = wrapper?.getBoundingClientRect();
+      const tableBounds = table?.getBoundingClientRect();
+      const lastCellBounds = lastCell?.getBoundingClientRect();
+      return {
+        wrapperWidth: wrapperBounds?.width ?? 0,
+        tableWidth: tableBounds?.width ?? 0,
+        rightGap: wrapperBounds && lastCellBounds ? wrapperBounds.right - lastCellBounds.right : -1,
+        tableDisplay: table ? getComputedStyle(table).display : '',
+      };
+    })(),
     mermaidSvg: document.querySelectorAll('.mermaid-render svg').length,
     mermaidFailures: document.querySelectorAll('.mermaid-render-failed').length,
     sourceMermaidBlocks: document.querySelectorAll('pre > code.language-mermaid').length,
@@ -218,6 +238,12 @@ app.whenReady().then(async () => {
   if (initial.mathLayout.matrixRows !== 3) problems.push(`valid KaTeX matrix did not render three rows (${JSON.stringify(initial.mathLayout)})`);
   if (initial.taskCheckboxes.length !== 2 || initial.taskCheckboxes.some((task) => task.disabled)) {
     problems.push(`preview task checkboxes are not interactive (${JSON.stringify(initial.taskCheckboxes)})`);
+  }
+  if (initial.tableLayout.wrapperWidth <= 0
+    || initial.tableLayout.tableWidth < initial.tableLayout.wrapperWidth - 2
+    || Math.abs(initial.tableLayout.rightGap) > 2
+    || initial.tableLayout.tableDisplay !== 'table') {
+    problems.push(`preview table did not fill its themed scroll frame (${JSON.stringify(initial.tableLayout)})`);
   }
   if (initial.mermaidSvg !== 5 || initial.sourceMermaidBlocks !== 0 || initial.mermaidFailures !== 0) {
     problems.push(`Mermaid was not enhanced on initial open (${JSON.stringify({ svg: initial.mermaidSvg, source: initial.sourceMermaidBlocks, failed: initial.mermaidFailures })})`);

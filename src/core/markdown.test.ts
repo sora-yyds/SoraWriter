@@ -5,7 +5,7 @@ describe('Markdown pipeline', () => {
   it('renders GFM and creates unique outline ids for duplicate headings', async () => {
     const result = await renderMarkdown('# Same\n\n# Same\n\n| A | B |\n| - | - |\n| 1 | 2 |');
 
-    expect(result.html).toContain('<table>');
+    expect(result.html).toContain('<div class="markdown-table-scroll"><table>');
     expect(result.outline).toHaveLength(2);
     expect(result.outline[0]?.text).toBe('Same');
     expect(result.outline[0]?.id).not.toBe(result.outline[1]?.id);

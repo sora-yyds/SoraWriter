@@ -194,6 +194,20 @@ function annotateCodeLanguages() {
   };
 }
 
+function wrapTablesForScrolling() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (node: Element, index, parent) => {
+      if (node.tagName !== 'table' || index === undefined || !parent) return;
+      parent.children[index] = {
+        type: 'element',
+        tagName: 'div',
+        properties: { className: ['markdown-table-scroll'] },
+        children: [node],
+      };
+    });
+  };
+}
+
 export async function renderMarkdown(
   sourceText: string,
   options: MarkdownRenderOptions = {},
@@ -221,6 +235,7 @@ export async function renderMarkdown(
     .use(rehypeKatex)
     .use(rehypeHighlight, { detect: false })
     .use(annotateCodeLanguages)
+    .use(wrapTablesForScrolling)
     .use(rehypeStringify);
 
   const tree = processor.parse(sourceText) as Root;

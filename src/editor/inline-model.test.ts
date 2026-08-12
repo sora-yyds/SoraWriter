@@ -19,13 +19,14 @@ describe('inline source model', () => {
     const blocks = parseInlineBlocks('```mermaid\ngraph TD; A-->B\n```\n\nText');
     expect(blocks[0]?.kind).toBe('placeholder');
     expect(blocks[0]?.placeholderType).toBe('代码块/图表');
+    expect(blocks[0]?.renderable).toBe(true);
     expect(blocks[1]?.kind).toBe('paragraph');
   });
 
   it('keeps raw HTML blocks as source-only placeholders', () => {
     const blocks = parseInlineBlocks('<div class="notice">\nunsafe content\n</div>\n\n<https://example.com>');
 
-    expect(blocks[0]).toMatchObject({ kind: 'placeholder', placeholderType: '原始 HTML' });
+    expect(blocks[0]).toMatchObject({ kind: 'placeholder', placeholderType: '原始 HTML', renderable: false });
     expect(blocks[0]?.sourceText).toContain('unsafe content');
     expect(blocks[1]).toMatchObject({ kind: 'paragraph', content: '<https://example.com>' });
   });
@@ -42,6 +43,7 @@ describe('inline source model', () => {
     expect(blocks[0]).toMatchObject({ kind: 'list-item', marker: '- ', content: '**one**' });
     expect(blocks[1]).toMatchObject({ kind: 'blockquote', marker: '> ', content: 'quote' });
     expect(blocks[2]?.kind).toBe('placeholder');
+    expect(blocks[2]?.renderable).toBe(true);
 
     expect(applyInlineBlockEdit('- **one**\n> quote', blocks[0]!, 'two')).toBe('- two\n> quote');
     expect(applyInlineBlockEdit('- **one**\n> quote', blocks[1]!, 'updated')).toBe('- **one**\n> updated');
@@ -54,6 +56,7 @@ describe('inline source model', () => {
     expect(blocks[0]).toMatchObject({
       kind: 'placeholder',
       placeholderType: 'Front Matter',
+      renderable: false,
       sourceText: '---\ntitle: Notes\n---',
     });
     expect(blocks[1]).toMatchObject({ kind: 'heading', content: 'Heading' });
@@ -73,6 +76,7 @@ describe('inline source model', () => {
     expect(blocks[0]).toMatchObject({
       kind: 'placeholder',
       placeholderType: '复杂 Markdown 块',
+      renderable: true,
       sourceText: '| A | B |\n| - | - |\n| 1 | 2 |',
     });
     expect(blocks[1]).toMatchObject({ kind: 'paragraph', content: 'After' });

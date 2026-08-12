@@ -50,6 +50,13 @@ async function readUi(window) {
     placeholderCount: document.querySelectorAll('[data-md-placeholder]').length,
     placeholderTypes: [...document.querySelectorAll('[data-md-placeholder]')].map((node) => node.getAttribute('data-md-placeholder')),
     hasPlaceholderEditSource: Boolean(document.querySelector('[data-md-placeholder] [data-md-edit-source]')),
+    liveComplexPreview: {
+      frontMatter: Boolean(document.querySelector('[data-md-placeholder="Front Matter"] .live-frontmatter-source')),
+      table: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview table')),
+      math: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview .katex')),
+      mermaid: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview .mermaid-render svg')),
+      highlightedCode: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview code.hljs .hljs-keyword')),
+    },
     csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
     requireType: typeof require,
     processType: typeof process,
@@ -770,6 +777,10 @@ app.whenReady().then(async () => {
     'graph TD; A-->B',
     '```',
     '',
+    '```typescript',
+    'const answer: number = 42;',
+    '```',
+    '',
     '| A | B |',
     '| - | - |',
     '| 1 | 2 |',
@@ -860,12 +871,16 @@ app.whenReady().then(async () => {
   await clickMode(window, 'Live');
   const complexLiveDeadline = Date.now() + 5_000;
   let complexLive = await readUi(window);
-  while (Date.now() < complexLiveDeadline && (!complexLive.hasPlaceholderEditSource || !complexLive.placeholderTypes.includes('原始 HTML'))) {
+  while (Date.now() < complexLiveDeadline && (!complexLive.hasPlaceholderEditSource
+    || !complexLive.placeholderTypes.includes('原始 HTML')
+    || !Object.values(complexLive.liveComplexPreview).every(Boolean))) {
     await wait(100);
     complexLive = await readUi(window);
   }
-  if (!complexLive.hasPlaceholderEditSource || !complexLive.placeholderTypes.includes('原始 HTML')) {
-    throw new Error(`Live raw HTML placeholder smoke failed: ${JSON.stringify(complexLive)}`);
+  if (!complexLive.hasPlaceholderEditSource
+    || !complexLive.placeholderTypes.includes('原始 HTML')
+    || !Object.values(complexLive.liveComplexPreview).every(Boolean)) {
+    throw new Error(`Live complex rendered card smoke failed: ${JSON.stringify(complexLive)}`);
   }
   await window.webContents.executeJavaScript(`(() => {
     const button = document.querySelector('[data-md-placeholder="原始 HTML"] [data-md-edit-source]');

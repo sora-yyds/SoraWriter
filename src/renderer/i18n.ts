@@ -150,6 +150,10 @@ const messages = {
     'placeholder.rawHtml': '原始 HTML',
     'placeholder.content': '复杂内容：{type}',
     'placeholder.state': '状态：仅显示占位，源码仍保持不变。',
+    'placeholder.previewState': '只读实时预览；修改请进入源码，原始 Markdown 保持不变。',
+    'placeholder.metadataState': '文档元信息只读展示；修改请进入源码。',
+    'placeholder.sourceOnlyState': '此区块无法安全内联映射，请使用源码编辑。',
+    'placeholder.previewFailed': '预览失败；源码保持不变，可进入源码重试。',
     'placeholder.editSource': '编辑源码',
   },
   'en-US': {
@@ -301,6 +305,10 @@ const messages = {
     'placeholder.rawHtml': 'Raw HTML',
     'placeholder.content': 'Complex content: {type}',
     'placeholder.state': 'Placeholder only; the original source remains unchanged.',
+    'placeholder.previewState': 'Read-only live preview. Edit the source to preserve the original Markdown.',
+    'placeholder.metadataState': 'Document metadata is shown read-only. Edit it in source mode.',
+    'placeholder.sourceOnlyState': 'This block cannot be mapped inline safely. Use source editing.',
+    'placeholder.previewFailed': 'Preview failed. The source is unchanged; open it to retry.',
     'placeholder.editSource': 'Edit source',
   },
 } as const satisfies Record<Locale, Record<string, string>>;

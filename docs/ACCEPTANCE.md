@@ -10,7 +10,7 @@
 - [x] Source、Live、Split 三种模式可显式切换。
 - [x] Source 输入、查找替换、撤销重做、固定快捷键、真实系统剪切/复制/粘贴和中文 IME 组合输入已通过自动化与 Windows 人工验收。
 - [x] Live 标题、段落、强调、链接、列表和引用的映射编辑已通过自动化与 Windows 人工验收。
-- [x] 数学、Mermaid、复杂表格、Front Matter、原始 HTML 在 Live 中显示占位卡片，并可定位源码。
+- [x] 数学、Mermaid、围栏代码和复杂表格在 Live 中显示只读真实渲染卡片；Front Matter 显示只读元信息，原始 HTML 继续受文档信任与无脚本沙箱约束；所有卡片均可定位源码。
 - [x] CommonMark、GFM、Front Matter、KaTeX、Mermaid 和代码高亮通过固定 fixture。
 - [x] 大纲支持重复标题，跳转不依赖标题文字唯一性。
 - [x] 图片复制到文档旁 `assets/`、相对路径、临时附件迁移和系统文件选择器交互已通过自动化与 Windows 人工验收。
@@ -59,7 +59,7 @@
 
 - `npm run typecheck`、`npm run lint`、`npm test`（69 项）和 `npm run check:licenses` 通过。
 - 性能自动化验证确认 1 MB / 约 10 万行文档进入 deferred 预览策略，避免持续输入时同步执行重渲染；10,000 行代表性文档的实时渲染在 5 秒预算内完成。
-- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、重启后最近文件打开与 Renderer 授权、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏和快捷键、真实系统剪切/复制/粘贴（含原生剪贴板位图）、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、复杂块和原始 HTML 的 Live 占位/源码回退、中文/英文切换、当前语言下的关闭保存/放弃提示、CodeMirror 查找/替换、外部冲突差异流程、图片拖放与绝对 Windows 图片路径的受控预览、真实主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝且保留当前文档、1 MB/10 万行文档的延迟预览保护，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
+- `npm run smoke:electron` 在真实 Electron 主进程中验证标题/品牌、欢迎页、大纲、重启后最近文件打开与 Renderer 授权、恢复列表/只读预览/恢复/丢弃、空源码未保存文档的快照落盘、UTF-8 BOM/CRLF 编辑后仍保持 BOM 和换行样式、固定命令工具栏和快捷键、真实系统剪切/复制/粘贴（含原生剪贴板位图）、组合输入期间快捷键保护、通过原生帮助菜单触发更新检查并显示可校验安装器、Source → Live → Source → Split、Live 源范围映射编辑、Front Matter/数学/Mermaid/高亮代码/表格的 Live 只读真实渲染与源码回退、原始 HTML 安全边界、中文/英文切换、当前语言下的关闭保存/放弃提示、CodeMirror 查找/替换、外部冲突差异流程、图片拖放与绝对 Windows 图片路径的受控预览、真实主进程图片复制到 `assets/`、HTML 导出安全结果、非法 UTF-8 拒绝且保留当前文档、1 MB/10 万行文档的延迟预览保护，以及临时 fixture 的单实例打开、源码编辑和 Ctrl+S 写回。
 - `npm run smoke:recovery` 通过两阶段 Electron 进程测试：第一阶段在编辑后等待原子快照并以非正常退出结束，第二阶段精确比对磁盘快照、恢复预览和恢复后的源码（包含换行与顺序），并确认快照包含光标偏移和滚动位置。
 - `npm run package`、`npm run make` 通过，生成 Windows Squirrel 安装器和 ZIP 便携包。
 - `npm run smoke:packaged` 直接运行打包后的 `SoraWriter.exe`，验证命令行传入 Markdown、最近文件写入和第二实例复用。
@@ -75,7 +75,7 @@
 
 ## 当前实现状态（2026-08-11）
 
-已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、未保存附件临时迁移、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。Live 占位卡片可定位并切回源码，列表/引用编辑保留源标记；Live 源范围映射、CodeMirror 查找/替换、图片附件和 HTML 导出已纳入 Electron 冒烟。自动化发布门槛和 Windows 人工验收均已通过；Android 真实设备验证按发布范围延期。
+已落地的可验证底座包括：Source/Live/Split 三模式、统一 source transaction、恢复快照、外部冲突、未保存附件临时迁移、安全 HTML、HTML 导出、主题、脱敏诊断、Release 检查、性能基线与 Windows CI。Live 复杂区块以只读真实渲染卡片显示并可定位源码，列表/引用编辑保留源标记；Live 源范围映射、复杂渲染、CodeMirror 查找/替换、图片附件和 HTML 导出已纳入 Electron 冒烟。自动化发布门槛和 Windows 人工验收均已通过；Android 真实设备验证按发布范围延期。
 
 ## 明确不作为 2.0 验收项
 

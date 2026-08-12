@@ -1,6 +1,6 @@
 # SoraWriter 2.0 当前状态
 
-更新时间：2026-08-11
+更新时间：2026-08-12
 
 阶段：M6 发布候选完成，Source/Live/Split、可靠性能力和 Windows 2.0 发布产物已确认
 
@@ -100,6 +100,13 @@
 ## 下一步
 
 本轮预览滚动、渲染抖动和 Split 锚点同步回归的自动化已完成，等待维护者进行 Windows 人工核验；Android 真实设备验证按当前发布范围延期，后续再继续移动端技术验证。
+
+## 2026-08-12 表格布局与 Live 复杂区块渲染
+
+- GFM 表格不再把 `<table>` 本身改成 `display:block`；统一 AST 管线为表格增加 `.markdown-table-scroll` 外层，表格保持原生 `display:table`、最小宽度铺满预览区，只有超宽内容由外层横向滚动。Electron 几何冒烟验证容器 628px、表格 626px、最右单元格与边框相差 1px。
+- Live 的数学公式、Mermaid、围栏代码和复杂表格改为只读真实渲染卡片，复用 Split 的安全 Markdown、KaTeX、高亮、Mermaid 和本地附件增强流程；Front Matter 以只读元信息卡片显示。
+- 复杂卡片仍保留精确源范围和“编辑源码”入口，不进入 Tiptap 的序列化路径；原始 HTML 默认不渲染，只有当前文档版本明确信任后才进入无脚本 sandbox。
+- 回归覆盖 core 表格包装、CSS table formatting context、Live 四类真实渲染与 Front Matter 卡片，以及真实 Electron 表格宽度几何。
 
 ## 2026-08-11 用户回归与人工验收
 

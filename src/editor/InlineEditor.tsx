@@ -11,6 +11,8 @@ import {
   type InlineMarkName,
 } from './inline-model.js';
 import { createTranslator, type Locale } from '../renderer/i18n.js';
+import { renderMarkdown } from '../core/markdown.js';
+import { enhancePreview } from '../renderer/preview-enhancements.js';
 
 const MarkdownBold = Mark.create({
   name: 'markdownBold',
@@ -101,6 +103,7 @@ const MarkdownPlaceholder = Node.create({
     placeholderHeading: { default: '复杂内容：复杂 Markdown 块' },
     placeholderState: { default: '状态：仅显示占位，源码仍保持不变。' },
     editSourceLabel: { default: '编辑源码' },
+    renderable: { default: false },
     sourceText: { default: '' },
     startOffset: { default: 0 },
     endOffset: { default: 0 },
@@ -112,10 +115,12 @@ const MarkdownPlaceholder = Node.create({
       'data-md-placeholder': node.attrs.placeholderType,
       'data-md-start-offset': String(node.attrs.startOffset),
       'data-md-end-offset': String(node.attrs.endOffset),
+      'data-md-renderable': node.attrs.renderable ? 'true' : 'false',
+      contenteditable: 'false',
     }),
     ['strong', {}, String(node.attrs.placeholderHeading ?? node.attrs.placeholderType)],
     ['p', {}, String(node.attrs.placeholderState ?? '')],
-    ['p', {}, String(node.attrs.sourceText ?? '').slice(0, 160)],
+    ['div', { class: 'live-complex-preview', 'data-md-preview': 'true' }],
     ['button', { type: 'button', 'data-md-edit-source': 'true' }, String(node.attrs.editSourceLabel ?? '编辑源码')],
   ],
 });
@@ -196,8 +201,13 @@ function createInlineContent(sourceText: string, locale: Locale) {
                       ? t('placeholder.rawHtml')
                       : t('placeholder.complex'),
             }),
-            placeholderState: t('placeholder.state'),
+            placeholderState: block.placeholderType === 'Front Matter'
+              ? t('placeholder.metadataState')
+              : block.renderable
+                ? t('placeholder.previewState')
+                : t('placeholder.sourceOnlyState'),
             editSourceLabel: t('placeholder.editSource'),
+            renderable: block.renderable ?? false,
             sourceText: block.sourceText,
             startOffset: block.startOffset,
             endOffset: block.endOffset,
@@ -225,9 +235,12 @@ export interface InlineEditorProps {
   onSourceTextChange(sourceText: string): void;
   onEditSource?(startOffset: number, endOffset: number): void;
   locale: Locale;
+  documentPath?: string;
+  documentId?: string;
+  allowRawHtml?: boolean;
 }
 
-export function InlineEditor({ sourceText, onSourceTextChange, onEditSource, locale }: InlineEditorProps) {
+export function InlineEditor({ sourceText, onSourceTextChange, onEditSource, locale, documentPath, documentId, allowRawHtml = false }: InlineEditorProps) {
   const sourceTextRef = useRef(sourceText);
   const suppressUpdatesRef = useRef(false);
   sourceTextRef.current = sourceText;
@@ -283,6 +296,76 @@ export function InlineEditor({ sourceText, onSourceTextChange, onEditSource, loc
     editor.commands.setContent(createInlineContent(sourceText, locale), false);
     suppressUpdatesRef.current = false;
   }, [editor, locale, sourceText]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return undefined;
+    let active = true;
+    const renderComplexBlocks = async () => {
+      const blocks = parseInlineBlocks(sourceText);
+      const placeholders = Array.from(editor.view.dom.querySelectorAll<HTMLElement>('[data-md-placeholder]'));
+      await Promise.all(placeholders.map(async (placeholder) => {
+        const startOffset = Number(placeholder.dataset.mdStartOffset);
+        const endOffset = Number(placeholder.dataset.mdEndOffset);
+        const block = blocks.find((candidate) => candidate.kind === 'placeholder'
+          && candidate.startOffset === startOffset
+          && candidate.endOffset === endOffset);
+        const preview = placeholder.querySelector<HTMLElement>('[data-md-preview]');
+        if (!block || !preview) return;
+
+        if (block.placeholderType === 'Front Matter') {
+          const metadata = document.createElement('pre');
+          metadata.className = 'live-frontmatter-source';
+          metadata.textContent = block.sourceText
+            .replace(/^---(?:\r?\n)?/, '')
+            .replace(/(?:\r?\n)?---$/, '');
+          preview.replaceChildren(metadata);
+          preview.dataset.state = 'ready';
+          return;
+        }
+
+        const canRenderRawHtml = block.placeholderType === '原始 HTML' && allowRawHtml;
+        if (!block.renderable && !canRenderRawHtml) {
+          preview.replaceChildren();
+          return;
+        }
+
+        preview.dataset.state = 'pending';
+        try {
+          const result = await renderMarkdown(block.sourceText, { allowRawHtml: canRenderRawHtml });
+          if (!active) return;
+          if (canRenderRawHtml) {
+            const prepared = document.createElement('div');
+            prepared.innerHTML = result.html;
+            await enhancePreview(prepared, documentPath, documentId, () => active);
+            if (!active) return;
+            const frame = document.createElement('iframe');
+            frame.className = 'live-raw-html-sandbox';
+            frame.title = createTranslator(locale)('preview.sandboxTitle');
+            frame.setAttribute('sandbox', '');
+            frame.referrerPolicy = 'no-referrer';
+            frame.srcdoc = `<!doctype html><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><style>body{margin:0;padding:12px;color:#20252b;font:15px/1.7 Georgia,serif}img{max-width:100%}pre{overflow:auto}</style>${prepared.innerHTML}`;
+            preview.replaceChildren(frame);
+          } else {
+            const prepared = document.createElement('div');
+            prepared.className = 'markdown-preview';
+            prepared.innerHTML = result.html;
+            await enhancePreview(prepared, documentPath, documentId, () => active);
+            if (!active) return;
+            preview.replaceChildren(prepared);
+          }
+          preview.dataset.state = 'ready';
+        } catch {
+          if (!active) return;
+          preview.dataset.state = 'failed';
+          preview.textContent = createTranslator(locale)('placeholder.previewFailed');
+        }
+      }));
+    };
+    void renderComplexBlocks();
+    return () => {
+      active = false;
+    };
+  }, [allowRawHtml, documentId, documentPath, editor, locale, sourceText]);
 
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-md-edit-source]');
