@@ -787,6 +787,27 @@ button:disabled {
   --titlebar: #f8f8fa;
   --menubar: #fafafb;
   --accent-soft: rgb(54 87 214 / 8%);
+  /* Markdown semantic surfaces. Keep these separate from editor/panel colors
+     so rendered documents remain legible in both themes. */
+  --markdown-code-background: #f1f3f5;
+  --markdown-code-border: #d9dee5;
+  --markdown-code-foreground: #27303a;
+  --markdown-inline-code-background: #eef1f4;
+  --markdown-inline-code-border: #dce1e7;
+  --markdown-blockquote-background: #f6f8fa;
+  --markdown-blockquote-border: #b8c2cf;
+  --markdown-table-border: #cbd3dc;
+  --markdown-table-header-background: #eef2f6;
+  --markdown-table-row-alt-background: #f8fafb;
+  --markdown-table-hover-background: #f1f5ff;
+  --markdown-callout-background: #f5f7ff;
+  --markdown-callout-border: #9aabed;
+  --markdown-math-background: #faf9ff;
+  --markdown-math-border: #d9d4f3;
+  --markdown-media-background: #f6f8fa;
+  --markdown-media-border: #d9dee5;
+  --markdown-hr: #cbd3dc;
+  --markdown-selection: rgb(54 87 214 / 12%);
   --radius: 6px;
   --font-preview: Georgia, "Times New Roman", "PingFang SC", "Microsoft YaHei", serif;
 }
@@ -796,6 +817,25 @@ button:disabled {
   --titlebar: #17191d;
   --menubar: #1a1c21;
   --accent-soft: rgb(111 134 255 / 10%);
+  --markdown-code-background: #11161c;
+  --markdown-code-border: #303a46;
+  --markdown-code-foreground: #e6edf3;
+  --markdown-inline-code-background: #2a3038;
+  --markdown-inline-code-border: #3a4450;
+  --markdown-blockquote-background: #20262e;
+  --markdown-blockquote-border: #65748a;
+  --markdown-table-border: #485463;
+  --markdown-table-header-background: #2a323d;
+  --markdown-table-row-alt-background: #222933;
+  --markdown-table-hover-background: #2c3550;
+  --markdown-callout-background: #252b42;
+  --markdown-callout-border: #7185e5;
+  --markdown-math-background: #252331;
+  --markdown-math-border: #625b83;
+  --markdown-media-background: #20262e;
+  --markdown-media-border: #3d4855;
+  --markdown-hr: #485463;
+  --markdown-selection: rgb(111 134 255 / 20%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -804,6 +844,25 @@ button:disabled {
     --titlebar: #17191d;
     --menubar: #1a1c21;
     --accent-soft: rgb(111 134 255 / 10%);
+    --markdown-code-background: #11161c;
+    --markdown-code-border: #303a46;
+    --markdown-code-foreground: #e6edf3;
+    --markdown-inline-code-background: #2a3038;
+    --markdown-inline-code-border: #3a4450;
+    --markdown-blockquote-background: #20262e;
+    --markdown-blockquote-border: #65748a;
+    --markdown-table-border: #485463;
+    --markdown-table-header-background: #2a323d;
+    --markdown-table-row-alt-background: #222933;
+    --markdown-table-hover-background: #2c3550;
+    --markdown-callout-background: #252b42;
+    --markdown-callout-border: #7185e5;
+    --markdown-math-background: #252331;
+    --markdown-math-border: #625b83;
+    --markdown-media-background: #20262e;
+    --markdown-media-border: #3d4855;
+    --markdown-hr: #485463;
+    --markdown-selection: rgb(111 134 255 / 20%);
   }
 }
 
@@ -1332,3 +1391,180 @@ button:disabled {
 .settings-row .select-dropdown.settings-select { min-width: 146px; }
 .settings-row .select-dropdown.settings-select .select-dropdown-trigger { min-width: 146px; }
 .statusbar .select-dropdown { vertical-align: middle; }
+
+/* -------------------------------------------------------------------------
+   Markdown document surfaces
+
+   These rules intentionally live in the renderer theme rather than in the
+   Markdown serializer. The serializer stays source-faithful while every
+   preview (including the inline editor projection) gets the same visual
+   language and light/dark palette.
+   ------------------------------------------------------------------------- */
+.markdown-preview,
+.inline-editor-content {
+  --md-surface: var(--panel);
+  --md-border: var(--markdown-table-border);
+}
+
+/* Inline code is distinct from a fenced block: it should read as a compact
+   token without changing the surrounding line height. */
+.markdown-preview :not(pre) > code,
+.inline-editor-content code {
+  border: 1px solid var(--markdown-inline-code-border);
+  border-radius: 4px;
+  padding: 0.12em 0.38em;
+  background: var(--markdown-inline-code-background);
+  color: var(--markdown-code-foreground);
+  font-family: var(--editor-font);
+  font-size: 0.88em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Fenced code, including an unrecognised language, keeps a clearly bounded
+   surface. Syntax token colors remain supplied by the existing hljs rules. */
+.markdown-preview pre,
+.inline-editor-content pre,
+.inline-editor-content [data-md-block='code-block'] {
+  margin: 1.25em 0;
+  border: 1px solid var(--markdown-code-border);
+  border-radius: 8px;
+  background: var(--markdown-code-background);
+  color: var(--markdown-code-foreground);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 3%);
+}
+
+.markdown-preview pre {
+  padding: 14px 16px;
+}
+
+.markdown-preview pre:has(> code[data-language]) {
+  padding-top: 30px;
+}
+
+.markdown-preview pre > code,
+.markdown-preview pre > code.hljs {
+  color: var(--markdown-code-foreground);
+}
+
+.inline-editor-content [data-md-block='code-block'] {
+  padding: 14px 16px;
+  font-family: var(--editor-font);
+  font-size: 0.9em;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+/* Tables use collapsed borders and a subtle zebra treatment, while retaining
+   horizontal scrolling for wide tables on small windows. */
+.markdown-preview table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  width: 100%;
+  margin: 1.4em 0;
+  border: 1px solid var(--markdown-table-border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 7px;
+  background: var(--md-surface);
+  overflow: hidden;
+  font-size: 0.94em;
+}
+
+.markdown-preview th,
+.markdown-preview td {
+  padding: 0.58em 0.78em;
+  border-right: 1px solid var(--markdown-table-border);
+  border-bottom: 1px solid var(--markdown-table-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown-preview th:last-child,
+.markdown-preview td:last-child { border-right: 0; }
+.markdown-preview tr:last-child td { border-bottom: 0; }
+.markdown-preview thead th {
+  background: var(--markdown-table-header-background);
+  color: var(--foreground);
+  font-weight: 700;
+}
+.markdown-preview tbody tr:nth-child(even) td { background: var(--markdown-table-row-alt-background); }
+.markdown-preview tbody tr:hover td { background: var(--markdown-table-hover-background); }
+
+/* Quotes, separators and definition-like blocks get a low-contrast surface so
+   they remain visible without competing with document text. */
+.markdown-preview blockquote,
+.inline-editor-content blockquote[data-md-block='blockquote'] {
+  margin: 1.25em 0;
+  border-left: 4px solid var(--markdown-blockquote-border);
+  border-radius: 0 6px 6px 0;
+  padding: 0.65em 1em;
+  background: var(--markdown-blockquote-background);
+  color: var(--muted);
+}
+
+.markdown-preview hr {
+  height: 1px;
+  margin: 2em 0;
+  border: 0;
+  background: var(--markdown-hr);
+}
+
+.markdown-preview mark {
+  border-radius: 3px;
+  padding: 0.05em 0.18em;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+}
+
+.markdown-preview kbd {
+  border: 1px solid var(--markdown-inline-code-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.08em 0.38em;
+  background: var(--markdown-inline-code-background);
+  font-family: var(--editor-font);
+  font-size: 0.8em;
+}
+
+/* KaTeX display math gets its own padded surface. Do not override KaTeX's
+   internal sizing; its CSS controls scripts, fractions and radicals. */
+.markdown-preview .katex-display,
+.markdown-preview .math-display {
+  margin: 1.35em 0;
+  overflow-x: auto;
+  border: 1px solid var(--markdown-math-border);
+  border-radius: 8px;
+  padding: 0.85em 1em;
+  background: var(--markdown-math-background);
+  text-align: center;
+}
+
+.markdown-preview .katex-display > .katex { white-space: nowrap; }
+.markdown-preview .katex { color: var(--foreground); }
+
+/* Images and diagrams stay inside a visible frame while retaining the
+   max-width behaviour used for local and remote attachments. */
+.markdown-preview img:not(.katex img),
+.markdown-preview .mermaid-render {
+  border: 1px solid var(--markdown-media-border);
+  border-radius: 7px;
+  background: var(--markdown-media-background);
+}
+
+.markdown-preview img:not(.katex img) { padding: 4px; }
+.markdown-preview .mermaid-render { padding: 14px; }
+.markdown-preview .mermaid-render svg { max-width: 100%; height: auto; }
+
+.markdown-preview details {
+  margin: 1em 0;
+  border: 1px solid var(--markdown-table-border);
+  border-radius: 7px;
+  padding: 0.55em 0.8em;
+  background: var(--markdown-blockquote-background);
+}
+.markdown-preview details > summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+
+.markdown-preview ::selection,
+.inline-editor-content ::selection { background: var(--markdown-selection); }

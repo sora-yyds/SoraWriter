@@ -19,7 +19,9 @@ const contrastRatio = (foreground: string, background: string): number => {
 
 const readVariable = (styles: string, selector: string, variable: string): string => {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const block = styles.match(new RegExp(`${escapedSelector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  const block = [...styles.matchAll(new RegExp(`${escapedSelector}\\s*\\{([^}]*)\\}`, 'g'))]
+    .map((match) => match[1] ?? '')
+    .find((candidate) => candidate.includes(`--${variable}`)) ?? '';
   return block.match(new RegExp(`--${variable}:\\s*(#[0-9a-fA-F]{6})`))?.[1] ?? '';
 };
 
@@ -67,5 +69,29 @@ describe('theme contrast', () => {
     const styles = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
     expect(styles).toContain("connect-src 'none'");
     expect(styles).toMatch(/img-src[^;]*http:[^;]*https:/);
+  });
+
+  it('defines distinct accessible Markdown surfaces for light and dark themes', async () => {
+    const styles = await readFile(new URL('./styles.css', import.meta.url), 'utf8');
+    const themes = [':root', ":root[data-theme='dark']"];
+
+    for (const selector of themes) {
+      const codeBackground = readVariable(styles, selector, 'markdown-code-background');
+      const codeForeground = readVariable(styles, selector, 'markdown-code-foreground');
+      const inlineCodeBackground = readVariable(styles, selector, 'markdown-inline-code-background');
+      const tableBorder = readVariable(styles, selector, 'markdown-table-border');
+      expect(codeBackground, selector).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(codeForeground, selector).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(inlineCodeBackground, selector).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(tableBorder, selector).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(contrastRatio(codeForeground, codeBackground), selector).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(codeForeground, inlineCodeBackground), selector).toBeGreaterThanOrEqual(4.5);
+    }
+
+    expect(styles).toContain('.markdown-preview table');
+    expect(styles).toContain('.markdown-preview tbody tr:nth-child(even) td');
+    expect(styles).toContain(".inline-editor-content blockquote[data-md-block='blockquote']");
+    expect(styles).toContain('.markdown-preview .katex-display');
+    expect(styles).toContain('.markdown-preview .mermaid-render');
   });
 });
