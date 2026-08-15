@@ -1,0 +1,112 @@
+name: Release
+
+# Publishes a Windows release whenever package.json declares a version that has
+# no matching v<version> tag on the remote yet. Re-pushing the same version is a
+# no-op, so the workflow is safe to run on every push to main.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release version
+        id: gate
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'package.json has no version.' }
+          $tag = "v$version"
+          $existing = git ls-remote --tags origin "refs/tags/$tag"
+          if ([string]::IsNullOrWhiteSpace($existing)) {
+            "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "publish=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "Publishing $tag." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          } else {
+            "publish=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "Tag $tag already exists; skipping release." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+
+      - name: Use Node.js 20
+        if: steps.gate.outputs.publish == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.gate.outputs.publish == 'true'
+        run: npm ci
+
+      - name: Typecheck
+        if: steps.gate.outputs.publish == 'true'
+        run: npm run typecheck
+
+      - name: Lint
+        if: steps.gate.outputs.publish == 'true'
+        run: npm run lint
+
+      - name: Unit tests
+        if: steps.gate.outputs.publish == 'true'
+        run: npm test
+
+      - name: License check
+        if: steps.gate.outputs.publish == 'true'
+        run: npm run check:licenses
+
+      - name: Package application
+        if: steps.gate.outputs.publish == 'true'
+        run: npm run package
+
+      - name: Build portable archive
+        if: steps.gate.outputs.publish == 'true'
+        run: npm run make
+
+      # Inno Setup 6 is preinstalled on the GitHub-hosted windows runner images,
+      # so scripts/build-installer.cjs finds ISCC.exe without an extra setup step.
+      - name: Build Windows installer
+        if: steps.gate.outputs.publish == 'true'
+        run: npm run make:installer
+
+      - name: Verify release artifacts
+        id: artifacts
+        if: steps.gate.outputs.publish == 'true'
+        shell: pwsh
+        run: |
+          $json = npm run --silent verify:release-artifacts
+          if ($LASTEXITCODE -ne 0) { throw 'Release artifact verification failed.' }
+          "## Release artifacts" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```json' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $json | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $artifacts = $json | ConvertFrom-Json
+          "installer=$($artifacts.installer.path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "portable=$($artifacts.portableArchive.path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Create GitHub release
+        if: steps.gate.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.gate.outputs.tag }}" `
+            --target "$env:GITHUB_SHA" `
+            --title "SoraWriter ${{ steps.gate.outputs.version }}" `
+            --generate-notes `
+            "${{ steps.artifacts.outputs.installer }}" `
+            "${{ steps.artifacts.outputs.portable }}"
