@@ -197,8 +197,8 @@ app.whenReady().then(async () => {
     name: 'SoraWriter Update Smoke',
     releaseUrl: 'https://github.com/sora-yyds/SoraWriter/releases/tag/v9.9.9',
     installer: {
-      name: 'SoraWriter-9.9.9 Setup.exe',
-      downloadUrl: 'https://github.com/sora-yyds/SoraWriter/releases/download/v9.9.9/SoraWriter-9.9.9%20Setup.exe',
+      name: 'SoraWriter-9.9.9-Setup.exe',
+      downloadUrl: 'https://github.com/sora-yyds/SoraWriter/releases/download/v9.9.9/SoraWriter-9.9.9-Setup.exe',
       size: 1,
       sha256: '0'.repeat(64),
     },

@@ -55,7 +55,9 @@ interface GithubRelease {
 
 function githubInstaller(release: GithubRelease, version: string): UpdateInstallerInfo | undefined {
   if (!Array.isArray(release.assets)) return undefined;
-  const expectedName = `SoraWriter-${version} Setup.exe`.toLowerCase();
+  // Matches OutputBaseFilename in installer/windows/SoraWriter.iss. The name has
+  // no spaces because GitHub rewrites special characters in uploaded asset names.
+  const expectedName = `SoraWriter-${version}-Setup.exe`.toLowerCase();
   const asset = (release.assets as GithubAsset[]).find((candidate) =>
     typeof candidate.name === 'string' && candidate.name.toLowerCase() === expectedName,
   );

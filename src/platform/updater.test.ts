@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { checkForUpdates, downloadVerifiedInstaller, type UpdateInfo } from './updater.js';
 
 const releaseAsset = (content: string) => ({
-  name: 'SoraWriter-2.1.0 Setup.exe',
-  browser_download_url: 'https://github.com/sora-yyds/SoraWriter/releases/download/v2.1.0/SoraWriter-2.1.0%20Setup.exe',
+  name: 'SoraWriter-2.1.0-Setup.exe',
+  browser_download_url: 'https://github.com/sora-yyds/SoraWriter/releases/download/v2.1.0/SoraWriter-2.1.0-Setup.exe',
   size: Buffer.byteLength(content),
   digest: `sha256:${createHash('sha256').update(content).digest('hex')}`,
 });
