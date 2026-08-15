@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MarkdownRenderResult, MarkdownTaskItem } from '../core/markdown.js';
 import type { Locale, Translator } from './i18n.js';
-import { enhancePreview } from './preview-enhancements.js';
+import {
+  enhancePreview,
+  observePreviewTheme,
+  refreshMermaidTheme,
+  resolvePreviewTheme,
+  type PreviewTheme,
+} from './preview-enhancements.js';
 
 export interface MarkdownPreviewProps {
   result?: MarkdownRenderResult;
@@ -39,7 +45,22 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
   const renderedHtmlRef = useRef<string | undefined>(undefined);
   const enhancementCompleteRef = useRef(false);
   const [sandboxSrcDoc, setSandboxSrcDoc] = useState<string>();
+  const [previewTheme, setPreviewTheme] = useState<PreviewTheme>(() => resolvePreviewTheme());
   onToggleTaskItemRef.current = onToggleTaskItem;
+
+  useEffect(() => observePreviewTheme(setPreviewTheme), []);
+
+  // Mermaid bakes the palette into its SVG, so a theme switch has to re-render
+  // the already committed diagrams instead of waiting for the next parse.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || allowRawHtml || !result) return undefined;
+    let active = true;
+    void refreshMermaidTheme(container, () => active, previewTheme);
+    return () => {
+      active = false;
+    };
+  }, [allowRawHtml, previewTheme, result]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -94,16 +115,23 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
       if (scrollContainer && scrollTop !== undefined) scrollContainer.scrollTop = scrollTop;
     };
 
+    // A theme switch during enhancement would otherwise leave diagrams that
+    // finished rendering with the previous palette.
+    const settleMermaidTheme = () => refreshMermaidTheme(container, () => active);
     if (!sameDocument) {
       enhancementCompleteRef.current = false;
       commitPrepared();
       enhancementCompleteRef.current = false;
-      void enhancePreview(container, documentPath, documentId, () => active).then(() => {
-        if (active) enhancementCompleteRef.current = true;
-      });
+      void enhancePreview(container, documentPath, documentId, () => active)
+        .then(settleMermaidTheme)
+        .then(() => {
+          if (active) enhancementCompleteRef.current = true;
+        });
     } else {
       enhancementCompleteRef.current = false;
-      void enhancePreview(prepared, documentPath, documentId, () => active).then(commitPrepared);
+      void enhancePreview(prepared, documentPath, documentId, () => active)
+        .then(commitPrepared)
+        .then(settleMermaidTheme);
     }
     return () => {
       active = false;
@@ -119,7 +147,9 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
     let active = true;
     const container = document.createElement('div');
     container.innerHTML = result.html;
-    void enhancePreview(container, documentPath, documentId, () => active).then(() => {
+    // The sandbox document carries its own fixed light stylesheet, so its
+    // diagrams stay light regardless of the surrounding application theme.
+    void enhancePreview(container, documentPath, documentId, () => active, { theme: 'light' }).then(() => {
       if (active) setSandboxSrcDoc(sandboxDocument(container.innerHTML, t('preview.sandboxTitle'), locale));
     });
     return () => {

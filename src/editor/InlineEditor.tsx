@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { Extension, Mark, Node as TiptapNode, mergeAttributes } from '@tiptap/core';
 import type { Mark as ProseMirrorMark, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -19,7 +19,12 @@ import {
 import { createTranslator, type Locale } from '../renderer/i18n.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { updateTaskItemMarker } from '../core/markdown.js';
-import { enhancePreview } from '../renderer/preview-enhancements.js';
+import {
+  enhancePreview,
+  observePreviewTheme,
+  resolvePreviewTheme,
+  type PreviewTheme,
+} from '../renderer/preview-enhancements.js';
 
 const MarkdownBold = Mark.create({
   name: 'markdownBold',
@@ -394,7 +399,10 @@ export function InlineEditor({ sourceText, onSourceTextChange, locale, documentP
   const sourceTextRef = useRef(sourceText);
   const suppressUpdatesRef = useRef(false);
   const pendingFocusBlockIndexRef = useRef<number | null>(null);
+  const [previewTheme, setPreviewTheme] = useState<PreviewTheme>(() => resolvePreviewTheme());
   sourceTextRef.current = sourceText;
+
+  useEffect(() => observePreviewTheme(setPreviewTheme), []);
 
   const editor = useEditor({
     extensions,
@@ -514,7 +522,8 @@ export function InlineEditor({ sourceText, onSourceTextChange, locale, documentP
           if (canRenderRawHtml) {
             const prepared = document.createElement('div');
             prepared.innerHTML = result.html;
-            await enhancePreview(prepared, documentPath, documentId, () => active);
+            // The sandbox frame ships its own fixed light stylesheet.
+            await enhancePreview(prepared, documentPath, documentId, () => active, { theme: 'light' });
             if (!active) return;
             const frame = document.createElement('iframe');
             frame.className = 'live-raw-html-sandbox';
@@ -537,7 +546,7 @@ export function InlineEditor({ sourceText, onSourceTextChange, locale, documentP
                 prepared.firstElementChild.remove();
               }
             }
-            await enhancePreview(prepared, documentPath, documentId, () => active);
+            await enhancePreview(prepared, documentPath, documentId, () => active, { theme: previewTheme });
             if (!active) return;
             if (block.editorKind === 'task-list') {
               const inputs = Array.from(prepared.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
@@ -577,7 +586,9 @@ export function InlineEditor({ sourceText, onSourceTextChange, locale, documentP
     return () => {
       active = false;
     };
-  }, [allowRawHtml, documentId, documentPath, editor, locale, sourceText]);
+    // `previewTheme` is a render input: Mermaid bakes its palette into the SVG,
+    // so a theme switch has to regenerate the projections.
+  }, [allowRawHtml, documentId, documentPath, editor, locale, previewTheme, sourceText]);
 
   const closeLocalSourceEditor = (placeholder: HTMLElement) => {
     delete placeholder.dataset.mdEditing;

@@ -257,6 +257,58 @@ app.whenReady().then(async () => {
   }
   if (!initial.rawBlockedNotice || initial.rawHtmlRenderedByDefault) problems.push('default raw HTML safety state was not represented correctly');
 
+  // Mermaid bakes its palette into the generated SVG, so switching the theme has
+  // to regenerate every diagram instead of restyling the existing markup.
+  const readDiagramTheme = `(() => {
+    const diagrams = [...document.querySelectorAll('.mermaid-render')];
+    const label = document.querySelector('.mermaid-render .nodeLabel, .mermaid-render foreignObject span, .mermaid-render text');
+    return {
+      diagrams: diagrams.length,
+      themes: [...new Set(diagrams.map((diagram) => diagram.dataset.mermaidTheme ?? ''))],
+      labelColor: label ? getComputedStyle(label).color : '',
+      documentTheme: document.documentElement.dataset.theme ?? '',
+    };
+  })()`;
+  const diagramThemeBefore = await window.webContents.executeJavaScript(readDiagramTheme);
+  await window.webContents.executeJavaScript(`(() => {
+    const trigger = document.querySelector('.theme-control .select-dropdown-trigger');
+    if (!(trigger instanceof HTMLElement)) throw new Error('Theme select trigger was not found.');
+    trigger.click();
+  })()`);
+  await wait(80);
+  await window.webContents.executeJavaScript(`(() => {
+    const option = [...document.querySelectorAll('body > .select-dropdown-menu [role="option"]')]
+      .find((candidate) => candidate.textContent?.trim().includes('Dark'));
+    if (!(option instanceof HTMLElement)) throw new Error('Dark theme option was not found.');
+    option.click();
+  })()`);
+  await waitFor(window, `document.documentElement.dataset.theme === 'dark'`);
+  await waitFor(window, `[...document.querySelectorAll('.mermaid-render')].every((diagram) => diagram.dataset.mermaidTheme === 'dark')`);
+  await wait(300);
+  const diagramThemeAfter = await window.webContents.executeJavaScript(readDiagramTheme);
+  if (diagramThemeBefore.diagrams !== 5
+    || diagramThemeBefore.themes.join(',') !== 'light'
+    || diagramThemeAfter.diagrams !== 5
+    || diagramThemeAfter.themes.join(',') !== 'dark'
+    || !diagramThemeBefore.labelColor
+    || diagramThemeBefore.labelColor === diagramThemeAfter.labelColor) {
+    problems.push(`Mermaid diagrams did not follow the theme switch (${JSON.stringify({ before: diagramThemeBefore, after: diagramThemeAfter })})`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const trigger = document.querySelector('.theme-control .select-dropdown-trigger');
+    if (!(trigger instanceof HTMLElement)) throw new Error('Theme select trigger was not found.');
+    trigger.click();
+  })()`);
+  await wait(80);
+  await window.webContents.executeJavaScript(`(() => {
+    const option = [...document.querySelectorAll('body > .select-dropdown-menu [role="option"]')]
+      .find((candidate) => candidate.textContent?.trim().includes('Light'));
+    if (!(option instanceof HTMLElement)) throw new Error('Light theme option was not found.');
+    option.click();
+  })()`);
+  await waitFor(window, `[...document.querySelectorAll('.mermaid-render')].every((diagram) => diagram.dataset.mermaidTheme === 'light')`);
+  await wait(300);
+
   const taskToggle = await window.webContents.executeJavaScript(`(() => {
     const preview = document.querySelector('.preview-pane');
     const checkbox = document.querySelector('.markdown-preview input[type="checkbox"]');
@@ -485,8 +537,65 @@ app.whenReady().then(async () => {
     problems.push(`trusted raw HTML sandbox output is invalid (${JSON.stringify(trustedRawHtml)})`);
   }
 
+  // Live projections render diagrams through the same enhancement pass, so the
+  // theme switch has to reach them as well.
+  await window.webContents.executeJavaScript(`(() => {
+    const button = [...document.querySelectorAll('.mode-button')].find((candidate) => candidate.textContent?.trim() === 'Live');
+    if (!(button instanceof HTMLElement)) throw new Error('Live mode button was not found.');
+    button.click();
+  })()`);
+  await waitFor(window, `document.querySelectorAll('.inline-editor-content .mermaid-render').length === 5`, 20_000);
+  const readLiveDiagrams = `(() => {
+    const diagrams = [...document.querySelectorAll('.inline-editor-content .mermaid-render')];
+    const label = document.querySelector('.inline-editor-content .mermaid-render .nodeLabel, .inline-editor-content .mermaid-render foreignObject span, .inline-editor-content .mermaid-render text');
+    return {
+      diagrams: diagrams.length,
+      themes: [...new Set(diagrams.map((diagram) => diagram.dataset.mermaidTheme ?? ''))],
+      labelColor: label ? getComputedStyle(label).color : '',
+      inlineMathProjections: document.querySelectorAll('[data-md-placeholder="内联渲染"] .katex').length,
+    };
+  })()`;
+  const liveDiagramsLight = await window.webContents.executeJavaScript(readLiveDiagrams);
+  await window.webContents.executeJavaScript(`(() => {
+    const trigger = document.querySelector('.theme-control .select-dropdown-trigger');
+    if (!(trigger instanceof HTMLElement)) throw new Error('Theme select trigger was not found.');
+    trigger.click();
+  })()`);
+  await wait(80);
+  await window.webContents.executeJavaScript(`(() => {
+    const option = [...document.querySelectorAll('body > .select-dropdown-menu [role="option"]')]
+      .find((candidate) => candidate.textContent?.trim().includes('Dark'));
+    if (!(option instanceof HTMLElement)) throw new Error('Dark theme option was not found.');
+    option.click();
+  })()`);
+  await waitFor(window, `[...document.querySelectorAll('.inline-editor-content .mermaid-render')].every((diagram) => diagram.dataset.mermaidTheme === 'dark')`, 20_000);
+  await wait(300);
+  const liveDiagramsDark = await window.webContents.executeJavaScript(readLiveDiagrams);
+  if (liveDiagramsLight.diagrams !== 5
+    || liveDiagramsLight.themes.join(',') !== 'light'
+    || liveDiagramsLight.inlineMathProjections < 1
+    || liveDiagramsDark.diagrams !== 5
+    || liveDiagramsDark.themes.join(',') !== 'dark'
+    || !liveDiagramsLight.labelColor
+    || liveDiagramsLight.labelColor === liveDiagramsDark.labelColor) {
+    problems.push(`Live diagrams did not follow the theme switch (${JSON.stringify({ light: liveDiagramsLight, dark: liveDiagramsDark })})`);
+  }
+
   if (problems.length) throw new Error(`Rendering smoke failed:\n- ${problems.join('\n- ')}\nInitial state: ${JSON.stringify(initial)}`);
-  console.log(JSON.stringify({ initial, taskToggle, outlineJump, sourceToPreview, previewToSource, frontMatterAlignment, previewRefreshScroll, trustedRawHtml }));
+  console.log(JSON.stringify({
+    initial,
+    diagramThemeBefore,
+    diagramThemeAfter,
+    taskToggle,
+    outlineJump,
+    sourceToPreview,
+    previewToSource,
+    frontMatterAlignment,
+    previewRefreshScroll,
+    trustedRawHtml,
+    liveDiagramsLight,
+    liveDiagramsDark,
+  }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
