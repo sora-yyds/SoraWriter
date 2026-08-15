@@ -12,6 +12,7 @@
 - `sourceText`、编码和换行信息
 - Unified/remark 解析与 Markdown 序列化
 - 源位置、标题稳定 ID、不可映射块
+- 行内公式记号判定（`inline-math.ts`）：与渲染管线共用同一套 `$` 记号规则，供 Live 判断某段落是否包含行内公式
 - Source transaction、撤销/重做
 - 文档状态机
 - 快照元数据和恢复决策
@@ -21,7 +22,7 @@
 ### `editor`
 
 - `source-editor`：CodeMirror 6 Markdown 编辑器、IME、选择区和滚动位置。
-- `inline-editor`：Tiptap/ProseMirror schema、常用块节点、复杂块只读渲染节点；渲染节点复用安全 HTML/KaTeX/Mermaid 管线，编辑仍回到精确源码范围。
+- `inline-editor`：Tiptap/ProseMirror schema、常用块节点和复杂块原子投影；投影复用安全 HTML/KaTeX/Mermaid 管线。普通围栏代码块常驻显示只编辑围栏内部的高亮代码面；数学和 Mermaid 在区块被选中后于渲染结果上方展开源码。局部编辑按精确源范围提交 source transaction，不把渲染 DOM 反序列化为 Markdown。
 - `mode-bridge`：把编辑器操作转换为 source transaction；不允许编辑器组件直接互改状态。
 
 ### `renderer`
@@ -29,7 +30,7 @@
 - AST 到 HTML 的派生渲染
 - 预览增强任务在离屏容器完成后原子提交，避免图表/图片重建造成布局抖动
 - HTML 白名单清洗、URL 协议过滤
-- KaTeX 和 Mermaid 的受控后处理
+- KaTeX 和 Mermaid 的受控后处理；Mermaid 把配色写进 SVG，因此图表记录生成时的调色板，主题变化时按记录重新生成，且所有图表渲染共用一个串行队列
 - 大纲生成
 - HTML 导出
 
@@ -53,7 +54,7 @@ Forge Vite 生成的 main/preload bundle 按 CommonJS 运行；根 `package.json
 
 Preload 只暴露最小、类型化的业务 API，不提供通用 `readPath/writePath/exec`。
 
-Windows Squirrel 的 `--squirrel-install`/`--squirrel-updated`/`--squirrel-uninstall` 生命周期由主进程注册或移除 per-user `SoraWriter.Markdown` ProgID。扩展名只在没有其他默认程序时设为 SoraWriter，同时写入 `OpenWithProgids`；卸载只删除 SoraWriter 自己的值，不覆盖用户后来选择的程序。
+文件关联不由应用进程管理：`SoraWriter.Markdown` ProgID、`.md`/`.markdown` 的 `OpenWithProgids` 以及扩展名默认值都由 Windows 安装器（`installer/windows/SoraWriter.iss`）的 `[Registry]` 段以 `Root: HKA` 写入，按安装范围落 HKCU 或 HKLM，卸载时随 `uninsdelete*` 标记回收。扩展名默认值仅在当前无默认程序或已是 SoraWriter 时写入，用户后来选择的程序不会被覆盖。主进程因此没有 Squirrel 生命周期分支，启动路径只做单实例锁与命令行文件参数处理。
 
 ### `ui`
 

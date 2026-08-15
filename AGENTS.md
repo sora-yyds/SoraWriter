@@ -27,7 +27,7 @@
 - 默认保护原文件：自动快照始终运行，覆盖式自动保存必须由用户主动开启。
 - settings/recent JSON 的读改写必须串行化，避免 Windows 原子 rename 竞争造成设置丢失或 EPERM。
 - 渲染层必须无 Node 权限；使用 `contextIsolation=true`、`nodeIntegration=false`、严格 CSP、窄类型化 IPC 和 HTML/协议白名单。
-- 复杂语法在内联模式中显示占位并回退源码，不得通过重新序列化悄悄破坏原始 Markdown。
+- 可安全渲染的复杂语法在 Live 中显示无卡片外壳的真实投影。普通围栏代码块常驻显示可编辑代码面；数学和 Mermaid 在选中后于渲染结果上方展开区块源码。不得显示右上角编辑按钮，也不得由渲染 DOM 反序列化或悄悄破坏原始 Markdown。Front Matter、未信任 HTML 和失败状态保留必要提示。
 - 依赖许可证、AGPL、NOTICE 和敏感日志脱敏属于发布要求，不是后补工作。
 
 如果代码、旧提交或临时想法与这些文档冲突，以用户最新确认的规划为准；改变不变量前必须先更新 `docs/DECISIONS.md`。
