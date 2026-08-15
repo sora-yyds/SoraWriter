@@ -19,7 +19,6 @@ import {
   listRecoverySnapshots,
   saveRecoverySnapshot,
 } from './platform/recovery.js';
-import { registerMarkdownFileAssociations, squirrelLifecycleEvent, unregisterMarkdownFileAssociations } from './platform/file-associations.js';
 import { isSettingsPatch, loadSettings, touchRecentFile, updateSettings } from './platform/settings.js';
 import { exportDiagnostics, writeLog } from './platform/logger.js';
 import { checkForUpdates, downloadVerifiedInstaller, type UpdateInfo } from './platform/updater.js';
@@ -325,27 +324,10 @@ const createWindow = (savedWindowState?: PersistedWindowState): BrowserWindow =>
   return window;
 };
 
-const handleSquirrelLifecycle = (): boolean => {
-  const event = squirrelLifecycleEvent(process.argv);
-  if (!event) return false;
-  try {
-    if (event === 'install') registerMarkdownFileAssociations(process.execPath);
-    else unregisterMarkdownFileAssociations();
-  } catch (error) {
-    console.error(`[SoraWriter] Squirrel ${event} file association handling failed.`, error);
-    process.exitCode = 1;
-  }
-  app.quit();
-  process.exit(process.exitCode ?? 0);
-  return true;
-};
-
-const squirrelLifecycleHandled = handleSquirrelLifecycle();
-const lockAcquired = squirrelLifecycleHandled || app.requestSingleInstanceLock();
-
-if (squirrelLifecycleHandled) {
-  // Squirrel install/update/uninstall events are complete after the registry operation above.
-} else if (!lockAcquired) {
+// Markdown file associations are written by the Windows installer, not by the
+// application (see installer/windows/SoraWriter.iss). The app therefore has no
+// install/uninstall lifecycle arguments to intercept before acquiring the lock.
+if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   const initialOpenPath = firstMarkdownArgument(process.argv.slice(1));

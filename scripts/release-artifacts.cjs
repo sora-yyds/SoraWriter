@@ -21,13 +21,16 @@ function resolveReleaseArtifacts(repositoryRoot = path.resolve(__dirname, '..'))
     productName,
     version,
     packagedExecutable: path.join(repositoryRoot, 'out', `${productName}-win32-x64`, `${productName}.exe`),
+    // The installer file name deliberately avoids spaces: GitHub rewrites
+    // special characters in release asset names, which would break the
+    // installer lookup performed by the in-app updater.
     installer: path.join(
       repositoryRoot,
       'out',
       'make',
-      'squirrel.windows',
+      'inno',
       'x64',
-      `${productName}-${version} Setup.exe`,
+      `${productName}-${version}-Setup.exe`,
     ),
     portableArchive: path.join(
       repositoryRoot,

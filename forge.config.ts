@@ -1,7 +1,6 @@
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { MakerDeb } from '@electron-forge/maker-deb';
 import { MakerRpm } from '@electron-forge/maker-rpm';
-import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 
@@ -11,12 +10,10 @@ const config: ForgeConfig = {
     icon: 'assets/favicon.ico',
   },
   rebuildConfig: {},
+  // The Windows installer is built by Inno Setup from the packaged directory
+  // (see installer/windows/SoraWriter.iss and scripts/build-installer.cjs),
+  // so Forge only produces the packaged tree and the portable ZIP archive.
   makers: [
-    new MakerSquirrel({
-      authors: 'SoraWriter contributors',
-      description: 'An open-source, local-first Markdown editor.',
-      setupIcon: 'assets/favicon.ico',
-    }),
     new MakerZIP({}, ['win32']),
     new MakerDeb({}),
     new MakerRpm({}),

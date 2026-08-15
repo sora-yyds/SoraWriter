@@ -2,8 +2,6 @@
 
 > 此清单由 `npm run licenses:write` 根据 `package-lock.json` 生成。构建前会执行 `npm run check:licenses`，发现未知或未审核许可证时失败。
 
-Android 外壳的 Gradle 直接依赖及许可证见 [`android/THIRD_PARTY_LICENSES.md`](../android/THIRD_PARTY_LICENSES.md)，并由 `npm run check:android-licenses` 在验证构建前检查。
-
 锁文件版本：3
 
 ## 运行时直接依赖
@@ -15,7 +13,7 @@ Android 外壳的 Gradle 直接依赖及许可证见 [`android/THIRD_PARTY_LICEN
 | @tiptap/react | 2.27.2 | MIT |
 | codemirror | 6.0.2 | MIT |
 | highlight.js | 11.11.1 | BSD-3-Clause |
-| katex | 0.18.3 | MIT |
+| katex | 0.16.47 | MIT |
 | mdast-util-to-string | 4.0.0 | MIT |
 | mermaid | 11.16.1 | MIT |
 | react | 19.2.8 | MIT |
@@ -46,8 +44,8 @@ Android 外壳的 Gradle 直接依赖及许可证见 [`android/THIRD_PARTY_LICEN
 | CC-BY-3.0 | 1 |
 | CC-BY-4.0 | 1 |
 | CC0-1.0 | 1 |
-| ISC | 111 |
-| MIT | 831 |
+| ISC | 110 |
+| MIT | 818 |
 | Python-2.0 | 1 |
 | Unlicense | 1 |
 
