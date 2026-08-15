@@ -310,7 +310,9 @@ export function App() {
 
   const navigateToOutlineItem = (item: OutlineItem) => {
     const previewPane = previewPaneRef.current;
-    const target = globalThis.document.getElementById(`user-content-${item.id}`);
+    const target = controller.mode === 'live'
+      ? previewPane?.querySelector<HTMLElement>(`[data-md-block="heading"][data-md-start-offset="${item.startOffset}"]`)
+      : globalThis.document.getElementById(`user-content-${item.id}`);
     if (!previewPane || !target || !previewPane.contains(target)) {
       controller.editSourceRange(item.startOffset, item.endOffset);
       return;
@@ -718,7 +720,6 @@ export function App() {
               <InlineEditor
                 sourceText={document.sourceText}
                 onSourceTextChange={controller.applySourceText}
-                onEditSource={controller.editSourceRange}
                 locale={controller.locale}
                 documentPath={document.identity.filePath}
                 documentId={document.identity.documentId}

@@ -1,3 +1,5 @@
+import { restoreLineEndings } from '../core/source-text.js';
+
 export type InlineBlockKind = 'heading' | 'paragraph' | 'list-item' | 'blockquote' | 'placeholder';
 
 export interface InlineBlock {
@@ -9,14 +11,18 @@ export interface InlineBlock {
   level?: number;
   marker?: string;
   placeholderType?: string;
+  editorKind?: InlineSourceEditorKind;
+  language?: string;
   renderable?: boolean;
 }
+
+export type InlineSourceEditorKind = 'code' | 'mermaid' | 'math' | 'frontmatter' | 'source' | 'task-list' | 'projection';
 
 export type InlineMarkName = 'bold' | 'italic' | 'strike' | 'code' | 'link';
 
 export interface InlineMark {
   type: InlineMarkName;
-  attrs?: { href?: string };
+  attrs?: { href?: string; marker?: string };
 }
 
 export interface InlineSegment {
@@ -45,7 +51,12 @@ function splitLines(sourceText: string): Line[] {
   return lines;
 }
 
-function placeholderBlock(lines: Line[], placeholderType: string, renderable = true): InlineBlock {
+function placeholderBlock(
+  lines: Line[],
+  placeholderType: string,
+  renderable = true,
+  editorKind: InlineSourceEditorKind = 'source',
+): InlineBlock {
   const first = lines[0]!;
   const last = lines.at(-1)!;
   const sourceText = lines.map((line) => line.text).join('\n');
@@ -56,6 +67,7 @@ function placeholderBlock(lines: Line[], placeholderType: string, renderable = t
     sourceText,
     content: sourceText.slice(0, 120),
     placeholderType,
+    editorKind,
     renderable,
   };
 }
@@ -70,11 +82,76 @@ function closesRawHtmlBlock(lineText: string): boolean {
   return lineText.includes('-->') || /<\/[A-Za-z][A-Za-z0-9-]*\s*>/.test(lineText);
 }
 
+function rawHtmlBlockEnd(lines: Line[], startIndex: number): number {
+  const firstLine = lines[startIndex]!.text;
+  if (firstLine.trim().startsWith('<!--')) {
+    for (let candidate = startIndex; candidate < lines.length; candidate += 1) {
+      if (lines[candidate]!.text.includes('-->')) return candidate;
+    }
+    return startIndex;
+  }
+
+  const rootTag = /^\s*<([A-Za-z][A-Za-z0-9-]*)(?:\s|>)/.exec(firstLine)?.[1];
+  if (!rootTag || /\/>\s*$/.test(firstLine)) return startIndex;
+  const closingTag = new RegExp(`</${rootTag}\\s*>`, 'i');
+  for (let candidate = startIndex; candidate < lines.length; candidate += 1) {
+    if (closingTag.test(lines[candidate]!.text)) return candidate;
+  }
+  return closesRawHtmlBlock(firstLine) ? startIndex : startIndex;
+}
+
 function findClosingLine(lines: Line[], startIndex: number, marker: string): number | undefined {
   for (let candidate = startIndex + 1; candidate < lines.length; candidate += 1) {
     if (lines[candidate]!.text.trim() === marker) return candidate;
   }
   return undefined;
+}
+
+// CommonMark backslash escapes: a backslash before ASCII punctuation.
+const escapedPunctuationPattern = /\\[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
+
+const blockquoteLinePattern = /^\s*>/;
+const listItemLinePattern = /^\s*(?:[-+*]|\d+[.)])\s+/;
+const taskItemLinePattern = /^(?: {0,3})(?:[-+*]|\d{1,9}[.)])[ \t]+\[[ xX]\](?:[ \t]+|$)/;
+
+function inlineProjectionType(lineText: string): string | undefined {
+  if (/^\s*\[\^[^\]\n]+\]:/.test(lineText)) return '脚注定义';
+  if (/\[\^[^\]\n]+\]/.test(lineText)) return '脚注引用';
+  if (/!\[[^\]\n]*\]\(/.test(lineText)
+    || /(?:https?:\/\/|www\.)[^\s<]+/i.test(lineText)) {
+    return '内联渲染';
+  }
+  // A backslash escape has no mark either. Keeping it in the mark model would
+  // both show the backslash and let the escaped delimiter form a mark, so
+  // `\*text*` would render as italic in Live and as literal text in Split.
+  if (escapedPunctuationPattern.test(lineText)) return '内联渲染';
+  return undefined;
+}
+
+function collectListLines(lines: Line[], startIndex: number): { lines: Line[]; endIndex: number } {
+  const collected = [lines[startIndex]!];
+  let endIndex = startIndex;
+  for (let candidate = startIndex + 1; candidate < lines.length;) {
+    const line = lines[candidate]!;
+    if (listItemLinePattern.test(line.text) || /^\s+\S/.test(line.text)) {
+      collected.push(line);
+      endIndex = candidate;
+      candidate += 1;
+      continue;
+    }
+    if (line.text.trim()) break;
+
+    let nextContent = candidate + 1;
+    while (nextContent < lines.length && !lines[nextContent]!.text.trim()) nextContent += 1;
+    const continuation = lines[nextContent];
+    if (!continuation || (!listItemLinePattern.test(continuation.text) && !/^\s+\S/.test(continuation.text))) break;
+    while (candidate < nextContent) {
+      collected.push(lines[candidate]!);
+      endIndex = candidate;
+      candidate += 1;
+    }
+  }
+  return { lines: collected, endIndex };
 }
 
 export function parseInlineBlocks(sourceText: string): InlineBlock[] {
@@ -102,19 +179,27 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
     const fence = /^\s*(```+|~~~+)(.*)$/.exec(line.text);
     if (fence) {
       const marker = fence[1] ?? '```';
+      const language = (fence[2] ?? '').trim().toLowerCase();
       const fenceLines = [line];
       for (index += 1; index < lines.length; index += 1) {
         fenceLines.push(lines[index]!);
         if (lines[index]!.text.trim().startsWith(marker)) break;
       }
-      blocks.push(placeholderBlock(fenceLines, '代码块/图表'));
+      blocks.push(placeholderBlock(
+        fenceLines,
+        language === 'mermaid' ? '图表' : '代码块',
+        true,
+        language === 'mermaid' ? 'mermaid' : 'code',
+      ));
+      blocks.at(-1)!.language = language;
       continue;
     }
 
     if (line.text.trim() === '---') {
       const closingIndex = index === firstContentLineIndex ? findClosingLine(lines, index, '---') : undefined;
       if (closingIndex !== undefined) {
-        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), 'Front Matter', false));
+        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), 'Front Matter', true, 'frontmatter'));
+        blocks.at(-1)!.language = 'yaml';
         index = closingIndex;
       } else {
         blocks.push(placeholderBlock([line], '复杂 Markdown 块'));
@@ -126,51 +211,43 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
       const isSingleLineFormula = /^\s*\$\$.+\$\$\s*$/.test(line.text);
       const closingIndex = isSingleLineFormula ? index : findClosingLine(lines, index, '$$');
       if (closingIndex !== undefined) {
-        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), '数学公式'));
+        blocks.push(placeholderBlock(lines.slice(index, closingIndex + 1), '数学公式', true, 'math'));
         index = closingIndex;
       } else {
-        blocks.push(placeholderBlock([line], '数学公式'));
+        blocks.push(placeholderBlock([line], '数学公式', true, 'math'));
       }
       continue;
     }
 
     if (looksLikeRawHtml(line.text)) {
-      const htmlLines = [line];
-      if (!closesRawHtmlBlock(line.text)) {
-        for (index += 1; index < lines.length; index += 1) {
-          const nextLine = lines[index]!;
-          if (!nextLine.text.trim()) break;
-          htmlLines.push(nextLine);
-          if (closesRawHtmlBlock(nextLine.text)) break;
-        }
+      const closingIndex = rawHtmlBlockEnd(lines, index);
+      const htmlLines = lines.slice(index, closingIndex + 1);
+      index = closingIndex;
+      blocks.push(placeholderBlock(htmlLines, '原始 HTML', true));
+      continue;
+    }
+
+    if (listItemLinePattern.test(line.text)) {
+      const list = collectListLines(lines, index);
+      const contentLines = list.lines.filter((candidate) => candidate.text.trim());
+      const isTaskList = contentLines.length > 0 && contentLines.every((candidate) => taskItemLinePattern.test(candidate.text));
+      blocks.push(placeholderBlock(
+        list.lines,
+        isTaskList ? '任务列表' : '列表',
+        true,
+        isTaskList ? 'task-list' : 'source',
+      ));
+      index = list.endIndex;
+      continue;
+    }
+
+    if (blockquoteLinePattern.test(line.text)) {
+      const quoteLines = [line];
+      while (index + 1 < lines.length && blockquoteLinePattern.test(lines[index + 1]!.text)) {
+        index += 1;
+        quoteLines.push(lines[index]!);
       }
-      blocks.push(placeholderBlock(htmlLines, '原始 HTML', false));
-      continue;
-    }
-
-    const listItem = /^(\s*(?:[-+*]|\d+[.)])\s+)(.*)$/.exec(line.text);
-    if (listItem) {
-      blocks.push({
-        kind: 'list-item',
-        startOffset: line.startOffset,
-        endOffset: line.endOffset,
-        sourceText: line.text,
-        content: listItem[2] ?? '',
-        marker: listItem[1] ?? '- ',
-      });
-      continue;
-    }
-
-    const blockquote = /^(\s*>\s?)(.*)$/.exec(line.text);
-    if (blockquote) {
-      blocks.push({
-        kind: 'blockquote',
-        startOffset: line.startOffset,
-        endOffset: line.endOffset,
-        sourceText: line.text,
-        content: blockquote[2] ?? '',
-        marker: blockquote[1] ?? '> ',
-      });
+      blocks.push(placeholderBlock(quoteLines, '引用'));
       continue;
     }
 
@@ -181,6 +258,12 @@ export function parseInlineBlocks(sourceText: string): InlineBlock[] {
         tableLines.push(lines[index]!);
       }
       blocks.push(placeholderBlock(tableLines, '复杂 Markdown 块'));
+      continue;
+    }
+
+    const projectionType = inlineProjectionType(line.text);
+    if (projectionType) {
+      blocks.push(placeholderBlock([line], projectionType, true, 'projection'));
       continue;
     }
 
@@ -229,6 +312,19 @@ export function parseInlineSegments(markdown: string): InlineSegment[] {
       }
     }
 
+    const boldItalic = rest.match(/^(\*\*\*|___)(.+?)\1/);
+    if (boldItalic) {
+      const outer = boldItalic[1] ?? '***';
+      const boldMarker = outer === '***' ? '**' : '__';
+      const italicMarker = outer === '***' ? '*' : '_';
+      pushSegment(segments, boldItalic[2] ?? '', [
+        { type: 'bold', attrs: { marker: boldMarker } },
+        { type: 'italic', attrs: { marker: italicMarker } },
+      ]);
+      cursor += boldItalic[0].length;
+      continue;
+    }
+
     const mark = rest.match(/^(\*\*|__|~~|`|\*|_)(.+?)\1/);
     if (mark) {
       const marker = mark[1] ?? '';
@@ -240,7 +336,7 @@ export function parseInlineSegments(markdown: string): InlineSegment[] {
           : marker === '`'
             ? 'code'
             : 'italic';
-      pushSegment(segments, text, [{ type }]);
+      pushSegment(segments, text, [{ type, attrs: { marker } }]);
       cursor += mark[0].length;
       continue;
     }
@@ -257,8 +353,8 @@ export function serializeInlineSegments(segments: InlineSegment[]): string {
   return segments.map((segment) => {
     let value = segment.text;
     for (const mark of [...segment.marks].reverse()) {
-      if (mark.type === 'bold') value = `**${value}**`;
-      else if (mark.type === 'italic') value = `*${value}*`;
+      if (mark.type === 'bold') { const marker = mark.attrs?.marker ?? '**'; value = `${marker}${value}${marker}`; }
+      else if (mark.type === 'italic') { const marker = mark.attrs?.marker ?? '*'; value = `${marker}${value}${marker}`; }
       else if (mark.type === 'strike') value = `~~${value}~~`;
       else if (mark.type === 'code') value = `\`${value}\``;
       else if (mark.type === 'link' && mark.attrs?.href) value = `[${value}](${mark.attrs.href})`;
@@ -275,4 +371,67 @@ export function applyInlineBlockEdit(sourceText: string, block: InlineBlock, con
     marker: block.marker,
   });
   return `${sourceText.slice(0, block.startOffset)}${replacement}${sourceText.slice(block.endOffset)}`;
+}
+
+export function applyInlineSourceRangeEdit(
+  sourceText: string,
+  startOffset: number,
+  endOffset: number,
+  nextNormalizedSource: string,
+): string {
+  const previousSource = sourceText.slice(startOffset, endOffset);
+  const replacement = restoreLineEndings(nextNormalizedSource, previousSource);
+  return `${sourceText.slice(0, startOffset)}${replacement}${sourceText.slice(endOffset)}`;
+}
+
+function fencedBodyRange(normalizedSource: string): { from: number; to: number } | undefined {
+  const firstBreak = normalizedSource.indexOf('\n');
+  const lastBreak = normalizedSource.lastIndexOf('\n');
+  if (firstBreak < 0 || lastBreak <= firstBreak) return undefined;
+  const closingLine = normalizedSource.slice(lastBreak + 1).trim();
+  if (!/^(?:```+|~~~+)\s*$/.test(closingLine)) return undefined;
+  return { from: firstBreak + 1, to: lastBreak };
+}
+
+function frontMatterBodyRange(normalizedSource: string): { from: number; to: number } | undefined {
+  const firstBreak = normalizedSource.indexOf('\n');
+  const lastBreak = normalizedSource.lastIndexOf('\n');
+  if (firstBreak < 0 || lastBreak <= firstBreak || normalizedSource.slice(lastBreak + 1).trim() !== '---') return undefined;
+  return { from: firstBreak + 1, to: lastBreak };
+}
+
+export function shouldExitInlineSourceEditor(
+  value: string,
+  selectionStart: number,
+  selectionEnd: number,
+): boolean {
+  if (selectionStart !== selectionEnd) return false;
+  if (selectionEnd !== value.length) return false;
+  return value.endsWith('\n');
+}
+
+export function inlineSourceEditorValue(rawBlockSource: string, editorKind: InlineSourceEditorKind): string {
+  const normalized = rawBlockSource.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  if (editorKind !== 'code' && editorKind !== 'mermaid' && editorKind !== 'frontmatter') return normalized;
+  const range = editorKind === 'frontmatter' ? frontMatterBodyRange(normalized) : fencedBodyRange(normalized);
+  return range ? normalized.slice(range.from, range.to) : normalized;
+}
+
+export function applyInlineEditorEdit(
+  sourceText: string,
+  startOffset: number,
+  endOffset: number,
+  nextEditorValue: string,
+  editorKind: InlineSourceEditorKind,
+): string {
+  const previousRawSource = sourceText.slice(startOffset, endOffset);
+  if (editorKind !== 'code' && editorKind !== 'mermaid' && editorKind !== 'frontmatter') {
+    return applyInlineSourceRangeEdit(sourceText, startOffset, endOffset, nextEditorValue);
+  }
+
+  const normalized = previousRawSource.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  const range = editorKind === 'frontmatter' ? frontMatterBodyRange(normalized) : fencedBodyRange(normalized);
+  if (!range) return applyInlineSourceRangeEdit(sourceText, startOffset, endOffset, nextEditorValue);
+  const nextNormalizedSource = `${normalized.slice(0, range.from)}${nextEditorValue}${normalized.slice(range.to)}`;
+  return applyInlineSourceRangeEdit(sourceText, startOffset, endOffset, nextNormalizedSource);
 }

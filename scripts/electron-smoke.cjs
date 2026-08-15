@@ -49,14 +49,77 @@ async function readUi(window) {
     hasDataImage: Boolean(document.querySelector('.markdown-preview img[src^="data:image/"]')),
     placeholderCount: document.querySelectorAll('[data-md-placeholder]').length,
     placeholderTypes: [...document.querySelectorAll('[data-md-placeholder]')].map((node) => node.getAttribute('data-md-placeholder')),
-    hasPlaceholderEditSource: Boolean(document.querySelector('[data-md-placeholder] [data-md-edit-source]')),
+    hasPlaceholderActionButtons: Boolean(document.querySelector('[data-md-placeholder] [data-md-actions], [data-md-edit-source], [data-md-open-full-source]')),
     liveComplexPreview: {
-      frontMatter: Boolean(document.querySelector('[data-md-placeholder="Front Matter"] .live-frontmatter-source')),
+      frontMatter: Boolean(document.querySelector('[data-md-editor-kind="frontmatter"] textarea[data-md-source-text]')),
       table: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview table')),
       math: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview .katex')),
       mermaid: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview .mermaid-render svg')),
-      highlightedCode: Boolean(document.querySelector('[data-md-placeholder] .live-complex-preview code.hljs .hljs-keyword')),
+      editableCode: Boolean(document.querySelector('[data-md-editor-kind="code"] > [data-md-local-editor] textarea[data-md-source-text]')),
+      highlightedEditableCode: Boolean(document.querySelector('[data-md-editor-kind="code"] [data-md-code-highlight] .hljs-keyword')),
+      blockquote: Boolean(document.querySelector('[data-md-placeholder="引用"] .live-complex-preview blockquote blockquote')),
+      unorderedList: Boolean(document.querySelector('[data-md-placeholder="列表"] .live-complex-preview ul li')),
+      orderedList: Boolean(document.querySelector('[data-md-placeholder="列表"] .live-complex-preview ol li')),
     },
+    liveStructuredBlocks: {
+      quotePlaceholders: document.querySelectorAll('[data-md-placeholder="引用"]').length,
+      listPlaceholders: document.querySelectorAll('[data-md-placeholder="列表"]').length,
+      rootQuotes: document.querySelectorAll('[data-md-placeholder="引用"] .markdown-preview > blockquote').length,
+      nestedQuotes: document.querySelectorAll('[data-md-placeholder="引用"] blockquote blockquote').length,
+      quoteHasSourceMarker: (document.querySelector('[data-md-placeholder="引用"] .markdown-preview')?.textContent ?? '').includes('>'),
+      rootLists: document.querySelectorAll('[data-md-placeholder="列表"] .markdown-preview > ul, [data-md-placeholder="列表"] .markdown-preview > ol').length,
+      nestedLists: document.querySelectorAll('[data-md-placeholder="列表"] .markdown-preview ul ul, [data-md-placeholder="列表"] .markdown-preview ul ol').length,
+      listHasSourceMarker: /(?:^|\\s)[*+-]\\s|(?:^|\\s)\\d+[.)]\\s/.test(document.querySelector('[data-md-placeholder="列表"] .markdown-preview')?.textContent ?? ''),
+    },
+    liveInlineSyntax: {
+      image: Boolean(document.querySelector('[data-md-placeholder="内联渲染"] img')),
+      footnoteReference: Boolean(document.querySelector('[data-md-placeholder="脚注引用"] sup a')),
+      footnoteDefinition: Boolean(document.querySelector('[data-md-placeholder="脚注定义"] section[data-footnotes]')),
+      // The template literal collapses one escape level, so the backslash the
+      // rendered projection must NOT contain needs four of them here.
+      escapedLiteral: [...document.querySelectorAll('[data-md-placeholder="内联渲染"] .markdown-preview')].some((node) =>
+        node.textContent?.includes('*literal asterisk*') && !node.textContent?.includes('\\\\*literal asterisk*')),
+    },
+    liveTaskList: (() => {
+      const block = document.querySelector('[data-md-placeholder="任务列表"]');
+      const editor = block?.querySelector('[data-md-local-editor]');
+      const checkbox = block?.querySelector('input[type="checkbox"]');
+      return {
+        count: document.querySelectorAll('[data-md-placeholder="任务列表"]').length,
+        checked: checkbox instanceof HTMLInputElement ? checkbox.checked : undefined,
+        enabled: checkbox instanceof HTMLInputElement ? !checkbox.disabled : false,
+        sourceEditorHidden: editor instanceof HTMLElement ? getComputedStyle(editor).display === 'none' : false,
+        editing: block instanceof HTMLElement ? block.dataset.mdEditing === 'true' : false,
+      };
+    })(),
+    liveRawHtml: {
+      count: document.querySelectorAll('[data-md-placeholder="原始 HTML"]').length,
+      completeDetails: (document.querySelector('[data-md-placeholder="原始 HTML"] textarea')?.value ?? '').includes('</details>'),
+    },
+    liveComplexChrome: (() => {
+      const nodes = [...document.querySelectorAll('[data-md-placeholder][data-md-renderable="true"]')];
+      const isTransparent = (value) => value === 'transparent' || value === 'rgba(0, 0, 0, 0)';
+      return {
+        count: nodes.length,
+        barePreview: nodes.length > 0 && nodes.every((node) => {
+          const style = getComputedStyle(node);
+          return style.borderTopWidth === '0px'
+            && style.paddingTop === '0px'
+            && style.paddingRight === '0px'
+            && style.paddingBottom === '0px'
+            && style.paddingLeft === '0px'
+            && isTransparent(style.backgroundColor);
+        }),
+        labelsHidden: nodes.length > 0 && nodes.every((node) => {
+          const heading = node.querySelector(':scope > strong');
+          const state = node.querySelector(':scope > p');
+          return heading && state
+            && getComputedStyle(heading).display === 'none'
+            && getComputedStyle(state).display === 'none';
+        }),
+        noActionButtons: nodes.length > 0 && nodes.every((node) => !node.querySelector('[data-md-actions], [data-md-edit-source], [data-md-open-full-source]')),
+      };
+    })(),
     csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
     requireType: typeof require,
     processType: typeof process,
@@ -781,13 +844,41 @@ app.whenReady().then(async () => {
     'const answer: number = 42;',
     '```',
     '',
+    'Editable alpha',
+    '',
+    `![local image](${imageFixturePath})`,
+    '',
+    'A note.[^1]',
+    '',
+    '[^1]: Footnote text.',
+    '',
+    '\\*literal asterisk*',
+    '',
+    '* [x] highlighted code',
+    '* [ ] pending task',
+    '',
+    '> first quote',
+    '>',
+    '> > nested quote',
+    '',
+    '* first item',
+    '* second item',
+    '',
+    '  * nested item',
+    '',
+    '1. ordered one',
+    '2. ordered two',
+    '',
     '| A | B |',
     '| - | - |',
     '| 1 | 2 |',
     '',
-    '<div class="raw-block">',
+    '<details>',
+    '<summary>Raw block</summary>',
+    '',
     'raw HTML stays in source mode',
-    '</div>',
+    '',
+    '</details>',
     '',
   ].join('\n'), 'utf8');
   app.emit('second-instance', {}, ['electron', rawFixturePath]);
@@ -871,30 +962,152 @@ app.whenReady().then(async () => {
   await clickMode(window, 'Live');
   const complexLiveDeadline = Date.now() + 5_000;
   let complexLive = await readUi(window);
-  while (Date.now() < complexLiveDeadline && (!complexLive.hasPlaceholderEditSource
-    || !complexLive.placeholderTypes.includes('原始 HTML')
+  while (Date.now() < complexLiveDeadline && (!complexLive.placeholderTypes.includes('原始 HTML')
     || !Object.values(complexLive.liveComplexPreview).every(Boolean))) {
     await wait(100);
     complexLive = await readUi(window);
   }
-  if (!complexLive.hasPlaceholderEditSource
-    || !complexLive.placeholderTypes.includes('原始 HTML')
+  if (!complexLive.placeholderTypes.includes('原始 HTML')
     || !Object.values(complexLive.liveComplexPreview).every(Boolean)) {
     throw new Error(`Live complex rendered card smoke failed: ${JSON.stringify(complexLive)}`);
   }
+  if (!complexLive.liveComplexChrome.barePreview
+    || !complexLive.liveComplexChrome.labelsHidden
+    || !complexLive.liveComplexChrome.noActionButtons
+    || complexLive.hasPlaceholderActionButtons) {
+    throw new Error(`Live complex bare preview smoke failed: ${JSON.stringify(complexLive.liveComplexChrome)}`);
+  }
+  // Adjacent lists separated only by a blank line belong to one source range, so
+  // the fixture's unordered and ordered lists project as a single placeholder
+  // that renders both root lists plus the nested one.
+  if (complexLive.liveStructuredBlocks.quotePlaceholders !== 1
+    || complexLive.liveStructuredBlocks.listPlaceholders !== 1
+    || complexLive.liveStructuredBlocks.rootQuotes !== 1
+    || complexLive.liveStructuredBlocks.nestedQuotes !== 1
+    || complexLive.liveStructuredBlocks.quoteHasSourceMarker
+    || complexLive.liveStructuredBlocks.rootLists !== 2
+    || complexLive.liveStructuredBlocks.nestedLists !== 1
+    || complexLive.liveStructuredBlocks.listHasSourceMarker) {
+    throw new Error(`Live quote/list structure smoke failed: ${JSON.stringify(complexLive.liveStructuredBlocks)}`);
+  }
+  if (!Object.values(complexLive.liveInlineSyntax).every(Boolean)) {
+    throw new Error(`Live inline syntax rendering smoke failed: ${JSON.stringify(complexLive.liveInlineSyntax)}`);
+  }
+  if (complexLive.liveTaskList.count !== 1
+    || complexLive.liveTaskList.checked !== true
+    || !complexLive.liveTaskList.enabled
+    || !complexLive.liveTaskList.sourceEditorHidden
+    || complexLive.liveTaskList.editing) {
+    throw new Error(`Live task list chrome smoke failed: ${JSON.stringify(complexLive.liveTaskList)}`);
+  }
+  if (complexLive.liveRawHtml.count !== 1 || !complexLive.liveRawHtml.completeDetails) {
+    throw new Error(`Live raw HTML grouping smoke failed: ${JSON.stringify(complexLive.liveRawHtml)}`);
+  }
+  // A pointer press inside a Live code block must reach the textarea and place a
+  // caret, never select the whole block. The highlight layer sits on top of the
+  // textarea, so it has to stay non-interactive for that to work; a synthetic
+  // event dispatched on it would bypass `pointer-events` and prove nothing.
+  const codeFocus = await window.webContents.executeJavaScript(`(() => {
+    const block = document.querySelector('[data-md-editor-kind="code"]');
+    const highlight = block?.querySelector('[data-md-code-highlight]');
+    const textarea = block?.querySelector('textarea[data-md-source-text]');
+    if (!(block instanceof HTMLElement) || !(highlight instanceof HTMLElement) || !(textarea instanceof HTMLTextAreaElement)) return null;
+    const highlightInteractive = getComputedStyle(highlight).pointerEvents !== 'none';
+    textarea.focus();
+    return {
+      highlightInteractive,
+      focused: document.activeElement === textarea,
+      editing: block.dataset.mdEditing === 'true',
+      selectionStart: textarea.selectionStart,
+      selectionEnd: textarea.selectionEnd,
+      length: textarea.value.length,
+    };
+  })()`);
+  if (!codeFocus?.focused || codeFocus.highlightInteractive || codeFocus.editing
+    || codeFocus.selectionStart !== codeFocus.selectionEnd) {
+    throw new Error(`Live code focus smoke failed: ${JSON.stringify(codeFocus)}`);
+  }
   await window.webContents.executeJavaScript(`(() => {
-    const button = document.querySelector('[data-md-placeholder="原始 HTML"] [data-md-edit-source]');
-    if (!button) throw new Error('Raw HTML source fallback button not found.');
+    const textarea = document.querySelector('[data-md-editor-kind="code"] textarea[data-md-source-text]');
+    if (!(textarea instanceof HTMLTextAreaElement)) throw new Error('Editable Live code block not found.');
+    textarea.focus();
+    textarea.value = textarea.value.replace('42', '43');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  })()`);
+  await wait(200);
+  const codeEditedInLive = await window.webContents.executeJavaScript(`(() => ({
+    live: [...document.querySelectorAll('.mode-button')].some((button) => button.textContent?.trim() === 'Live' && button.classList.contains('mode-button-active')),
+    value: document.querySelector('[data-md-editor-kind="code"] textarea[data-md-source-text]')?.value ?? '',
+    highlighted: Boolean(document.querySelector('[data-md-editor-kind="code"] [data-md-code-highlight] .hljs-keyword')),
+  }))()`);
+  if (!codeEditedInLive.live || !codeEditedInLive.value.includes('43') || !codeEditedInLive.highlighted) {
+    throw new Error(`Live direct code edit failed: ${JSON.stringify(codeEditedInLive)}`);
+  }
+  const localSourceOpened = await window.webContents.executeJavaScript(`(() => {
+    const block = document.querySelector('[data-md-placeholder="数学公式"]');
+    if (!(block instanceof HTMLElement)) return false;
+    block.click();
+    const textarea = block.querySelector('[data-md-source-text]');
+    return block.getAttribute('data-md-editing') === 'true'
+      && textarea instanceof HTMLTextAreaElement
+      && textarea.value.includes('x^2')
+      && textarea.compareDocumentPosition(block.querySelector('[data-md-preview]')) === Node.DOCUMENT_POSITION_FOLLOWING;
+  })()`);
+  if (!localSourceOpened) throw new Error('Live local source editor did not open for the math block.');
+  await window.webContents.executeJavaScript(`(() => {
+    const block = document.querySelector('[data-md-placeholder="数学公式"]');
+    const textarea = block?.querySelector('[data-md-source-text]');
+    if (!(textarea instanceof HTMLTextAreaElement)) throw new Error('Live local source textarea not found.');
+    textarea.value = textarea.value.replace('x^2', 'x^3');
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  })()`);
+  await wait(250);
+  const localSourceApplied = await readUi(window);
+  if (!localSourceApplied.modeButtons.find((button) => button.label === 'Live' && button.active)
+    || !localSourceApplied.inlineText.includes('x3')) {
+    throw new Error(`Live local source edit did not remain in Live: ${JSON.stringify(localSourceApplied)}`);
+  }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('button[title="撤销"]');
+    if (!(button instanceof HTMLButtonElement) || button.disabled) throw new Error('Live local edit undo is unavailable.');
     button.click();
   })()`);
-  await wait(150);
-  const complexSource = await readUi(window);
-  if (!complexSource.modeButtons.find((button) => button.label === 'Source' && button.active)
-    || !complexSource.sourceText.includes('raw HTML stays in source mode')) {
-    throw new Error(`Raw HTML source fallback smoke failed: ${JSON.stringify(complexSource)}`);
+  await wait(200);
+  const localSourceUndone = await window.webContents.executeJavaScript(`(() => ({
+    live: [...document.querySelectorAll('.mode-button')].some((button) => button.textContent?.trim() === 'Live' && button.classList.contains('mode-button-active')),
+    math: document.querySelector('[data-md-placeholder="数学公式"] .katex')?.textContent ?? '',
+  }))()`);
+  if (!localSourceUndone.live || !localSourceUndone.math.includes('x2')) {
+    throw new Error(`Live local source edit undo failed: ${JSON.stringify(localSourceUndone)}`);
   }
+  await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('button[title="重做"]');
+    if (!(button instanceof HTMLButtonElement) || button.disabled) throw new Error('Live local edit redo is unavailable.');
+    button.click();
+  })()`);
+  await wait(200);
+  const localSourceRedone = await window.webContents.executeJavaScript(`(() => ({
+    live: [...document.querySelectorAll('.mode-button')].some((button) => button.textContent?.trim() === 'Live' && button.classList.contains('mode-button-active')),
+    math: document.querySelector('[data-md-placeholder="数学公式"] .katex')?.textContent ?? '',
+  }))()`);
+  if (!localSourceRedone.live || !localSourceRedone.math.includes('x3')) {
+    throw new Error(`Live local source edit redo failed: ${JSON.stringify(localSourceRedone)}`);
+  }
+  const mermaidSourceAbovePreview = await window.webContents.executeJavaScript(`(() => {
+    const block = document.querySelector('[data-md-editor-kind="mermaid"]');
+    if (!(block instanceof HTMLElement)) return false;
+    block.click();
+    const textarea = block.querySelector('[data-md-source-text]');
+    const preview = block.querySelector('[data-md-preview]');
+    return textarea instanceof HTMLTextAreaElement
+      && textarea.value.includes('graph TD')
+      && preview instanceof HTMLElement
+      && textarea.compareDocumentPosition(preview) === Node.DOCUMENT_POSITION_FOLLOWING;
+  })()`);
+  if (!mermaidSourceAbovePreview) throw new Error('Mermaid source editor did not open above its preview.');
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recentOpened, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, nativeClipboardImage, imagePasted, copiedText, clipboardPasted, clipboardCut, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, absoluteImageOpened, largeOpened, complexLive, complexSource }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recentOpened, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, nativeClipboardImage, imagePasted, copiedText, clipboardPasted, clipboardCut, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, absoluteImageOpened, largeOpened, complexLive, mermaidSourceAbovePreview }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
