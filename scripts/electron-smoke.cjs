@@ -72,6 +72,7 @@ async function readUi(window) {
       listHasSourceMarker: /(?:^|\\s)[*+-]\\s|(?:^|\\s)\\d+[.)]\\s/.test(document.querySelector('[data-md-placeholder="列表"] .markdown-preview')?.textContent ?? ''),
     },
     liveInlineSyntax: {
+      math: Boolean(document.querySelector('[data-md-placeholder="内联渲染"] .katex')),
       image: Boolean(document.querySelector('[data-md-placeholder="内联渲染"] img')),
       footnoteReference: Boolean(document.querySelector('[data-md-placeholder="脚注引用"] sup a')),
       footnoteDefinition: Boolean(document.querySelector('[data-md-placeholder="脚注定义"] section[data-footnotes]')),
@@ -845,6 +846,8 @@ app.whenReady().then(async () => {
     '```',
     '',
     'Editable alpha',
+    '',
+    'Energy is $E = mc^2$.',
     '',
     `![local image](${imageFixturePath})`,
     '',

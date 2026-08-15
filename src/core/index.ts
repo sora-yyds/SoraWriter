@@ -1,4 +1,5 @@
 export * from './document.js';
+export * from './inline-math.js';
 export * from './markdown.js';
 export * from './performance.js';
 export * from './source-text.js';

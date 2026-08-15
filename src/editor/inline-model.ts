@@ -1,3 +1,4 @@
+import { hasInlineMath } from '../core/inline-math.js';
 import { restoreLineEndings } from '../core/source-text.js';
 
 export type InlineBlockKind = 'heading' | 'paragraph' | 'list-item' | 'blockquote' | 'placeholder';
@@ -121,6 +122,10 @@ function inlineProjectionType(lineText: string): string | undefined {
     || /(?:https?:\/\/|www\.)[^\s<]+/i.test(lineText)) {
     return '内联渲染';
   }
+  // Inline math cannot survive the inline mark model: `$...$` has no mark and
+  // would stay visible as literal source. Detection matches the renderer's own
+  // tokenizer so Live and Split agree on which paragraphs contain math.
+  if (hasInlineMath(lineText)) return '内联渲染';
   // A backslash escape has no mark either. Keeping it in the mark model would
   // both show the backslash and let the escaped delimiter form a mark, so
   // `\*text*` would render as italic in Live and as literal text in Split.

@@ -101,6 +101,52 @@ describe('inline source model', () => {
     expect(blocks[1]).toMatchObject({ kind: 'paragraph', content: 'After' });
   });
 
+  it('projects inline math while keeping escapes editable inside a paragraph', () => {
+    const source = [
+      'Energy is $E = mc^2$.',
+      '![logo](./logo.png)',
+      'A note.[^1]',
+      '[^1]: Footnote text.',
+      '\\*literal asterisk*',
+      'https://example.com',
+    ].join('\n');
+    const blocks = parseInlineBlocks(source);
+
+    expect(blocks.map((block) => block.placeholderType)).toEqual([
+      '内联渲染',
+      '内联渲染',
+      '脚注引用',
+      '脚注定义',
+      '内联渲染',
+      '内联渲染',
+    ]);
+    expect(blocks[0]).toMatchObject({
+      kind: 'placeholder',
+      editorKind: 'projection',
+      sourceText: 'Energy is $E = mc^2$.',
+    });
+    // A backslash escape has no inline mark, so the mark model would keep the
+    // backslash visible and still let the escaped `*` form an italic run.
+    expect(blocks[4]).toMatchObject({
+      kind: 'placeholder',
+      editorKind: 'projection',
+      sourceText: '\\*literal asterisk*',
+    });
+  });
+
+  it('leaves currency and code spans as editable paragraphs', () => {
+    const source = [
+      'The price is $5.',
+      'Code `$x$` only.',
+    ].join('\n');
+    const blocks = parseInlineBlocks(source);
+
+    expect(blocks.map((block) => block.kind)).toEqual(['paragraph', 'paragraph']);
+    for (const block of blocks) {
+      expect(serializeInlineSegments(parseInlineSegments(block.content))).toBe(block.content);
+    }
+  });
+
   it('exits a local source editor only from an empty trailing line', () => {
     expect(shouldExitInlineSourceEditor('x^2', 3, 3)).toBe(false);
     expect(shouldExitInlineSourceEditor('x^2\n', 4, 4)).toBe(true);
