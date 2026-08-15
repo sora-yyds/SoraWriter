@@ -20,7 +20,7 @@ import {
   saveRecoverySnapshot,
 } from './platform/recovery.js';
 import { registerMarkdownFileAssociations, squirrelLifecycleEvent, unregisterMarkdownFileAssociations } from './platform/file-associations.js';
-import { isSettingsPatch, loadSettings, revokeRawHtmlDocument, touchRecentFile, trustRawHtmlDocument, updateSettings } from './platform/settings.js';
+import { isSettingsPatch, loadSettings, touchRecentFile, updateSettings } from './platform/settings.js';
 import { exportDiagnostics, writeLog } from './platform/logger.js';
 import { checkForUpdates, downloadVerifiedInstaller, type UpdateInfo } from './platform/updater.js';
 import { resolveWindowPlacement, type PersistedWindowState } from './platform/window-state.js';
@@ -500,16 +500,6 @@ if (squirrelLifecycleHandled) {
     ipcMain.handle('settings:update', async (_event, patch: unknown) => {
       if (!isSettingsPatch(patch)) throw new Error('The settings patch contains an unsupported value.');
       return updateSettings(app.getPath('userData'), patch);
-    });
-
-    ipcMain.handle('settings:trust-raw-html', async (_event, key: unknown) => {
-      if (typeof key !== 'string' || key.length < 3 || key.length > 500) throw new Error('A document trust key is required.');
-      return trustRawHtmlDocument(app.getPath('userData'), key);
-    });
-
-    ipcMain.handle('settings:revoke-raw-html', async (_event, key: unknown) => {
-      if (typeof key !== 'string' || key.length < 3 || key.length > 500) throw new Error('A document trust key is required.');
-      return revokeRawHtmlDocument(app.getPath('userData'), key);
     });
 
     ipcMain.handle('recovery:list', () => listRecoverySnapshots(app.getPath('userData')));

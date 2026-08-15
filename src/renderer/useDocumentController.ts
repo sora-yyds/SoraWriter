@@ -26,11 +26,6 @@ const createDocumentId = (): string => globalThis.crypto.randomUUID();
 const isUnsaved = (snapshot: DocumentSnapshot): boolean =>
   ['dirty', 'saving', 'save-failed', 'external-conflict'].includes(snapshot.document.status);
 
-const rawHtmlTrustKey = (document: SourceDocument): string | undefined =>
-  document.identity.filePath && document.version.contentHash
-    ? `${document.identity.filePath}#${document.version.contentHash}`
-    : undefined;
-
 export function useDocumentController() {
   const sessionRef = useRef(new DocumentSession(createNewDocument(createDocumentId())));
   const [snapshot, setSnapshot] = useState(() => sessionRef.current.snapshot);
@@ -39,13 +34,13 @@ export function useDocumentController() {
   const [operationError, setOperationError] = useState<string>();
   const [theme, setThemeState] = useState<'system' | 'light' | 'dark'>('system');
   const [autoSaveEnabled, setAutoSaveState] = useState(false);
+  const [extendedHtmlEnabled, setExtendedHtmlEnabled] = useState(false);
   const [snapshotDebounceMs, setSnapshotDebounceMs] = useState(1_500);
   const [snapshotMaxPerDocument, setSnapshotMaxPerDocument] = useState(10);
   const [snapshotRetentionDays, setSnapshotRetentionDays] = useState(7);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo>();
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>([]);
   const [recoverySnapshots, setRecoverySnapshots] = useState<RecoverySnapshot[]>([]);
-  const [trustedRawHtmlKeys, setTrustedRawHtmlKeys] = useState<string[]>([]);
   const [externalConflict, setExternalConflict] = useState<{ sourceText?: string; fingerprint?: VersionFingerprint; deleted: boolean }>();
   const [showConflictDiff, setShowConflictDiff] = useState(false);
   const [sourceSelection, setSourceSelection] = useState<{ from: number; to: number }>();
@@ -70,10 +65,10 @@ export function useDocumentController() {
       setModeState(settings.defaultMode);
       setThemeState(settings.theme);
       setAutoSaveState(settings.autoSaveEnabled);
+      setExtendedHtmlEnabled(settings.extendedHtmlEnabled);
       setSnapshotDebounceMs(settings.snapshotDebounceMs);
       setSnapshotMaxPerDocument(settings.snapshotMaxPerDocument);
       setSnapshotRetentionDays(settings.snapshotRetentionDays);
-      setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
     });
     void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
   }, []);
@@ -324,10 +319,10 @@ export function useDocumentController() {
     setModeState(settings.defaultMode);
     setThemeState(settings.theme);
     setAutoSaveState(settings.autoSaveEnabled);
+    setExtendedHtmlEnabled(settings.extendedHtmlEnabled);
     setSnapshotDebounceMs(settings.snapshotDebounceMs);
     setSnapshotMaxPerDocument(settings.snapshotMaxPerDocument);
     setSnapshotRetentionDays(settings.snapshotRetentionDays);
-    setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
   };
 
   const updateSettings = async (patch: Parameters<typeof window.sora.updateSettings>[0]) => {
@@ -396,36 +391,6 @@ export function useDocumentController() {
     }
   };
 
-  const trustCurrentRawHtml = async (): Promise<boolean> => {
-    const key = rawHtmlTrustKey(sessionRef.current.snapshot.document);
-    if (!key || sessionRef.current.snapshot.document.status !== 'clean') {
-      setOperationError(t('error.rawHtmlTrust'));
-      return false;
-    }
-    try {
-      const settings = await window.sora.trustRawHtmlDocument(key);
-      setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
-      setOperationError(undefined);
-      return true;
-    } catch (error) {
-      setOperationError(errorMessage(error));
-      return false;
-    }
-  };
-
-  const revokeCurrentRawHtml = async (): Promise<boolean> => {
-    const key = rawHtmlTrustKey(sessionRef.current.snapshot.document);
-    if (!key) return false;
-    try {
-      const settings = await window.sora.revokeRawHtmlDocument(key);
-      setTrustedRawHtmlKeys(settings.trustedRawHtmlKeys);
-      return true;
-    } catch (error) {
-      setOperationError(errorMessage(error));
-      return false;
-    }
-  };
-
   const handleCloseRequest = async () => {
     const current = sessionRef.current.snapshot;
     let allowClose = true;
@@ -451,9 +416,7 @@ export function useDocumentController() {
   const exportHtml = async (): Promise<boolean> => {
     try {
       const result = await renderMarkdown(sessionRef.current.snapshot.document.sourceText, {
-        allowRawHtml: snapshot.document.status === 'clean'
-          && !!rawHtmlTrustKey(snapshot.document)
-          && trustedRawHtmlKeys.includes(rawHtmlTrustKey(snapshot.document)!),
+        extendedHtmlEnabled,
       });
       const currentPath = sessionRef.current.snapshot.document.identity.filePath;
       const baseName = currentPath?.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, '') ?? 'untitled';
@@ -658,11 +621,7 @@ export function useDocumentController() {
     installUpdate,
     updateInfo,
     clearUpdateInfo: () => setUpdateInfo(undefined),
-    allowRawHtml: snapshot.document.status === 'clean'
-      && !!rawHtmlTrustKey(snapshot.document)
-      && trustedRawHtmlKeys.includes(rawHtmlTrustKey(snapshot.document)!),
-    trustCurrentRawHtml,
-    revokeCurrentRawHtml,
+    extendedHtmlEnabled,
     theme,
     setTheme,
     autoSaveEnabled,

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, isSettingsPatch, loadSettings, saveSettings, touchRecentFile, trustRawHtmlDocument, updateSettings } from './settings.js';
+import { defaultSettings, isSettingsPatch, loadSettings, saveSettings, touchRecentFile, updateSettings } from './settings.js';
 
 describe('settings service', () => {
   it('creates versioned defaults and persists recent files', async () => {
@@ -11,8 +11,9 @@ describe('settings service', () => {
       expect(await loadSettings(directory)).toEqual(defaultSettings());
       const settings = await touchRecentFile(directory, 'C:/notes/readme.md');
       expect(settings.recentFiles[0]?.filePath).toBe('C:/notes/readme.md');
-      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(5);
+      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(6);
       expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).locale).toBe('zh-CN');
+      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).extendedHtmlEnabled).toBe(false);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -28,11 +29,14 @@ describe('settings service', () => {
     }
   });
 
-  it('stores raw HTML trust by an explicit document fingerprint key', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-settings-trust-'));
+  it('stores the application-wide extended HTML preference', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-settings-html-'));
     try {
-      const settings = await trustRawHtmlDocument(directory, 'C:/notes.md#hash');
-      expect(settings.trustedRawHtmlKeys).toEqual(['C:/notes.md#hash']);
+      const settings = await updateSettings(directory, { extendedHtmlEnabled: true });
+      expect(settings.extendedHtmlEnabled).toBe(true);
+      expect((await loadSettings(directory)).extendedHtmlEnabled).toBe(true);
+      expect(isSettingsPatch({ extendedHtmlEnabled: true })).toBe(true);
+      expect(isSettingsPatch({ extendedHtmlEnabled: 'yes' })).toBe(false);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

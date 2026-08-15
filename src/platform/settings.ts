@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { writeFileAtomic } from './filesystem.js';
 import type { PersistedWindowState } from './window-state.js';
 
-export const SETTINGS_SCHEMA_VERSION = 5;
+export const SETTINGS_SCHEMA_VERSION = 6;
 
 export interface RecentFile {
   filePath: string;
@@ -16,15 +16,15 @@ export interface AppSettings {
   theme: 'system' | 'light' | 'dark';
   defaultMode: 'source' | 'split' | 'live';
   autoSaveEnabled: boolean;
+  extendedHtmlEnabled: boolean;
   recentFiles: RecentFile[];
-  trustedRawHtmlKeys: string[];
   snapshotDebounceMs: number;
   snapshotMaxPerDocument: number;
   snapshotRetentionDays: number;
   windowState?: PersistedWindowState;
 }
 
-export type SettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'trustedRawHtmlKeys' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays' | 'windowState'>>;
+export type SettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'extendedHtmlEnabled' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays' | 'windowState'>>;
 
 export function isSettingsPatch(value: unknown): value is SettingsPatch {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -34,6 +34,7 @@ export function isSettingsPatch(value: unknown): value is SettingsPatch {
     if (key === 'theme') return patch[key] === 'system' || patch[key] === 'light' || patch[key] === 'dark';
     if (key === 'defaultMode') return patch[key] === 'source' || patch[key] === 'split' || patch[key] === 'live';
     if (key === 'autoSaveEnabled') return typeof patch[key] === 'boolean';
+    if (key === 'extendedHtmlEnabled') return typeof patch[key] === 'boolean';
     if (key === 'snapshotDebounceMs') return typeof patch[key] === 'number' && patch[key] >= 500 && patch[key] <= 10_000;
     if (key === 'snapshotMaxPerDocument') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 50;
     if (key === 'snapshotRetentionDays') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 90;
@@ -82,8 +83,8 @@ export function defaultSettings(): AppSettings {
     theme: 'system',
     defaultMode: 'split',
     autoSaveEnabled: false,
+    extendedHtmlEnabled: false,
     recentFiles: [],
-    trustedRawHtmlKeys: [],
     snapshotDebounceMs: 1_500,
     snapshotMaxPerDocument: 10,
     snapshotRetentionDays: 7,
@@ -107,9 +108,6 @@ function migrateSettings(value: unknown): AppSettings {
   const recentFiles = Array.isArray(input.recentFiles)
     ? input.recentFiles.filter(isRecentFile).slice(0, 20)
     : defaults.recentFiles;
-  const trustedRawHtmlKeys = Array.isArray(input.trustedRawHtmlKeys)
-    ? input.trustedRawHtmlKeys.filter((value): value is string => typeof value === 'string').slice(0, 100)
-    : defaults.trustedRawHtmlKeys;
   const snapshotDebounceMs = typeof input.snapshotDebounceMs === 'number' && input.snapshotDebounceMs >= 500 && input.snapshotDebounceMs <= 10_000
     ? Math.round(input.snapshotDebounceMs)
     : defaults.snapshotDebounceMs;
@@ -132,35 +130,13 @@ function migrateSettings(value: unknown): AppSettings {
     theme,
     defaultMode,
     autoSaveEnabled: input.autoSaveEnabled === true,
+    extendedHtmlEnabled: input.extendedHtmlEnabled === true,
     recentFiles,
-    trustedRawHtmlKeys,
     snapshotDebounceMs,
     snapshotMaxPerDocument,
     snapshotRetentionDays,
     ...(windowState ? { windowState } : {}),
   };
-}
-
-export async function trustRawHtmlDocument(userDataPath: string, key: string): Promise<AppSettings> {
-  return enqueueSettingsWrite(userDataPath, async () => {
-    const settings = await loadSettings(userDataPath);
-    const trustedRawHtmlKeys = [key, ...settings.trustedRawHtmlKeys.filter((value) => value !== key)].slice(0, 100);
-    const nextSettings = migrateSettings({ ...settings, trustedRawHtmlKeys });
-    await writeSettingsFile(userDataPath, nextSettings);
-    return nextSettings;
-  });
-}
-
-export async function revokeRawHtmlDocument(userDataPath: string, key: string): Promise<AppSettings> {
-  return enqueueSettingsWrite(userDataPath, async () => {
-    const settings = await loadSettings(userDataPath);
-    const nextSettings = migrateSettings({
-      ...settings,
-      trustedRawHtmlKeys: settings.trustedRawHtmlKeys.filter((value) => value !== key),
-    });
-    await writeSettingsFile(userDataPath, nextSettings);
-    return nextSettings;
-  });
 }
 
 export async function loadSettings(userDataPath: string): Promise<AppSettings> {

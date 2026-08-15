@@ -28,6 +28,7 @@ async function readUi(window) {
     locale: document.querySelector('.locale-control .select-dropdown-value')?.textContent?.trim(),
     settingsOpen: Boolean(document.querySelector('.settings-panel')),
     autoSave: document.querySelector('#settings-autosave')?.getAttribute('aria-checked'),
+    extendedHtml: document.querySelector('#settings-extended-html')?.getAttribute('aria-checked'),
     maxSnapshots: document.querySelector('#settings-max')?.value,
     settingsValues: [...document.querySelectorAll('.settings-panel .select-dropdown-trigger')].map((button) => ({ id: button.id, value: button.textContent?.trim() })),
   }))()`);
@@ -51,13 +52,13 @@ async function choose(window, id, label) {
 
 const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'sorawriter-settings-smoke-'));
 const initialSettings = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   locale: 'zh-CN',
   theme: 'system',
   defaultMode: 'split',
   autoSaveEnabled: false,
+  extendedHtmlEnabled: false,
   recentFiles: [],
-  trustedRawHtmlKeys: [],
   snapshotDebounceMs: 1_500,
   snapshotMaxPerDocument: 10,
   snapshotRetentionDays: 7,
@@ -130,6 +131,9 @@ app.whenReady().then(async () => {
     const toggle = document.querySelector('#settings-autosave');
     if (!(toggle instanceof HTMLElement)) throw new Error('Auto-save toggle not found.');
     toggle.click();
+    const htmlToggle = document.querySelector('#settings-extended-html');
+    if (!(htmlToggle instanceof HTMLElement)) throw new Error('Extended HTML toggle not found.');
+    htmlToggle.click();
     const input = document.querySelector('#settings-max');
     if (!(input instanceof HTMLInputElement)) throw new Error('Snapshot count input not found.');
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -139,7 +143,7 @@ app.whenReady().then(async () => {
   })()`);
   await wait(100);
   const edited = await readUi(window);
-  if (edited.autoSave !== 'true' || edited.maxSnapshots !== '20'
+  if (edited.autoSave !== 'true' || edited.extendedHtml !== 'true' || edited.maxSnapshots !== '20'
     || !edited.settingsValues.some(({ id, value }) => id === 'settings-theme' && value.includes('深色'))
     || !edited.settingsValues.some(({ id, value }) => id === 'settings-locale' && value.includes('English'))
     || !edited.settingsValues.some(({ id, value }) => id === 'settings-mode' && value.includes('Source'))
@@ -159,14 +163,16 @@ app.whenReady().then(async () => {
     try {
       settings = await readSettings(userDataPath);
       if (settings.theme === 'dark' && settings.defaultMode === 'source' && settings.autoSaveEnabled === true
-        && settings.snapshotDebounceMs === 3_000 && settings.snapshotMaxPerDocument === 20 && settings.snapshotRetentionDays === 30) break;
+        && settings.extendedHtmlEnabled === true && settings.snapshotDebounceMs === 3_000
+        && settings.snapshotMaxPerDocument === 20 && settings.snapshotRetentionDays === 30) break;
     } catch {
       // Ignore an atomic write in progress.
     }
     await wait(50);
   }
   if (!settings || settings.locale !== 'en-US' || settings.theme !== 'dark' || settings.defaultMode !== 'source' || settings.autoSaveEnabled !== true
-    || settings.snapshotDebounceMs !== 3_000 || settings.snapshotMaxPerDocument !== 20 || settings.snapshotRetentionDays !== 30) {
+    || settings.extendedHtmlEnabled !== true || settings.snapshotDebounceMs !== 3_000
+    || settings.snapshotMaxPerDocument !== 20 || settings.snapshotRetentionDays !== 30) {
     throw new Error(`Settings were not persisted: ${JSON.stringify(settings)}`);
   }
   await window.reload();
@@ -184,7 +190,7 @@ app.whenReady().then(async () => {
     || !persistedDialog.settingsValues.some(({ id, value }) => id === 'settings-mode' && value.includes('Source'))
     || !persistedDialog.settingsValues.some(({ id, value }) => id === 'settings-debounce' && value.includes('3 seconds'))
     || !persistedDialog.settingsValues.some(({ id, value }) => id === 'settings-retention' && value.includes('30 days'))
-    || persistedDialog.maxSnapshots !== '20') {
+    || persistedDialog.extendedHtml !== 'true' || persistedDialog.maxSnapshots !== '20') {
     throw new Error(`Persisted settings were not loaded into the dialog: ${JSON.stringify(persistedDialog)}`);
   }
   await choose(window, 'settings-theme', 'System');

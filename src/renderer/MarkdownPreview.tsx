@@ -14,9 +14,7 @@ export interface MarkdownPreviewProps {
   pending: boolean;
   documentPath?: string;
   documentId?: string;
-  allowRawHtml?: boolean;
-  onTrustRawHtml?(): void;
-  onRevokeRawHtml?(): void;
+  extendedHtmlEnabled?: boolean;
   error?: string;
   deferred?: boolean;
   needsRefresh?: boolean;
@@ -38,7 +36,7 @@ const sandboxDocument = (html: string, title: string, locale: Locale): string =>
   <body>${html}</body>
 </html>`;
 
-export function MarkdownPreview({ result, pending, documentPath, documentId, allowRawHtml, onTrustRawHtml, onRevokeRawHtml, error, deferred, needsRefresh, onRefresh, onToggleTaskItem, t, locale }: MarkdownPreviewProps) {
+export function MarkdownPreview({ result, pending, documentPath, documentId, extendedHtmlEnabled, error, deferred, needsRefresh, onRefresh, onToggleTaskItem, t, locale }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const onToggleTaskItemRef = useRef(onToggleTaskItem);
   const renderedDocumentIdRef = useRef<string | undefined>(undefined);
@@ -54,18 +52,18 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
   // the already committed diagrams instead of waiting for the next parse.
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || allowRawHtml || !result) return undefined;
+    if (!container || extendedHtmlEnabled || !result) return undefined;
     let active = true;
     void refreshMermaidTheme(container, () => active, previewTheme);
     return () => {
       active = false;
     };
-  }, [allowRawHtml, previewTheme, result]);
+  }, [extendedHtmlEnabled, previewTheme, result]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
-    if (allowRawHtml || !result) {
+    if (extendedHtmlEnabled || !result) {
       container.replaceChildren();
       renderedDocumentIdRef.current = undefined;
       renderedHtmlRef.current = undefined;
@@ -137,10 +135,10 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
       active = false;
       container.removeEventListener('change', handleTaskChange);
     };
-  }, [allowRawHtml, documentId, documentPath, result]);
+  }, [documentId, documentPath, extendedHtmlEnabled, result]);
 
   useEffect(() => {
-    if (!allowRawHtml || !result) {
+    if (!extendedHtmlEnabled || !result) {
       setSandboxSrcDoc(undefined);
       return undefined;
     }
@@ -155,7 +153,7 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
     return () => {
       active = false;
     };
-  }, [allowRawHtml, documentId, documentPath, locale, result]);
+  }, [documentId, documentPath, extendedHtmlEnabled, locale, result]);
 
   return (
     <div className="preview-content">
@@ -167,19 +165,8 @@ export function MarkdownPreview({ result, pending, documentPath, documentId, all
       ) : null}
       {error ? <p className="preview-notice preview-error">{t('preview.error', { error })}</p> : null}
       {pending ? <p className="preview-notice">{t('preview.pending')}</p> : null}
-      {result?.diagnostics.map((diagnostic) => (
-        <p className="preview-notice" key={`${diagnostic.kind}-${diagnostic.startOffset}`}>
-          {diagnostic.kind === 'raw-html-blocked' ? t('preview.rawBlocked') : t('preview.rawEnabled')}
-          {diagnostic.kind === 'raw-html-blocked' && !allowRawHtml ? (
-            <button type="button" onClick={onTrustRawHtml}>{t('preview.trustRaw')}</button>
-          ) : null}
-          {diagnostic.kind === 'raw-html-enabled' && allowRawHtml ? (
-            <button type="button" onClick={onRevokeRawHtml}>{t('preview.revokeRaw')}</button>
-          ) : null}
-        </p>
-      ))}
       {result ? (
-        allowRawHtml ? (
+        extendedHtmlEnabled ? (
           sandboxSrcDoc ? (
             <iframe
               className="raw-html-sandbox"

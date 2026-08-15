@@ -2,7 +2,7 @@ import { toString } from 'mdast-util-to-string';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
-import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import rehypeSanitize, { defaultSchema, type Options as SanitizeSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
@@ -11,7 +11,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
-import type { Code, Heading, Html, Image, ListItem, Root } from 'mdast';
+import type { Code, Heading, Image, ListItem, Root } from 'mdast';
 import type { Element, Root as HastRoot } from 'hast';
 
 export interface OutlineItem {
@@ -37,30 +37,23 @@ export interface MarkdownTaskItem {
   endOffset: number;
 }
 
-export interface MarkdownDiagnostic {
-  kind: 'raw-html-blocked' | 'raw-html-enabled';
-  message: string;
-  startOffset: number;
-}
-
 export interface MarkdownRenderResult {
   html: string;
   contentStartOffset: number;
   outline: OutlineItem[];
   mermaidBlocks: MermaidBlock[];
   taskItems: MarkdownTaskItem[];
-  diagnostics: MarkdownDiagnostic[];
 }
 
 export interface MarkdownRenderOptions {
-  allowRawHtml?: boolean;
+  extendedHtmlEnabled?: boolean;
   signal?: AbortSignal;
 }
 
 const offsetOf = (value: number | undefined): number => value ?? 0;
 
 const localImageProtocol = 'sorawriter-image';
-const markdownSanitizeSchema = {
+const markdownSanitizeSchema: SanitizeSchema = {
   ...defaultSchema,
   tagNames: [...(defaultSchema.tagNames ?? []), 'details', 'summary'],
   attributes: {
@@ -70,6 +63,45 @@ const markdownSanitizeSchema = {
   protocols: {
     ...defaultSchema.protocols,
     src: [...(defaultSchema.protocols?.src ?? []), localImageProtocol],
+  },
+};
+const extendedHtmlSanitizeSchema: SanitizeSchema = {
+  ...markdownSanitizeSchema,
+  tagNames: [
+    ...(markdownSanitizeSchema.tagNames ?? []),
+    'abbr', 'audio', 'button', 'fieldset', 'label', 'legend', 'mark', 'meter',
+    'optgroup', 'option', 'progress', 'select', 'textarea', 'time', 'track', 'video',
+  ],
+  attributes: {
+    ...markdownSanitizeSchema.attributes,
+    audio: ['controls', 'loop', 'muted', 'preload', 'src'],
+    button: [['type', 'button', 'reset'], 'disabled', 'name', 'value'],
+    fieldset: ['disabled', 'name'],
+    input: [
+      ['type', /^(?:button|checkbox|color|date|datetime-local|email|month|number|password|radio|range|reset|search|tel|text|time|url|week)$/i],
+      'checked', 'disabled', 'max', 'maxLength', 'min', 'minLength', 'multiple', 'name',
+      'pattern', 'placeholder', 'readOnly', 'required', 'size', 'step', 'value',
+    ],
+    label: ['htmlFor'],
+    meter: ['high', 'low', 'max', 'min', 'optimum', 'value'],
+    optgroup: ['disabled', 'label'],
+    option: ['disabled', 'label', 'selected', 'value'],
+    progress: ['max', 'value'],
+    select: ['disabled', 'multiple', 'name', 'required', 'size'],
+    source: [...(markdownSanitizeSchema.attributes?.source ?? []), 'media', 'src', 'type'],
+    textarea: ['cols', 'disabled', 'maxLength', 'minLength', 'name', 'placeholder', 'readOnly', 'required', 'rows'],
+    time: ['dateTime'],
+    track: ['default', 'kind', 'label', 'src', 'srcLang'],
+    video: ['controls', 'height', 'loop', 'muted', 'playsInline', 'poster', 'preload', 'src', 'width'],
+  },
+  protocols: {
+    ...markdownSanitizeSchema.protocols,
+    poster: ['http', 'https', 'data'],
+    src: [...(markdownSanitizeSchema.protocols?.src ?? []), 'data', 'blob'],
+  },
+  required: {
+    ...markdownSanitizeSchema.required,
+    input: {},
   },
 };
 
@@ -89,14 +121,12 @@ function protectLocalImagePaths(tree: Root, sourceText: string): void {
   });
 }
 
-function collectDerivedData(tree: Root, allowRawHtml: boolean, sourceText: string) {
+function collectDerivedData(tree: Root, sourceText: string) {
   const outline: OutlineItem[] = [];
   const mermaidBlocks: MermaidBlock[] = [];
   const taskItems: MarkdownTaskItem[] = [];
-  const diagnostics: MarkdownDiagnostic[] = [];
   const firstRenderableNode = tree.children.find((node) => node.type !== 'yaml'
-    && node.type !== 'definition'
-    && (allowRawHtml || node.type !== 'html'));
+    && node.type !== 'definition');
   const contentStartOffset = firstRenderableNode?.position?.start.offset ?? sourceText.length;
 
   visit(tree, 'heading', (node: Heading, index) => {
@@ -136,32 +166,7 @@ function collectDerivedData(tree: Root, allowRawHtml: boolean, sourceText: strin
     });
   });
 
-  let rawHtmlWarningShown = false;
-  if (!allowRawHtml) {
-    visit(tree, 'html', (node: Html) => {
-      if (rawHtmlWarningShown) return;
-      rawHtmlWarningShown = true;
-      diagnostics.push({
-        kind: 'raw-html-blocked',
-        message: '原始 HTML 已按默认安全策略过滤。',
-        startOffset: offsetOf(node.position?.start.offset),
-      });
-    });
-  }
-
-  if (allowRawHtml) {
-    visit(tree, 'html', (node: Html) => {
-      if (rawHtmlWarningShown) return;
-      rawHtmlWarningShown = true;
-      diagnostics.push({
-        kind: 'raw-html-enabled',
-        message: 'Raw HTML is enabled for this document and remains subject to the restricted sanitizer.',
-        startOffset: offsetOf(node.position?.start.offset),
-      });
-    });
-  }
-
-  return { contentStartOffset, outline, mermaidBlocks, taskItems, diagnostics };
+  return { contentStartOffset, outline, mermaidBlocks, taskItems };
 }
 
 export function updateTaskItemMarker(
@@ -212,7 +217,7 @@ export async function renderMarkdown(
   sourceText: string,
   options: MarkdownRenderOptions = {},
 ): Promise<MarkdownRenderResult> {
-  const allowRawHtml = options.allowRawHtml ?? false;
+  const extendedHtmlEnabled = options.extendedHtmlEnabled ?? false;
   const throwIfAborted = () => {
     if (options.signal?.aborted) {
       const error = new Error('Markdown rendering was cancelled.');
@@ -226,12 +231,11 @@ export async function renderMarkdown(
     .use(remarkGfm)
     .use(remarkFrontmatter, ['yaml'])
     .use(remarkMath)
-    .use(remarkRehype, { allowDangerousHtml: allowRawHtml });
-
-  if (allowRawHtml) processor.use(rehypeRaw);
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(rehypeRaw);
 
   processor
-    .use(rehypeSanitize, markdownSanitizeSchema)
+    .use(rehypeSanitize, extendedHtmlEnabled ? extendedHtmlSanitizeSchema : markdownSanitizeSchema)
     .use(rehypeKatex)
     .use(rehypeHighlight, { detect: false })
     .use(annotateCodeLanguages)
@@ -241,7 +245,7 @@ export async function renderMarkdown(
   const tree = processor.parse(sourceText) as Root;
   throwIfAborted();
   protectLocalImagePaths(tree, sourceText);
-  const derived = collectDerivedData(tree, allowRawHtml, sourceText);
+  const derived = collectDerivedData(tree, sourceText);
   const transformed = await processor.run(tree);
   throwIfAborted();
 

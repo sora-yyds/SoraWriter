@@ -47,34 +47,53 @@ describe('Markdown pipeline', () => {
     expect(after.outline[0]?.endOffset).not.toBe(before.outline[0]?.endOffset);
   });
 
-  it('blocks raw HTML by default and reports a diagnostic', async () => {
-    const result = await renderMarkdown('<img src="x" onerror="alert(1)"><script>alert(2)</script>');
-
-    expect(result.html).not.toContain('onerror');
-    expect(result.html).not.toContain('<script>');
-    expect(result.diagnostics.some((diagnostic) => diagnostic.kind === 'raw-html-blocked')).toBe(true);
-    expect(result.diagnostics.filter((diagnostic) => diagnostic.kind === 'raw-html-blocked')).toHaveLength(1);
-  });
-
-  it('sanitizes raw HTML when it is explicitly enabled', async () => {
-    const result = await renderMarkdown('<strong>safe</strong><script>alert(1)</script>', {
-      allowRawHtml: true,
-    });
-
-    expect(result.html).toContain('<strong>safe</strong>');
-    expect(result.html).not.toContain('<script>');
-    expect(result.diagnostics.some((diagnostic) => diagnostic.kind === 'raw-html-enabled')).toBe(true);
-  });
-
-  it('keeps safe disclosure HTML while removing executable attributes', async () => {
-    const result = await renderMarkdown('<details open onclick="alert(1)"><summary>More</summary><p>Safe body</p></details>', {
-      allowRawHtml: true,
-    });
+  it('renders allowlisted raw HTML by default without a preview warning', async () => {
+    const result = await renderMarkdown('<details open onclick="alert(1)"><summary>Safe</summary><p>Body</p></details><script>alert(2)</script>');
 
     expect(result.html).toContain('<details open>');
-    expect(result.html).toContain('<summary>More</summary>');
-    expect(result.html).toContain('<p>Safe body</p>');
+    expect(result.html).toContain('<summary>Safe</summary>');
+    expect(result.html).toContain('<p>Body</p>');
+    expect(result.html).not.toContain('onerror');
     expect(result.html).not.toContain('onclick');
+    expect(result.html).not.toContain('<script>');
+  });
+
+  it('keeps extended controls only when the application setting is enabled', async () => {
+    const source = '<label>Name <input type="text" placeholder="Type here"></label><select><option selected>One</option></select><textarea rows="2">Text</textarea><button type="button">Run</button><progress value="2" max="5"></progress>';
+    const safe = await renderMarkdown(source);
+    const extended = await renderMarkdown(source, {
+      extendedHtmlEnabled: true,
+    });
+
+    expect(safe.html).not.toContain('<button');
+    expect(safe.html).not.toContain('type="text"');
+    expect(safe.html).not.toContain('<select');
+    expect(extended.html).toContain('<label>Name <input type="text" placeholder="Type here"></label>');
+    expect(extended.html).toContain('<select><option selected>One</option></select>');
+    expect(extended.html).toContain('<textarea rows="2">Text</textarea>');
+    expect(extended.html).toContain('<button type="button">Run</button>');
+    expect(extended.html).toContain('<progress value="2" max="5"></progress>');
+  });
+
+  it('removes executable and embedded HTML in both safety modes', async () => {
+    const source = '<details open onclick="alert(1)"><summary>More</summary><p>Safe body</p></details><script>alert(2)</script><a href="javascript:alert(3)">bad</a><iframe srcdoc="<script>alert(4)</script>"></iframe><form action="https://attacker.invalid"><button formaction="https://attacker.invalid">Send</button></form><object data="https://attacker.invalid"></object>';
+    const results = await Promise.all([
+      renderMarkdown(source),
+      renderMarkdown(source, { extendedHtmlEnabled: true }),
+    ]);
+
+    for (const result of results) {
+      expect(result.html).toContain('<details open>');
+      expect(result.html).toContain('<summary>More</summary>');
+      expect(result.html).not.toContain('onclick');
+      expect(result.html).not.toContain('<script');
+      expect(result.html).not.toContain('javascript:');
+      expect(result.html).not.toContain('<iframe');
+      expect(result.html).not.toContain('<form');
+      expect(result.html).not.toContain('formaction');
+      expect(result.html).not.toContain('<object');
+      expect(result.html).not.toContain('attacker.invalid');
+    }
   });
 
   it('keeps safe links and removes unsafe URL protocols', async () => {

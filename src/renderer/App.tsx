@@ -22,6 +22,7 @@ interface SettingsDraft {
   locale: Locale;
   defaultMode: EditorMode;
   autoSaveEnabled: boolean;
+  extendedHtmlEnabled: boolean;
   snapshotDebounceMs: number;
   snapshotMaxPerDocument: number;
   snapshotRetentionDays: number;
@@ -179,6 +180,10 @@ function SettingsDialog({ open, draft, t, modeLabels, saving, error, onChange, o
             <div className="settings-row"><div><label htmlFor="settings-autosave">{t('settings.autoSave')}</label><p className="hint">{t('settings.autoSaveHint')}</p></div><button type="button" id="settings-autosave" className={`settings-toggle ${draft.autoSaveEnabled ? 'on' : ''}`} role="switch" aria-checked={draft.autoSaveEnabled} onClick={() => onChange({ autoSaveEnabled: !draft.autoSaveEnabled })}><span className="sr-only">{t('settings.autoSave')}</span></button></div>
           </section>
           <section className="settings-section">
+            <h3>{t('settings.security')}</h3>
+            <div className="settings-row"><div><label htmlFor="settings-extended-html">{t('settings.extendedHtml')}</label><p className="hint">{t('settings.extendedHtmlHint')}</p></div><button type="button" id="settings-extended-html" className={`settings-toggle ${draft.extendedHtmlEnabled ? 'on' : ''}`} role="switch" aria-checked={draft.extendedHtmlEnabled} onClick={() => onChange({ extendedHtmlEnabled: !draft.extendedHtmlEnabled })}><span className="sr-only">{t('settings.extendedHtml')}</span></button></div>
+          </section>
+          <section className="settings-section">
             <h3>{t('settings.recovery')}</h3>
             <div className="settings-row"><div><label htmlFor="settings-debounce">{t('settings.snapshotDebounce')}</label><p className="hint">{t('settings.snapshotDebounceHint')}</p></div><SelectDropdown<number> id="settings-debounce" className="settings-select" ariaLabel={t('settings.snapshotDebounce')} value={draft.snapshotDebounceMs} options={[{ value: 1000, label: t('snapshot.oneSecond') }, { value: 1500, label: t('snapshot.oneAndHalfSeconds') }, { value: 3000, label: t('snapshot.threeSeconds') }]} onChange={(snapshotDebounceMs) => onChange({ snapshotDebounceMs })} /></div>
             <div className="settings-row"><div><label htmlFor="settings-max">{t('settings.snapshotMax')}</label><p className="hint">{t('settings.snapshotMaxHint')}</p></div><input id="settings-max" type="number" min={1} max={50} value={draft.snapshotMaxPerDocument} onChange={(event) => onChange({ snapshotMaxPerDocument: Math.max(1, Math.min(50, Number(event.target.value) || 1)) })} /></div>
@@ -245,6 +250,7 @@ export function App() {
       locale: controller.locale,
       defaultMode: controller.mode,
       autoSaveEnabled: controller.autoSaveEnabled,
+      extendedHtmlEnabled: controller.extendedHtmlEnabled,
       snapshotDebounceMs: controller.snapshotDebounceMs,
       snapshotMaxPerDocument: controller.snapshotMaxPerDocument,
       snapshotRetentionDays: controller.snapshotRetentionDays,
@@ -263,6 +269,7 @@ export function App() {
         locale: draft.locale,
         defaultMode: draft.defaultMode,
         autoSaveEnabled: draft.autoSaveEnabled,
+        extendedHtmlEnabled: draft.extendedHtmlEnabled,
         snapshotDebounceMs: draft.snapshotDebounceMs,
         snapshotMaxPerDocument: draft.snapshotMaxPerDocument,
         snapshotRetentionDays: draft.snapshotRetentionDays,
@@ -302,7 +309,7 @@ export function App() {
     needsRefresh: previewNeedsRefresh,
     refresh: refreshPreview,
   } = useMarkdownPreview(document.sourceText, {
-    allowRawHtml: controller.allowRawHtml,
+    extendedHtmlEnabled: controller.extendedHtmlEnabled,
     identityKey: document.identity.documentId,
   });
   const previewResultRef = useRef(previewResult);
@@ -546,6 +553,7 @@ export function App() {
           locale: controller.locale,
           defaultMode: controller.mode,
           autoSaveEnabled: controller.autoSaveEnabled,
+          extendedHtmlEnabled: controller.extendedHtmlEnabled,
           snapshotDebounceMs: controller.snapshotDebounceMs,
           snapshotMaxPerDocument: controller.snapshotMaxPerDocument,
           snapshotRetentionDays: controller.snapshotRetentionDays,
@@ -723,7 +731,7 @@ export function App() {
                 locale={controller.locale}
                 documentPath={document.identity.filePath}
                 documentId={document.identity.documentId}
-                allowRawHtml={controller.allowRawHtml}
+                extendedHtmlEnabled={controller.extendedHtmlEnabled}
               />
             ) : welcomePage ? (
               welcomePage
@@ -733,9 +741,7 @@ export function App() {
                 pending={previewPending}
                 documentPath={document.identity.filePath}
                 documentId={document.identity.documentId}
-                allowRawHtml={controller.allowRawHtml}
-                onTrustRawHtml={() => void controller.trustCurrentRawHtml()}
-                onRevokeRawHtml={() => void controller.revokeCurrentRawHtml()}
+                extendedHtmlEnabled={controller.extendedHtmlEnabled}
                 t={t}
                 locale={controller.locale}
                 error={previewError}

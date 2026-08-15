@@ -392,10 +392,10 @@ export interface InlineEditorProps {
   locale: Locale;
   documentPath?: string;
   documentId?: string;
-  allowRawHtml?: boolean;
+  extendedHtmlEnabled?: boolean;
 }
 
-export function InlineEditor({ sourceText, onSourceTextChange, locale, documentPath, documentId, allowRawHtml = false }: InlineEditorProps) {
+export function InlineEditor({ sourceText, onSourceTextChange, locale, documentPath, documentId, extendedHtmlEnabled = false }: InlineEditorProps) {
   const sourceTextRef = useRef(sourceText);
   const suppressUpdatesRef = useRef(false);
   const pendingFocusBlockIndexRef = useRef<number | null>(null);
@@ -501,8 +501,8 @@ export function InlineEditor({ sourceText, onSourceTextChange, locale, documentP
           return;
         }
 
-        const canRenderRawHtml = block.placeholderType === '原始 HTML' && allowRawHtml;
-        if (!block.renderable && !canRenderRawHtml) {
+        const renderExtendedHtml = block.placeholderType === '原始 HTML' && extendedHtmlEnabled;
+        if (!block.renderable) {
           preview.replaceChildren();
           return;
         }
@@ -517,9 +517,9 @@ export function InlineEditor({ sourceText, onSourceTextChange, locale, documentP
             : block.placeholderType === '脚注定义'
               ? `${footnoteReferences(block.sourceText)}\n\n${block.sourceText}`
               : block.sourceText;
-          const result = await renderMarkdown(renderSource, { allowRawHtml: canRenderRawHtml });
+          const result = await renderMarkdown(renderSource, { extendedHtmlEnabled: renderExtendedHtml });
           if (!active) return;
-          if (canRenderRawHtml) {
+          if (renderExtendedHtml) {
             const prepared = document.createElement('div');
             prepared.innerHTML = result.html;
             // The sandbox frame ships its own fixed light stylesheet.
@@ -588,7 +588,7 @@ export function InlineEditor({ sourceText, onSourceTextChange, locale, documentP
     };
     // `previewTheme` is a render input: Mermaid bakes its palette into the SVG,
     // so a theme switch has to regenerate the projections.
-  }, [allowRawHtml, documentId, documentPath, editor, locale, previewTheme, sourceText]);
+  }, [documentId, documentPath, editor, extendedHtmlEnabled, locale, previewTheme, sourceText]);
 
   const closeLocalSourceEditor = (placeholder: HTMLElement) => {
     delete placeholder.dataset.mdEditing;

@@ -17,6 +17,15 @@ async function waitForWindow(timeoutMs = 10_000) {
   throw new Error('SoraWriter did not create a BrowserWindow within the smoke timeout.');
 }
 
+async function waitForCondition(window, expression, description, timeoutMs = 8_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await window.webContents.executeJavaScript(expression)) return;
+    await wait(100);
+  }
+  throw new Error(`Timed out waiting for ${description}: ${expression}`);
+}
+
 async function readUi(window) {
   return window.webContents.executeJavaScript(`(() => ({
     title: document.title,
@@ -37,7 +46,9 @@ async function readUi(window) {
     recoveryItemCount: document.querySelectorAll('.recovery-item').length,
     hasRecoveryPreview: Boolean(document.querySelector('.recovery-preview')),
     recoveryPreviewText: document.querySelector('.recovery-preview')?.textContent ?? '',
-    hasRawHtmlTrustButton: [...document.querySelectorAll('button')].some((button) => button.textContent?.includes('信任此文档版本')),
+    hasRawHtmlNotice: [...document.querySelectorAll('.preview-notice')].some((node) => /raw html|原始 HTML/i.test(node.textContent ?? '')),
+    hasSafeRawHtml: [...document.querySelectorAll('.markdown-preview strong')].some((node) => node.textContent === 'safe raw block'),
+    hasExtendedHtmlControl: Boolean(document.querySelector('.markdown-preview input[type="text"], .markdown-preview button[data-html-test]')),
     hasRawHtmlSandbox: Boolean(document.querySelector('iframe.raw-html-sandbox[sandbox]')),
     hasConflictBanner: Boolean(document.querySelector('.conflict-banner')),
     hasConflictDiff: Boolean(document.querySelector('.conflict-diff')),
@@ -157,13 +168,13 @@ const startupRecentPath = path.join(startupRecentDirectory, 'restart-recent.md')
 fs.mkdirSync(path.join(smokeUserData, 'recovery'), { recursive: true });
 fs.writeFileSync(startupRecentPath, '# Restart recent fixture\n\nOpened from persisted recent files.\n', 'utf8');
 fs.writeFileSync(path.join(smokeUserData, 'settings.json'), JSON.stringify({
-  schemaVersion: 5,
+  schemaVersion: 6,
   locale: 'zh-CN',
   theme: 'system',
   defaultMode: 'split',
   autoSaveEnabled: false,
+  extendedHtmlEnabled: false,
   recentFiles: [{ filePath: startupRecentPath, lastOpenedAt: Date.now() }],
-  trustedRawHtmlKeys: [],
   snapshotDebounceMs: 1_500,
   snapshotMaxPerDocument: 10,
   snapshotRetentionDays: 7,
@@ -823,7 +834,14 @@ app.whenReady().then(async () => {
   const invalidUtf8Path = path.join(fixtureDirectory, 'invalid-utf8.md');
   const largeFixturePath = path.join(fixtureDirectory, 'large.md');
   const complexFixturePath = path.join(fixtureDirectory, 'complex.md');
-  fs.writeFileSync(rawFixturePath, '<div><strong>safe raw block</strong></div><script>window.__blocked = true</script>\n', 'utf8');
+  fs.writeFileSync(rawFixturePath, [
+    '<div><strong>safe raw block</strong></div>',
+    '<label>Extended field <input type="text" placeholder="Type here"></label>',
+    '<button type="button" data-html-test="button" onclick="window.__blocked = true">Extended button</button>',
+    '<script>window.__blocked = true</script>',
+    '<iframe src="https://attacker.invalid"></iframe>',
+    '',
+  ].join('\n'), 'utf8');
   fs.writeFileSync(invalidUtf8Path, Buffer.from([0x23, 0xc3, 0x28]));
   fs.writeFileSync(largeFixturePath, Array.from({ length: 100_000 }, (_, index) => `Line ${index}`).join('\n'), 'utf8');
   fs.writeFileSync(complexFixturePath, [
@@ -895,19 +913,40 @@ app.whenReady().then(async () => {
     throw new Error(`Raw HTML fixture open failed: ${JSON.stringify(rawOpened)}`);
   }
   await clickMode(window, 'Split');
-  const rawTrustDeadline = Date.now() + 5_000;
-  let rawTrust = await readUi(window);
-  while (Date.now() < rawTrustDeadline && !rawTrust.hasRawHtmlTrustButton) {
+  // ADR-031: HTML safety is an application setting, not a per-document trust
+  // prompt. With the setting off, safe structures render inline and extended
+  // controls stay out; turning it on moves the result into the script-free
+  // sandbox frame.
+  const rawDefaultDeadline = Date.now() + 5_000;
+  let rawDefault = await readUi(window);
+  while (Date.now() < rawDefaultDeadline && !rawDefault.hasSafeRawHtml) {
     await wait(100);
-    rawTrust = await readUi(window);
+    rawDefault = await readUi(window);
   }
-  if (!rawTrust.hasRawHtmlTrustButton) {
-    throw new Error(`Raw HTML trust prompt smoke failed: ${JSON.stringify(rawTrust)}`);
+  if (!rawDefault.hasSafeRawHtml || rawDefault.hasRawHtmlNotice
+    || rawDefault.hasExtendedHtmlControl || rawDefault.hasRawHtmlSandbox) {
+    throw new Error(`Default raw HTML safety smoke failed: ${JSON.stringify(rawDefault)}`);
   }
   await window.webContents.executeJavaScript(`(() => {
-    const button = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent?.includes('信任此文档版本'));
-    if (!button) throw new Error('Raw HTML trust button not found.');
-    button.click();
+    const settings = document.querySelector('.settings-button');
+    if (!(settings instanceof HTMLElement)) throw new Error('Settings button was not found.');
+    settings.click();
+  })()`);
+  await waitForCondition(window, `Boolean(document.querySelector('#settings-extended-html'))`, 'Extended HTML toggle');
+  await window.webContents.executeJavaScript(`(() => {
+    const toggle = document.querySelector('#settings-extended-html');
+    if (!(toggle instanceof HTMLElement)) throw new Error('Extended HTML toggle was not found.');
+    toggle.click();
+  })()`);
+  await waitForCondition(
+    window,
+    `document.querySelector('#settings-extended-html')?.getAttribute('aria-checked') === 'true'`,
+    'Extended HTML toggle enabled',
+  );
+  await window.webContents.executeJavaScript(`(() => {
+    const save = document.querySelector('.settings-footer .btn-save');
+    if (!(save instanceof HTMLElement)) throw new Error('Settings save button was not found.');
+    save.click();
   })()`);
   const sandboxDeadline = Date.now() + 5_000;
   let rawSandbox = await readUi(window);
@@ -918,6 +957,35 @@ app.whenReady().then(async () => {
   if (!rawSandbox.hasRawHtmlSandbox) {
     throw new Error(`Raw HTML sandbox smoke failed: ${JSON.stringify(rawSandbox)}`);
   }
+  // Restore the default so later Live assertions see the inline safe path.
+  await window.webContents.executeJavaScript(`(() => {
+    const settings = document.querySelector('.settings-button');
+    if (!(settings instanceof HTMLElement)) throw new Error('Settings button was not found.');
+    settings.click();
+  })()`);
+  await waitForCondition(window, `Boolean(document.querySelector('#settings-extended-html'))`, 'Extended HTML toggle');
+  await window.webContents.executeJavaScript(`(() => {
+    const toggle = document.querySelector('#settings-extended-html');
+    if (!(toggle instanceof HTMLElement)) throw new Error('Extended HTML toggle was not found.');
+    toggle.click();
+  })()`);
+  // The draft only reaches the save handler after React commits the toggle, so
+  // saving in the same tick would persist the previous value.
+  await waitForCondition(
+    window,
+    `document.querySelector('#settings-extended-html')?.getAttribute('aria-checked') === 'false'`,
+    'Extended HTML toggle disabled',
+  );
+  await window.webContents.executeJavaScript(`(() => {
+    const save = document.querySelector('.settings-footer .btn-save');
+    if (!(save instanceof HTMLElement)) throw new Error('Settings save button was not found.');
+    save.click();
+  })()`);
+  await waitForCondition(
+    window,
+    `!document.querySelector('iframe.raw-html-sandbox')`,
+    'extended HTML sandbox removal',
+  );
 
   app.emit('second-instance', {}, ['electron', invalidUtf8Path]);
   const invalidUtf8Deadline = Date.now() + 5_000;
@@ -1110,7 +1178,7 @@ app.whenReady().then(async () => {
   })()`);
   if (!mermaidSourceAbovePreview) throw new Error('Mermaid source editor did not open above its preview.');
 
-  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recentOpened, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, nativeClipboardImage, imagePasted, copiedText, clipboardPasted, clipboardCut, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawTrust, rawSandbox, invalidUtf8, absoluteImageOpened, largeOpened, complexLive, mermaidSourceAbovePreview }));
+  console.log(JSON.stringify({ initial, menuLabels, fileMenuLabels, updateAvailable, recentOpened, recoveryPreview, recoveryRestored, recoveryDiscarded, englishClosePrompts, imeShortcutGuard, live, source, split, opened, nativeClipboardImage, imagePasted, copiedText, clipboardPasted, clipboardCut, lineEndingOpened, lineEndingRoundtrip, fixtureAfterLineEnding, attachmentInserted, searchUi, replaced, edited, savedSource, emptied, emptyRecovery, reopenedAfterEmpty, conflictEdited, conflict, conflictDiff, reloaded, rawOpened, exportedHtmlPath, rawDefault, rawSandbox, invalidUtf8, absoluteImageOpened, largeOpened, complexLive, mermaidSourceAbovePreview }));
   app.exit(0);
 }).catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));

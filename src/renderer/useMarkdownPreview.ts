@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { renderMarkdown, type MarkdownRenderResult } from '../core/markdown.js';
 import { getDocumentPerformanceProfile } from '../core/performance.js';
 
-export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?: boolean; identityKey?: string } = {}) {
+export function useMarkdownPreview(sourceText: string, options: { extendedHtmlEnabled?: boolean; identityKey?: string } = {}) {
   const [result, setResult] = useState<MarkdownRenderResult>();
   const [pending, setPending] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -12,12 +12,12 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
   const previousIdentityRef = useRef<string | undefined>(undefined);
   const renderedSourceRef = useRef<string | undefined>(undefined);
   const renderedIdentityRef = useRef<string | undefined>(undefined);
-  const renderedRawHtmlRef = useRef<boolean | undefined>(undefined);
+  const renderedExtendedHtmlRef = useRef<boolean | undefined>(undefined);
   const lastRefreshTokenRef = useRef(0);
   const profile = useMemo(() => getDocumentPerformanceProfile(sourceText), [sourceText]);
 
   useEffect(() => {
-    const allowRawHtml = options.allowRawHtml ?? false;
+    const extendedHtmlEnabled = options.extendedHtmlEnabled ?? false;
     const identityKey = options.identityKey;
     const sourceChanged = previousSourceRef.current !== sourceText;
     const identityChanged = previousIdentityRef.current !== identityKey;
@@ -34,7 +34,7 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
       // for an explicit refresh. Source mode remains available as the truth.
       if (renderedSourceRef.current !== sourceText
         || renderedIdentityRef.current !== identityKey
-        || renderedRawHtmlRef.current !== allowRawHtml) setResult(undefined);
+        || renderedExtendedHtmlRef.current !== extendedHtmlEnabled) setResult(undefined);
       return undefined;
     }
 
@@ -46,16 +46,16 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
     // Keep the previous frame visible while the same document is reparsed.
     // Clearing it collapses the preview height and forces its scroll container
     // back to zero before the replacement HTML is ready.
-    if (renderedIdentityRef.current !== identityKey || renderedRawHtmlRef.current !== allowRawHtml) {
+    if (renderedIdentityRef.current !== identityKey || renderedExtendedHtmlRef.current !== extendedHtmlEnabled) {
       setResult(undefined);
     }
     const abortController = new AbortController();
     const timer = window.setTimeout(() => {
-      void renderMarkdown(sourceText, { allowRawHtml, signal: abortController.signal }).then((nextResult) => {
+      void renderMarkdown(sourceText, { extendedHtmlEnabled, signal: abortController.signal }).then((nextResult) => {
         if (cancelled) return;
         renderedSourceRef.current = sourceText;
         renderedIdentityRef.current = identityKey;
-        renderedRawHtmlRef.current = allowRawHtml;
+        renderedExtendedHtmlRef.current = extendedHtmlEnabled;
         setResult(nextResult);
         setPending(false);
       }).catch((renderError: unknown) => {
@@ -70,10 +70,10 @@ export function useMarkdownPreview(sourceText: string, options: { allowRawHtml?:
       abortController.abort();
       window.clearTimeout(timer);
     };
-  }, [options.allowRawHtml, options.identityKey, profile.previewStrategy, refreshToken, sourceText]);
+  }, [options.extendedHtmlEnabled, options.identityKey, profile.previewStrategy, refreshToken, sourceText]);
 
   const visibleResult = renderedIdentityRef.current === options.identityKey
-    && renderedRawHtmlRef.current === (options.allowRawHtml ?? false)
+    && renderedExtendedHtmlRef.current === (options.extendedHtmlEnabled ?? false)
     ? result
     : undefined;
 

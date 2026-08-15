@@ -136,18 +136,22 @@ fs.writeFileSync(fixturePath, [
   '![parent-wide](../assets/wide.svg)',
   '',
   '<details><summary>Safe raw HTML</summary><p>Raw body</p></details>',
+  '<label>Extended field <input type="text" placeholder="Type here"></label>',
+  '<button type="button" onclick="alert(1)">Extended button</button>',
+  '<script>window.__unsafeHtmlExecuted = true</script>',
+  '<iframe src="https://attacker.invalid"></iframe>',
   '',
   ...Array.from({ length: 35 }, (_, index) => `## Section ${index + 1}\n\n${'Paragraph text. '.repeat(8)}`),
 ].join('\n'), 'utf8');
 
 fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({
-  schemaVersion: 5,
+  schemaVersion: 6,
   locale: 'en-US',
   theme: 'light',
   defaultMode: 'split',
   autoSaveEnabled: false,
+  extendedHtmlEnabled: false,
   recentFiles: [],
-  trustedRawHtmlKeys: [],
   snapshotDebounceMs: 1_500,
   snapshotMaxPerDocument: 10,
   snapshotRetentionDays: 7,
@@ -188,7 +192,9 @@ app.whenReady().then(async () => {
         matrixRows: matrix?.querySelectorAll('mtable > mtr').length ?? 0,
       };
     })(),
-    taskCheckboxes: [...document.querySelectorAll('.markdown-preview input[type="checkbox"]')].map((input) => ({
+    // Scoped to GFM task items: the default sanitize schema rewrites any other
+    // raw <input> into a disabled checkbox, which is not a task control.
+    taskCheckboxes: [...document.querySelectorAll('.markdown-preview .task-list-item input[type="checkbox"]')].map((input) => ({
       checked: input.checked,
       disabled: input.disabled,
     })),
@@ -221,8 +227,11 @@ app.whenReady().then(async () => {
         previewWidth: preview?.getBoundingClientRect().width ?? 0,
       };
     })(),
-    rawBlockedNotice: [...document.querySelectorAll('.preview-notice')].some((node) => node.textContent?.includes('Raw HTML was filtered')),
-    rawHtmlRenderedByDefault: Boolean(document.querySelector('.markdown-preview details')),
+    rawHtmlNotice: [...document.querySelectorAll('.preview-notice')].some((node) => /raw html|原始 HTML/i.test(node.textContent ?? '')),
+    safeRawHtmlRenderedByDefault: Boolean(document.querySelector('.markdown-preview details')),
+    extendedRawHtmlRenderedByDefault: Boolean(document.querySelector('.markdown-preview input[type="text"], .markdown-preview button')),
+    unsafeRawHtmlPresent: Boolean(document.querySelector('.markdown-preview script, .markdown-preview iframe, .markdown-preview [onclick]'))
+      || window.__unsafeHtmlExecuted === true,
     rootScrollTop: document.scrollingElement?.scrollTop ?? -1,
     titlebarTop: document.querySelector('.titlebar')?.getBoundingClientRect().top ?? -1,
   }))()`);
@@ -255,7 +264,15 @@ app.whenReady().then(async () => {
   if (initial.parentWideImage.width <= 0 || initial.parentWideImage.width > initial.parentWideImage.previewWidth + 0.5) {
     problems.push(`preview image exceeded the available width (${JSON.stringify(initial.parentWideImage)})`);
   }
-  if (!initial.rawBlockedNotice || initial.rawHtmlRenderedByDefault) problems.push('default raw HTML safety state was not represented correctly');
+  if (initial.rawHtmlNotice || !initial.safeRawHtmlRenderedByDefault
+    || initial.extendedRawHtmlRenderedByDefault || initial.unsafeRawHtmlPresent) {
+    problems.push(`default raw HTML safety state is invalid (${JSON.stringify({
+      notice: initial.rawHtmlNotice,
+      safe: initial.safeRawHtmlRenderedByDefault,
+      extended: initial.extendedRawHtmlRenderedByDefault,
+      unsafe: initial.unsafeRawHtmlPresent,
+    })})`);
+  }
 
   // Mermaid bakes its palette into the generated SVG, so switching the theme has
   // to regenerate every diagram instead of restyling the existing markup.
@@ -311,7 +328,7 @@ app.whenReady().then(async () => {
 
   const taskToggle = await window.webContents.executeJavaScript(`(() => {
     const preview = document.querySelector('.preview-pane');
-    const checkbox = document.querySelector('.markdown-preview input[type="checkbox"]');
+    const checkbox = document.querySelector('.markdown-preview .task-list-item input[type="checkbox"]');
     if (!(preview instanceof HTMLElement) || !(checkbox instanceof HTMLInputElement)) throw new Error('Preview task checkbox was not found.');
     const item = checkbox.closest('li');
     if (!(item instanceof HTMLElement)) throw new Error('Preview task item was not found.');
@@ -323,18 +340,18 @@ app.whenReady().then(async () => {
   taskToggle.before = await window.webContents.executeJavaScript(`document.querySelector('.preview-pane')?.scrollTop ?? -1`);
   taskToggle.sourceBefore = await window.webContents.executeJavaScript(`document.querySelector('.cm-scroller')?.scrollTop ?? -1`);
   await window.webContents.executeJavaScript(`(() => {
-    const checkbox = document.querySelector('.markdown-preview input[type="checkbox"]');
+    const checkbox = document.querySelector('.markdown-preview .task-list-item input[type="checkbox"]');
     if (!(checkbox instanceof HTMLInputElement)) throw new Error('Preview task checkbox was not found.');
     checkbox.click();
   })()`);
   await waitFor(window, `[
     ...document.querySelectorAll('.cm-line')
   ].some((line) => line.textContent?.includes('- [x] Preview editable task'))`);
-  await waitFor(window, `document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === true`);
+  await waitFor(window, `document.querySelector('.markdown-preview .task-list-item input[type="checkbox"]')?.checked === true`);
   Object.assign(taskToggle, await window.webContents.executeJavaScript(`(() => ({
     sourceUpdated: [...document.querySelectorAll('.cm-line')]
       .some((line) => line.textContent?.includes('- [x] Preview editable task')),
-    previewChecked: document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === true,
+    previewChecked: document.querySelector('.markdown-preview .task-list-item input[type="checkbox"]')?.checked === true,
     after: document.querySelector('.preview-pane')?.scrollTop ?? -1,
     sourceAfter: document.querySelector('.cm-scroller')?.scrollTop ?? -1,
   }))()`));
@@ -346,7 +363,7 @@ app.whenReady().then(async () => {
   await waitFor(window, `[
     ...document.querySelectorAll('.cm-line')
   ].some((line) => line.textContent?.includes('- [ ] Preview editable task'))`);
-  await waitFor(window, `document.querySelector('.markdown-preview input[type="checkbox"]')?.checked === false`);
+  await waitFor(window, `document.querySelector('.markdown-preview .task-list-item input[type="checkbox"]')?.checked === false`);
   taskToggle.undoRestored = await window.webContents.executeJavaScript(`[
     ...document.querySelectorAll('.cm-line')
   ].some((line) => line.textContent?.includes('- [ ] Preview editable task'))`);
@@ -517,24 +534,43 @@ app.whenReady().then(async () => {
   })()`);
   await wait(300);
 
+  // The settings dialog mounts on a later React commit, so each step waits for
+  // its own target instead of querying the whole flow in one tick.
   await window.webContents.executeJavaScript(`(() => {
-    const button = [...document.querySelectorAll('.preview-notice button')]
-      .find((candidate) => candidate.textContent?.includes('Trust raw HTML'));
-    if (!(button instanceof HTMLElement)) throw new Error('Raw HTML trust action was not found.');
-    button.click();
+    const settings = document.querySelector('.settings-button');
+    if (!(settings instanceof HTMLElement)) throw new Error('Settings button was not found.');
+    settings.click();
   })()`);
-  await waitFor(window, `(document.querySelector('iframe.raw-html-sandbox')?.getAttribute('srcdoc') ?? '').includes('<details')`);
-  const trustedRawHtml = await window.webContents.executeJavaScript(`(() => {
+  await waitFor(window, `Boolean(document.querySelector('#settings-extended-html'))`);
+  await window.webContents.executeJavaScript(`(() => {
+    const toggle = document.querySelector('#settings-extended-html');
+    if (!(toggle instanceof HTMLElement)) throw new Error('Extended HTML toggle was not found.');
+    toggle.click();
+  })()`);
+  await waitFor(window, `document.querySelector('#settings-extended-html')?.getAttribute('aria-checked') === 'true'`);
+  await window.webContents.executeJavaScript(`(() => {
+    const save = document.querySelector('.settings-footer .btn-save');
+    if (!(save instanceof HTMLElement)) throw new Error('Settings save button was not found.');
+    save.click();
+  })()`);
+  await waitFor(window, `(document.querySelector('iframe.raw-html-sandbox')?.getAttribute('srcdoc') ?? '').includes('Extended button')`);
+  const extendedRawHtml = await window.webContents.executeJavaScript(`(() => {
     const frame = document.querySelector('iframe.raw-html-sandbox');
     const source = frame?.getAttribute('srcdoc') ?? '';
     return {
       hasDetails: source.includes('<details>') && source.includes('<summary>Safe raw HTML</summary>'),
+      hasInput: source.includes('type="text"'),
+      hasButton: source.includes('<button type="button">Extended button</button>'),
       hasScript: /<script[\\s>]/i.test(source),
+      hasUnsafeAttributes: source.includes('onclick=') || source.includes('<iframe'),
+      hasNotice: [...document.querySelectorAll('.preview-notice')].some((node) => /raw html|原始 HTML/i.test(node.textContent ?? '')),
       sandbox: frame?.getAttribute('sandbox') ?? null,
     };
   })()`);
-  if (!trustedRawHtml.hasDetails || trustedRawHtml.hasScript || trustedRawHtml.sandbox !== '') {
-    problems.push(`trusted raw HTML sandbox output is invalid (${JSON.stringify(trustedRawHtml)})`);
+  if (!extendedRawHtml.hasDetails || !extendedRawHtml.hasInput || !extendedRawHtml.hasButton
+    || extendedRawHtml.hasScript || extendedRawHtml.hasUnsafeAttributes || extendedRawHtml.hasNotice
+    || extendedRawHtml.sandbox !== '') {
+    problems.push(`extended raw HTML sandbox output is invalid (${JSON.stringify(extendedRawHtml)})`);
   }
 
   // Live projections render diagrams through the same enhancement pass, so the
@@ -592,7 +628,7 @@ app.whenReady().then(async () => {
     previewToSource,
     frontMatterAlignment,
     previewRefreshScroll,
-    trustedRawHtml,
+    extendedRawHtml,
     liveDiagramsLight,
     liveDiagramsDark,
   }));
