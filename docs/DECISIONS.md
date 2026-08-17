@@ -1,5 +1,15 @@
 # SoraWriter 2.0 决策记录
 
+## ADR-036：启动时自动检测更新，默认开启且可关闭，安装仍需用户确认
+
+**状态**：已接受（2026-08-17）
+
+安装器完成人工验证后，更新检测从纯手动（菜单“检查更新”）扩展为启动时自动执行一次。设置新增 `checkUpdatesOnStartup: boolean`（`SETTINGS_SCHEMA_VERSION` 6→7），默认 `true`；旧数据缺失该字段时 `migrateSettings` 视为未设置，同样迁移为 `true`，只有显式 `false` 才关闭——这样已安装用户升级后默认获得新行为，同时保留随时关闭的开关，不违背用户对该功能的明确要求。
+
+自动检测复用既有 `updates:check` IPC 与 `.update-banner` 横幅，不新增系统通知、不新增主进程逻辑：`useDocumentController.ts` 在启动读取设置后，若 `checkUpdatesOnStartup` 为真则调用一次 `window.sora.checkForUpdates()`，成功且有结果时写入 `updateInfo`；无更新或请求失败时静默忽略，不调用 `setOperationError`。这与手动检测的行为特意保持不同——手动路径在无更新或失败时仍弹出 `error.noStableUpdate` 提示，因为用户主动触发的检测理应有反馈，而启动时的静默检测不应用错误打断用户。
+
+本决策只改变*检测*的触发方式，不触碰 ADR-012 确立的“用户确认式更新”：发现新版本后仍只显示横幅，安装仍必须经过 `updates:install` 的现有确认对话框，未做任何自动下载或静默替换。
+
 ## ADR-035：推送 main 后按版本门禁自动构建并发布 Release
 
 **状态**：已接受（2026-08-16）
@@ -77,7 +87,7 @@ Live 中的数学公式、Mermaid、围栏代码块和复杂表格复用与 Spli
 | ADR-009 | AGPL + NOTICE + 依赖许可证检查 | 确保开源分发和第三方依赖可追溯 | 已确认 |
 | ADR-010 | 快照独立于原文件保存，显式保存默认保护原文件 | 防止崩溃、误覆盖和异步保存竞态 | 已确认 |
 | ADR-011 | 严格 CSP、HTML 清洗、窄 IPC、无 Node renderer | 修复旧项目的 XSS 和任意文件能力风险 | 已确认 |
-| ADR-012 | GitHub Release 用户确认式更新 | 2.0 尚无 Windows 商业签名，避免静默替换风险 | 已确认 |
+| ADR-012 | GitHub Release 用户确认式更新 | 2.0 尚无 Windows 商业签名，避免静默替换风险 | 已由 ADR-036 扩展 |
 | ADR-013 | 默认零遥测，本机日志可脱敏导出 | 兼顾隐私和问题反馈 | 已确认 |
 | ADR-014 | 设置和最近文件使用带 schema 的 JSON | 单文件阶段不引入 SQLite 复杂度 | 已确认 |
 | ADR-015 | 旧版本保留 `legacy-v1.1.0`，2.0 另起重写 | 保留历史参考，不让旧架构约束新实现 | 已确认 |

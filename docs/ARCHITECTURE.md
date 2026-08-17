@@ -106,6 +106,8 @@ Renderer 使用纯 TypeScript 的消息目录，默认 `zh-CN`，提供 `en-US` 
 
 2.0 只做用户确认式更新：检查 GitHub Release、展示版本和变更、HTTPS 下载、校验资产哈希、用户确认后退出并运行安装器。未签名时不做静默替换；商业签名、回滚和真正自动更新延期。
 
+启动时按设置（`checkUpdatesOnStartup`，默认开启，可在设置面板关闭）自动执行一次检测，复用同一个 `updates:check` IPC 和横幅 UI；失败或没有更新时静默，不影响菜单“检查更新”手动路径在同样情况下的既有报错行为。
+
 ## Android 技术验证
 
 Android 不进入 Windows 2.0 的功能依赖。当前第一阶段采用原生 WebView + `WebViewAssetLoader` + Storage Access Framework：复用共享 `core`、系统文件选择器、打开/编辑/保存 Markdown、CommonMark/GFM 渲染和离线工作；系统文件和恢复快照只通过窄桥接接口访问。完整 Live 模式、真实设备生命周期矩阵和发布签名留给后续移动端交付阶段。

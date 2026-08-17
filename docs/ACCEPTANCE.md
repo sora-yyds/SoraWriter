@@ -53,6 +53,7 @@
 - [x] 关键 Electron UI 冒烟测试通过。
 - [x] Windows 安装包和便携包可重复构建。
 - [x] GitHub Release 更新检查需要用户确认，不静默替换未签名程序。
+- [x] 启动时按设置自动检测一次更新，发现新版本时复用现有横幅提醒；无更新或检测失败时静默，不打断用户；设置可关闭该自动检测，关闭后仍可通过菜单手动检查。
 - [x] AGPL、LICENSE、NOTICE 和第三方许可证清单齐全。
 
 ## 自动化与人工验证记录（2026-08-11）
@@ -91,6 +92,14 @@
 - 卸载后 `%APPDATA%\SoraWriter`（恢复快照、设置、最近文件）仍保留。
 - 应用内"检查更新"能识别 Release 中的 `SoraWriter-<version>-Setup.exe` 资产及其 `digest`。
 - `.github/workflows/release.yml` 的版本门禁需要一次真实推送验证：tag 不存在时完整构建并发布，tag 已存在时跳过全部后续步骤。
+
+## 启动时自动检测更新验证记录（2026-08-17）
+
+- `npm run typecheck`、`npm run lint`、`npm test`（94 项，含 settings.json schema v7 与 `checkUpdatesOnStartup` 持久化/迁移断言）通过。
+- `npm run package` 后 `npm run smoke:electron` 通过：默认设置（`checkUpdatesOnStartup: true`）下窗口加载后无需任何手动操作即出现 `.update-banner` 与安装按钮；既有的菜单“检查更新”手动路径断言保持通过。
+- `npm run smoke:settings` 通过：设置面板新增“更新”分区的开关可切换、保存后持久化到 `settings.json`、重新加载后对话框正确回显、取消不落盘。
+- `npm run smoke:rendering` 通过（`checkUpdatesOnStartup: false` fixture 不影响渲染相关断言）。
+- 待人工复核：真机在默认设置下启动，确认 GitHub 上存在更高版本时横幅自动出现；关闭开关后重启确认不再自动出现，但菜单“检查更新”仍可用且行为不变。
 
 ## 当前实现状态（2026-08-11）
 

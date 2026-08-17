@@ -1,8 +1,15 @@
 # SoraWriter 2.0 当前状态
 
-更新时间：2026-08-16
+更新时间：2026-08-17
 
-阶段：M6 发布候选完成，Source/Live/Split、可靠性能力和 Windows 2.0 发布产物已确认；发布通道已切换为 Inno Setup 安装器 + GitHub Actions 自动发布
+阶段：M6 发布候选完成，Source/Live/Split、可靠性能力和 Windows 2.0 发布产物已确认；发布通道已切换为 Inno Setup 安装器 + GitHub Actions 自动发布；新增启动时自动更新检测
+
+## 2026-08-17 启动时自动检测更新
+
+- 新增设置项 `checkUpdatesOnStartup`（schema v6→v7），默认开启，可在设置面板“更新”分区关闭；旧数据缺失该字段时迁移为开启，仅显式 `false` 才关闭。
+- 启动加载设置后，若该项为真则静默调用一次现有的 `updates:check`；发现新版本复用现有 `.update-banner` 横幅展示，无更新或请求失败时不打断用户、不报错。菜单“检查更新”手动路径行为不变，无更新或失败时仍提示 `error.noStableUpdate`。
+- 安装流程未改动，仍需经过 `updates:install` 的现有确认对话框；决策记录见 `docs/DECISIONS.md` ADR-036。
+- 已通过：`npm run typecheck`、`npm run lint`、`npm test`（94 项）、`npm run package`、`npm run smoke:electron`（含新增启动自动横幅断言）、`npm run smoke:settings`（含新开关持久化断言）、`npm run smoke:rendering`。
 
 ## 已完成
 
