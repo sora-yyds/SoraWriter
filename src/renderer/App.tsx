@@ -23,6 +23,7 @@ interface SettingsDraft {
   defaultMode: EditorMode;
   autoSaveEnabled: boolean;
   extendedHtmlEnabled: boolean;
+  checkUpdatesOnStartup: boolean;
   snapshotDebounceMs: number;
   snapshotMaxPerDocument: number;
   snapshotRetentionDays: number;
@@ -184,6 +185,10 @@ function SettingsDialog({ open, draft, t, modeLabels, saving, error, onChange, o
             <div className="settings-row"><div><label htmlFor="settings-extended-html">{t('settings.extendedHtml')}</label><p className="hint">{t('settings.extendedHtmlHint')}</p></div><button type="button" id="settings-extended-html" className={`settings-toggle ${draft.extendedHtmlEnabled ? 'on' : ''}`} role="switch" aria-checked={draft.extendedHtmlEnabled} onClick={() => onChange({ extendedHtmlEnabled: !draft.extendedHtmlEnabled })}><span className="sr-only">{t('settings.extendedHtml')}</span></button></div>
           </section>
           <section className="settings-section">
+            <h3>{t('settings.updates')}</h3>
+            <div className="settings-row"><div><label htmlFor="settings-check-updates">{t('settings.checkUpdatesOnStartup')}</label><p className="hint">{t('settings.checkUpdatesOnStartupHint')}</p></div><button type="button" id="settings-check-updates" className={`settings-toggle ${draft.checkUpdatesOnStartup ? 'on' : ''}`} role="switch" aria-checked={draft.checkUpdatesOnStartup} onClick={() => onChange({ checkUpdatesOnStartup: !draft.checkUpdatesOnStartup })}><span className="sr-only">{t('settings.checkUpdatesOnStartup')}</span></button></div>
+          </section>
+          <section className="settings-section">
             <h3>{t('settings.recovery')}</h3>
             <div className="settings-row"><div><label htmlFor="settings-debounce">{t('settings.snapshotDebounce')}</label><p className="hint">{t('settings.snapshotDebounceHint')}</p></div><SelectDropdown<number> id="settings-debounce" className="settings-select" ariaLabel={t('settings.snapshotDebounce')} value={draft.snapshotDebounceMs} options={[{ value: 1000, label: t('snapshot.oneSecond') }, { value: 1500, label: t('snapshot.oneAndHalfSeconds') }, { value: 3000, label: t('snapshot.threeSeconds') }]} onChange={(snapshotDebounceMs) => onChange({ snapshotDebounceMs })} /></div>
             <div className="settings-row"><div><label htmlFor="settings-max">{t('settings.snapshotMax')}</label><p className="hint">{t('settings.snapshotMaxHint')}</p></div><input id="settings-max" type="number" min={1} max={50} value={draft.snapshotMaxPerDocument} onChange={(event) => onChange({ snapshotMaxPerDocument: Math.max(1, Math.min(50, Number(event.target.value) || 1)) })} /></div>
@@ -251,6 +256,7 @@ export function App() {
       defaultMode: controller.mode,
       autoSaveEnabled: controller.autoSaveEnabled,
       extendedHtmlEnabled: controller.extendedHtmlEnabled,
+      checkUpdatesOnStartup: controller.checkUpdatesOnStartup,
       snapshotDebounceMs: controller.snapshotDebounceMs,
       snapshotMaxPerDocument: controller.snapshotMaxPerDocument,
       snapshotRetentionDays: controller.snapshotRetentionDays,
@@ -270,6 +276,7 @@ export function App() {
         defaultMode: draft.defaultMode,
         autoSaveEnabled: draft.autoSaveEnabled,
         extendedHtmlEnabled: draft.extendedHtmlEnabled,
+        checkUpdatesOnStartup: draft.checkUpdatesOnStartup,
         snapshotDebounceMs: draft.snapshotDebounceMs,
         snapshotMaxPerDocument: draft.snapshotMaxPerDocument,
         snapshotRetentionDays: draft.snapshotRetentionDays,
@@ -554,6 +561,7 @@ export function App() {
           defaultMode: controller.mode,
           autoSaveEnabled: controller.autoSaveEnabled,
           extendedHtmlEnabled: controller.extendedHtmlEnabled,
+          checkUpdatesOnStartup: controller.checkUpdatesOnStartup,
           snapshotDebounceMs: controller.snapshotDebounceMs,
           snapshotMaxPerDocument: controller.snapshotMaxPerDocument,
           snapshotRetentionDays: controller.snapshotRetentionDays,

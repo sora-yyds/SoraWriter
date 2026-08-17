@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { writeFileAtomic } from './filesystem.js';
 import type { PersistedWindowState } from './window-state.js';
 
-export const SETTINGS_SCHEMA_VERSION = 6;
+export const SETTINGS_SCHEMA_VERSION = 7;
 
 export interface RecentFile {
   filePath: string;
@@ -17,6 +17,7 @@ export interface AppSettings {
   defaultMode: 'source' | 'split' | 'live';
   autoSaveEnabled: boolean;
   extendedHtmlEnabled: boolean;
+  checkUpdatesOnStartup: boolean;
   recentFiles: RecentFile[];
   snapshotDebounceMs: number;
   snapshotMaxPerDocument: number;
@@ -24,7 +25,7 @@ export interface AppSettings {
   windowState?: PersistedWindowState;
 }
 
-export type SettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'extendedHtmlEnabled' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays' | 'windowState'>>;
+export type SettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'defaultMode' | 'autoSaveEnabled' | 'extendedHtmlEnabled' | 'checkUpdatesOnStartup' | 'snapshotDebounceMs' | 'snapshotMaxPerDocument' | 'snapshotRetentionDays' | 'windowState'>>;
 
 export function isSettingsPatch(value: unknown): value is SettingsPatch {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -35,6 +36,7 @@ export function isSettingsPatch(value: unknown): value is SettingsPatch {
     if (key === 'defaultMode') return patch[key] === 'source' || patch[key] === 'split' || patch[key] === 'live';
     if (key === 'autoSaveEnabled') return typeof patch[key] === 'boolean';
     if (key === 'extendedHtmlEnabled') return typeof patch[key] === 'boolean';
+    if (key === 'checkUpdatesOnStartup') return typeof patch[key] === 'boolean';
     if (key === 'snapshotDebounceMs') return typeof patch[key] === 'number' && patch[key] >= 500 && patch[key] <= 10_000;
     if (key === 'snapshotMaxPerDocument') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 50;
     if (key === 'snapshotRetentionDays') return typeof patch[key] === 'number' && patch[key] >= 1 && patch[key] <= 90;
@@ -84,6 +86,7 @@ export function defaultSettings(): AppSettings {
     defaultMode: 'split',
     autoSaveEnabled: false,
     extendedHtmlEnabled: false,
+    checkUpdatesOnStartup: true,
     recentFiles: [],
     snapshotDebounceMs: 1_500,
     snapshotMaxPerDocument: 10,
@@ -131,6 +134,7 @@ function migrateSettings(value: unknown): AppSettings {
     defaultMode,
     autoSaveEnabled: input.autoSaveEnabled === true,
     extendedHtmlEnabled: input.extendedHtmlEnabled === true,
+    checkUpdatesOnStartup: input.checkUpdatesOnStartup !== false,
     recentFiles,
     snapshotDebounceMs,
     snapshotMaxPerDocument,

@@ -35,6 +35,7 @@ export function useDocumentController() {
   const [theme, setThemeState] = useState<'system' | 'light' | 'dark'>('system');
   const [autoSaveEnabled, setAutoSaveState] = useState(false);
   const [extendedHtmlEnabled, setExtendedHtmlEnabled] = useState(false);
+  const [checkUpdatesOnStartup, setCheckUpdatesOnStartupState] = useState(true);
   const [snapshotDebounceMs, setSnapshotDebounceMs] = useState(1_500);
   const [snapshotMaxPerDocument, setSnapshotMaxPerDocument] = useState(10);
   const [snapshotRetentionDays, setSnapshotRetentionDays] = useState(7);
@@ -60,15 +61,12 @@ export function useDocumentController() {
 
   useEffect(() => {
     void window.sora.getSettings().then((settings) => {
-      setRecentFiles(settings.recentFiles);
-      setLocaleState(settings.locale);
-      setModeState(settings.defaultMode);
-      setThemeState(settings.theme);
-      setAutoSaveState(settings.autoSaveEnabled);
-      setExtendedHtmlEnabled(settings.extendedHtmlEnabled);
-      setSnapshotDebounceMs(settings.snapshotDebounceMs);
-      setSnapshotMaxPerDocument(settings.snapshotMaxPerDocument);
-      setSnapshotRetentionDays(settings.snapshotRetentionDays);
+      applySettingsState(settings);
+      if (settings.checkUpdatesOnStartup) {
+        void window.sora.checkForUpdates().then((result) => {
+          if (result) setUpdateInfo(result);
+        }).catch(() => undefined);
+      }
     });
     void window.sora.listRecoverySnapshots().then(setRecoverySnapshots);
   }, []);
@@ -320,6 +318,7 @@ export function useDocumentController() {
     setThemeState(settings.theme);
     setAutoSaveState(settings.autoSaveEnabled);
     setExtendedHtmlEnabled(settings.extendedHtmlEnabled);
+    setCheckUpdatesOnStartupState(settings.checkUpdatesOnStartup);
     setSnapshotDebounceMs(settings.snapshotDebounceMs);
     setSnapshotMaxPerDocument(settings.snapshotMaxPerDocument);
     setSnapshotRetentionDays(settings.snapshotRetentionDays);
@@ -371,6 +370,15 @@ export function useDocumentController() {
     setAutoSaveState(enabled);
     try {
       await updateSettings({ autoSaveEnabled: enabled });
+    } catch {
+      // The controller exposes the error banner; UI event handlers must not create an unhandled rejection.
+    }
+  };
+
+  const setCheckUpdatesOnStartup = async (enabled: boolean) => {
+    setCheckUpdatesOnStartupState(enabled);
+    try {
+      await updateSettings({ checkUpdatesOnStartup: enabled });
     } catch {
       // The controller exposes the error banner; UI event handlers must not create an unhandled rejection.
     }
@@ -626,6 +634,8 @@ export function useDocumentController() {
     setTheme,
     autoSaveEnabled,
     setAutoSaveEnabled,
+    checkUpdatesOnStartup,
+    setCheckUpdatesOnStartup,
     snapshotDebounceMs,
     snapshotMaxPerDocument,
     snapshotRetentionDays,
