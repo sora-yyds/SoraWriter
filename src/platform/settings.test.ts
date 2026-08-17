@@ -11,7 +11,7 @@ describe('settings service', () => {
       expect(await loadSettings(directory)).toEqual(defaultSettings());
       const settings = await touchRecentFile(directory, 'C:/notes/readme.md');
       expect(settings.recentFiles[0]?.filePath).toBe('C:/notes/readme.md');
-      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(6);
+      expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).schemaVersion).toBe(7);
       expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).locale).toBe('zh-CN');
       expect(JSON.parse(await readFile(join(directory, 'settings.json'), 'utf8')).extendedHtmlEnabled).toBe(false);
     } finally {
@@ -37,6 +37,20 @@ describe('settings service', () => {
       expect((await loadSettings(directory)).extendedHtmlEnabled).toBe(true);
       expect(isSettingsPatch({ extendedHtmlEnabled: true })).toBe(true);
       expect(isSettingsPatch({ extendedHtmlEnabled: 'yes' })).toBe(false);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('stores the startup update-check preference and defaults legacy data to enabled', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'sorawriter-settings-updates-'));
+    try {
+      expect((await loadSettings(directory)).checkUpdatesOnStartup).toBe(true);
+      const settings = await updateSettings(directory, { checkUpdatesOnStartup: false });
+      expect(settings.checkUpdatesOnStartup).toBe(false);
+      expect((await loadSettings(directory)).checkUpdatesOnStartup).toBe(false);
+      expect(isSettingsPatch({ checkUpdatesOnStartup: false })).toBe(true);
+      expect(isSettingsPatch({ checkUpdatesOnStartup: 'no' })).toBe(false);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

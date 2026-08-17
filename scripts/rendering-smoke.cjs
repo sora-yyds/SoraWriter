@@ -145,12 +145,13 @@ fs.writeFileSync(fixturePath, [
 ].join('\n'), 'utf8');
 
 fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({
-  schemaVersion: 6,
+  schemaVersion: 7,
   locale: 'en-US',
   theme: 'light',
   defaultMode: 'split',
   autoSaveEnabled: false,
   extendedHtmlEnabled: false,
+  checkUpdatesOnStartup: false,
   recentFiles: [],
   snapshotDebounceMs: 1_500,
   snapshotMaxPerDocument: 10,

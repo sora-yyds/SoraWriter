@@ -168,12 +168,13 @@ const startupRecentPath = path.join(startupRecentDirectory, 'restart-recent.md')
 fs.mkdirSync(path.join(smokeUserData, 'recovery'), { recursive: true });
 fs.writeFileSync(startupRecentPath, '# Restart recent fixture\n\nOpened from persisted recent files.\n', 'utf8');
 fs.writeFileSync(path.join(smokeUserData, 'settings.json'), JSON.stringify({
-  schemaVersion: 6,
+  schemaVersion: 7,
   locale: 'zh-CN',
   theme: 'system',
   defaultMode: 'split',
   autoSaveEnabled: false,
   extendedHtmlEnabled: false,
+  checkUpdatesOnStartup: true,
   recentFiles: [{ filePath: startupRecentPath, lastOpenedAt: Date.now() }],
   snapshotDebounceMs: 1_500,
   snapshotMaxPerDocument: 10,
@@ -232,6 +233,18 @@ app.whenReady().then(async () => {
   if (!initial.hasRecoveryPanel || initial.recoveryItemCount !== 1) {
     throw new Error(`Recovery list smoke failed: ${JSON.stringify(initial)}`);
   }
+
+  const autoUpdateDeadline = Date.now() + 3_000;
+  let autoUpdateUi = initial;
+  while (Date.now() < autoUpdateDeadline && !autoUpdateUi.hasUpdateBanner) {
+    await wait(100);
+    autoUpdateUi = await readUi(window);
+  }
+  if (!autoUpdateUi.hasUpdateBanner || !autoUpdateUi.hasInstallUpdateButton) {
+    throw new Error(`Startup automatic update check smoke failed: ${JSON.stringify(autoUpdateUi)}`);
+  }
+  await window.webContents.executeJavaScript(`document.querySelector('.update-banner button:last-child')?.click()`);
+  await wait(50);
   if (initial.requireType !== 'undefined' || initial.processType !== 'undefined' || !initial.csp.includes("default-src 'self'")) {
     throw new Error(`Renderer security smoke failed: ${JSON.stringify(initial)}`);
   }
